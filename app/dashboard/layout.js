@@ -32,20 +32,15 @@ const NAV = [
   { href: '/dashboard/superadmin', icon: ShieldCheck, label: 'Super Admin', roles: ['superadmin'] },
   { href: '/dashboard/settings', icon: Settings, label: 'Settings', roles: ['superadmin', 'admin', 'project_manager'] },
 ];
-
 function Brand({ collapsed = false }) {
   return (
     <div className={`flex items-center gap-3 ${collapsed ? 'justify-center' : ''}`}>
-      {/* <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white">
-        <Briefcase className="w-5 h-5" />
-      </div> */}
-
       {!collapsed && (
         <div>
-          <p className="text-sm font-bold text-slate-900 leading-tight">
+          <p className="text-sm font-bold leading-tight text-erp-ink">
             Instech ERP
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-erp-muted">
             Workspace
           </p>
         </div>
@@ -71,17 +66,17 @@ function Sidebar({ collapsed, onClose }) {
   };
 
   return (
-    <aside className={`flex flex-col h-full bg-white border-r border-slate-200 ${collapsed ? 'w-16' : 'w-72'} transition-all duration-200`}>
+    <aside className={`flex flex-col h-full bg-erp-bg border-r border-erp-line ${collapsed ? 'w-16' : 'w-72'} transition-all duration-200`}>
       
       {/* Brand */}
-      <div className={`p-5 border-b border-slate-200 ${collapsed ? 'px-3' : ''}`}>
+      <div className={`p-5 border-b border-erp-line ${collapsed ? 'px-3' : ''}`}>
         <Brand collapsed={collapsed} />
       </div>
 
       {/* Search */}
       {!collapsed && (
         <div className="px-4 pt-4">
-          <div className="flex items-center gap-2 px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-500">
+          <div className="flex items-center gap-2 px-3 py-2.5 border border-erp-line rounded-xl text-sm text-erp-muted">
             <Search size={16} />
             <span>Search</span>
           </div>
@@ -105,14 +100,14 @@ function Sidebar({ collapsed, onClose }) {
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
               ${
                 active
-                  ? 'bg-slate-100 text-slate-900 border-l-2 border-slate-900'
-                  : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                  ? 'bg-erp-button text-erp-bg'
+                  : 'text-erp-muted hover:text-erp-ink'
               }`}
             >
               <Icon size={18} className="flex-shrink-0" />
               {!collapsed && <span>{label}</span>}
               {!collapsed && active && (
-                <ChevronRight size={14} className="ml-auto text-slate-400" />
+                <ChevronRight size={14} className="ml-auto text-erp-muted" />
               )}
             </Link>
           );
@@ -120,18 +115,18 @@ function Sidebar({ collapsed, onClose }) {
       </nav>
 
       {/* User */}
-      <div className="p-3 border-t border-slate-200">
-        <div className={`flex items-center gap-3 px-3 py-3 rounded-xl border border-slate-200 ${collapsed ? 'justify-center' : ''}`}>
-          <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-800 text-sm font-bold">
+      <div className="p-3 border-t border-erp-line">
+        <div className={`flex items-center gap-3 px-3 py-3 rounded-xl border border-erp-line ${collapsed ? 'justify-center' : ''}`}>
+          <div className="w-9 h-9 rounded-lg bg-erp-bg flex items-center justify-center text-erp-ink text-sm font-bold">
             {user?.name?.[0]?.toUpperCase() || '?'}
           </div>
 
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-slate-900 truncate">
+              <p className="text-sm font-medium text-erp-ink truncate">
                 {user?.name}
               </p>
-              <p className="text-xs text-slate-500 truncate capitalize">
+              <p className="text-xs text-erp-muted truncate capitalize">
                 {(user?.role || '').replace('_', ' ')}
               </p>
             </div>
@@ -140,7 +135,7 @@ function Sidebar({ collapsed, onClose }) {
 
         <button
           onClick={handleLogout}
-          className={`mt-2 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-500 hover:text-red-600 hover:bg-red-50 transition-all ${collapsed ? 'justify-center' : ''}`}
+          className={`mt-2 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-erp-muted hover:text-erp-danger hover:bg-erp-danger/10 transition-all ${collapsed ? 'justify-center' : ''}`}
         >
           <LogOut size={18} />
           {!collapsed && 'Sign Out'}
@@ -170,10 +165,10 @@ export default function DashboardLayout({ children }) {
   }, [user, router, pathname]);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className="app-shell flex h-screen overflow-hidden bg-erp-bg">
 
       {/* Desktop Sidebar */}
       <div className="hidden lg:flex">
@@ -184,49 +179,49 @@ export default function DashboardLayout({ children }) {
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="relative w-72 h-full bg-white">
+          <div className="relative w-72 h-full bg-erp-panel shadow-erp-md">
             <Sidebar collapsed={false} onClose={() => setSidebarOpen(false)} />
           </div>
         </div>
       )}
 
-      {/* Main */}
+      {/* Main Content Area */}
       <div className="flex flex-col flex-1 overflow-hidden">
 
         {/* Header */}
-        <header className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-4 lg:px-8">
+        <header className="h-16 border-b border-erp-line bg-erp-bg flex items-center justify-between px-4 lg:px-8">
           
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden text-slate-500 hover:text-slate-900"
+              className="lg:hidden text-erp-muted hover:text-erp-ink transition-colors"
             >
               <Menu size={22} />
             </button>
 
             <div className="hidden lg:block">
-              <p className="text-sm font-semibold text-slate-900">
+              <p className="text-sm font-semibold text-erp-ink">
                 Instech ERP
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-erp-muted">
                 Workspace
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-slate-500">
+          <div className="flex items-center gap-3 text-xs text-erp-muted">
             <CurrencyViewToggle compact />
             <span className="hidden sm:inline">Role</span>
-            <span className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 capitalize">
+            <span className="badge capitalize">
               {(user?.role || '').replace('_', ' ')}
             </span>
           </div>
         </header>
 
-        {/* Content */}
+        {/* Main Content */}
         <main className="flex-1 overflow-y-auto">
           <div className="p-4 md:p-8 max-w-[1400px] mx-auto">
             {children}
@@ -236,7 +231,6 @@ export default function DashboardLayout({ children }) {
     </div>
   );
 }
-
 
 
 // 'use client';

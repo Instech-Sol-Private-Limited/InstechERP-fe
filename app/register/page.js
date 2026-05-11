@@ -44,7 +44,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 noise">
+    <div className="min-h-screen bg-erp-bg flex items-center justify-center p-4 noise">
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-500/5 rounded-full blur-3xl" />
         <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-slate-100/50 rounded-full blur-3xl" />
@@ -52,7 +52,7 @@ export default function RegisterPage() {
 
       <div className="w-full max-w-md relative z-10 animate-slide-up">
         <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-blue-50 border border-blue-100 rounded-2xl mb-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4">
             <Briefcase className="w-7 h-7 text-blue-600" />
           </div>
           <h1 className="font-display text-3xl font-bold text-slate-950">Instech ERP</h1>

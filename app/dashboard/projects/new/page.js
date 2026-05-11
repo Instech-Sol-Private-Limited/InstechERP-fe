@@ -89,28 +89,28 @@ export default function NewProjectPage() {
       </div>
 
       {/* Form */}
-      <div className="card p-8">
+      <div className="bg-erp-panel card p-8">
         <form onSubmit={submit} className="space-y-6">
           {/* Basic info */}
           <div className="space-y-4">
             <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider pb-2 border-b border-slate-200">Project Details</h3>
             <div>
               <label className="label">Project Name *</label>
-              <input type="text" name="name" value={form.name} onChange={handle} placeholder="e.g. Canonical Data Base, Logo Design…" required className="input-base" />
+              <input type="text" name="name" value={form.name} onChange={handle} placeholder="e.g. Canonical Data Base, Logo Design…" required className="input-base bg-erp-panel border border-slate-300" />
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="label">Client Name</label>
-                <input type="text" name="clientName" value={form.clientName} onChange={handle} placeholder="Client or company name" className="input-base" />
+                <input type="text" name="clientName" value={form.clientName} onChange={handle} placeholder="Client or company name" className="input-base bg-erp-panel border border-slate-300" />
               </div>
               <div>
                 <label className="label">Client Email</label>
-                <input type="email" name="clientEmail" value={form.clientEmail} onChange={handle} placeholder="client@email.com" className="input-base" />
+                <input type="email" name="clientEmail" value={form.clientEmail} onChange={handle} placeholder="client@email.com" className="input-base bg-erp-panel border border-slate-300" />
               </div>
             </div>
             <div>
               <label className="label">Description</label>
-              <textarea name="description" value={form.description} onChange={handle} placeholder="Brief description of the project…" rows={3} className="input-base resize-none" />
+              <textarea name="description" value={form.description} onChange={handle} placeholder="Brief description of the project…" rows={3} className="input-base resize-none bg-erp-panel border border-slate-300" />
             </div>
           </div>
 
@@ -120,7 +120,7 @@ export default function NewProjectPage() {
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
                 <label className="label">Platform *</label>
-                <select name="platform" value={form.platform} onChange={handle} required className="input-base">
+                <select name="platform" value={form.platform} onChange={handle} required className="input-base bg-erp-panel border border-slate-300">
                   <option value="upwork">Upwork</option>
                   <option value="fiverr">Fiverr</option>
                   <option value="direct">Direct Client</option>
@@ -129,14 +129,14 @@ export default function NewProjectPage() {
               </div>
               <div>
                 <label className="label">Currency *</label>
-                <select name="currency" value={form.currency} onChange={handle} required className="input-base">
+                <select name="currency" value={form.currency} onChange={handle} required className="input-base bg-erp-panel border border-slate-300">
                   <option value="USD">USD — Upwork/Fiverr</option>
                   <option value="PKR">PKR — Pakistani Clients</option>
                 </select>
               </div>
               <div>
                 <label className="label">Project Type *</label>
-                <select name="type" value={form.type} onChange={handle} required className="input-base">
+                <select name="type" value={form.type} onChange={handle} required className="input-base bg-erp-panel border border-slate-300">
                   <option value="hourly">Hourly</option>
                   <option value="fixed">Fixed Price</option>
                 </select>
@@ -146,7 +146,7 @@ export default function NewProjectPage() {
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
                 <label className="label">Priority</label>
-                <select name="priority" value={form.priority} onChange={handle} className="input-base">
+                <select name="priority" value={form.priority} onChange={handle} className="input-base bg-erp-panel border border-slate-300">
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
                   <option value="high">High</option>
@@ -155,15 +155,15 @@ export default function NewProjectPage() {
               </div>
               <div>
                 <label className="label">Platform Fee %</label>
-                <input type="number" name="serviceFeePercent" value={form.serviceFeePercent} onChange={handle} min="0" max="100" step="0.01" className="input-base" placeholder="Upwork 10, Fiverr 20" />
+                <input type="number" name="serviceFeePercent" value={form.serviceFeePercent} onChange={handle} min="0" max="100" step="0.01" className="input-base bg-erp-panel border border-slate-300" placeholder="Upwork 10, Fiverr 20" />
               </div>
               <div>
                 <label className="label">Tax %</label>
-                <input type="number" name="taxPercent" value={form.taxPercent} onChange={handle} min="0" max="100" step="0.01" className="input-base" placeholder="e.g. 0, 5, 15" />
+                <input type="number" name="taxPercent" value={form.taxPercent} onChange={handle} min="0" max="100" step="0.01" className="input-base bg-erp-panel border border-slate-300" placeholder="e.g. 0, 5, 15" />
               </div>
               <div className="sm:col-span-3">
                 <label className="label">Tags</label>
-                <input type="text" name="tags" value={form.tags} onChange={handle} className="input-base" placeholder="React, AI, Shopify" />
+                <input type="text" name="tags" value={form.tags} onChange={handle} className="input-base bg-erp-panel border border-slate-300" placeholder="React, AI, Shopify" />
               </div>
             </div>
 
@@ -171,7 +171,7 @@ export default function NewProjectPage() {
             {form.type === 'hourly' ? (
               <div>
                 <label className="label">Hourly Rate ({form.currency}/hr) *</label>
-                <input type="number" name="hourlyRate" value={form.hourlyRate} onChange={handle} placeholder="e.g. 20" min="0" step="0.01" required className="input-base" />
+                <input type="number" name="hourlyRate" value={form.hourlyRate} onChange={handle} placeholder="e.g. 20" min="0" step="0.01" required className="input-base bg-erp-panel border border-slate-300" />
               </div>
             ) : (
               <div>
@@ -204,15 +204,15 @@ export default function NewProjectPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="label">Start Date</label>
-                <input type="date" name="startDate" value={form.startDate} onChange={handle} className="input-base" />
+                <input type="date" name="startDate" value={form.startDate} onChange={handle} className="input-base bg-erp-panel border border-slate-300" />
               </div>
               <div>
                 <label className="label">Deadline</label>
-                <input type="date" name="deadline" value={form.deadline} onChange={handle} className="input-base" />
+                <input type="date" name="deadline" value={form.deadline} onChange={handle} className="input-base bg-erp-panel border border-slate-300" />
               </div>
               <div>
                 <label className="label">Status</label>
-                <select name="status" value={form.status} onChange={handle} className="input-base">
+                <select name="status" value={form.status} onChange={handle} className="input-base bg-erp-panel border border-slate-300">
                   <option value="active">Active</option>
                   <option value="paused">Paused</option>
                   <option value="completed">Completed</option>

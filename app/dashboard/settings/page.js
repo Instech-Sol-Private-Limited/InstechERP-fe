@@ -56,7 +56,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Profile */}
-      <div className="card p-6">
+      <div className="bg-erp-panel card p-6">
         <div className="flex items-center gap-3 mb-6 pb-5 border-b border-slate-200">
           <div className="w-9 h-9 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center">
             <User size={17} className="text-slate-700" />
@@ -69,13 +69,13 @@ export default function SettingsPage() {
             <input
               type="text" value={profile.name}
               onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))}
-              className="input-base" required
+              className="input-base bg-erp-panel border border-slate-300" required
             />
           </div>
           <div>
             <label className="label">Email</label>
-            <input type="email" value={user?.email || ''} disabled className="input-base opacity-50 cursor-not-allowed" />
-            <p className="text-xs text-slate-500 mt-1">Email cannot be changed</p>
+            <input type="email" value={user?.email || ''} disabled className="input-base opacity-50 cursor-not-allowed bg-erp-panel border border-slate-300" />
+            <p className="text-xs text-slate-500 mt-1 ">Email cannot be changed</p>
           </div>
           <button type="submit" disabled={savingProfile} className="btn-primary text-sm">
             {savingProfile ? 'Saving…' : 'Save Profile'}
@@ -84,7 +84,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Change password */}
-      <div className="card p-6">
+      <div className="bg-erp-panel  card p-6">
         <div className="flex items-center gap-3 mb-6 pb-5 border-b border-slate-200">
           <div className="w-9 h-9 bg-slate-100 border border-slate-300 rounded-xl flex items-center justify-center">
             <Lock size={17} className="text-slate-600" />
@@ -94,15 +94,15 @@ export default function SettingsPage() {
         <form onSubmit={changePassword} className="space-y-4">
           <div>
             <label className="label">Current Password</label>
-            <input type="password" value={pw.currentPassword} onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))} required className="input-base" placeholder="••••••••" />
+            <input type="password" value={pw.currentPassword} onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))} required className="input-base bg-erp-panel border border-slate-300" placeholder="••••••••" />
           </div>
           <div>
             <label className="label">New Password</label>
-            <input type="password" value={pw.newPassword} onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))} required className="input-base" placeholder="Min. 6 characters" />
+            <input type="password" value={pw.newPassword} onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))} required className="input-base bg-erp-panel border border-slate-300" placeholder="Min. 6 characters" />
           </div>
           <div>
             <label className="label">Confirm New Password</label>
-            <input type="password" value={pw.confirm} onChange={(e) => setPw((p) => ({ ...p, confirm: e.target.value }))} required className="input-base" placeholder="Repeat new password" />
+            <input type="password" value={pw.confirm} onChange={(e) => setPw((p) => ({ ...p, confirm: e.target.value }))} required className="input-base bg-erp-panel border border-slate-300" placeholder="Repeat new password" />
           </div>
           <button type="submit" disabled={savingPw} className="btn-primary text-sm">
             {savingPw ? 'Updating…' : 'Update Password'}

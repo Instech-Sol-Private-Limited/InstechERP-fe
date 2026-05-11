@@ -232,38 +232,38 @@ export default function SuperAdminPage() {
     );
   return (
     <div className="space-y-7">
-      <section className="hero-card p-6 md:p-8 flex items-start justify-between gap-4 flex-wrap">
+      <section className="bg-erp-panel hero-card p-6 md:p-8 flex items-start justify-between gap-4 flex-wrap">
         <div>
           
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">Access Control</h1>
         </div>
-        <div className="badge bg-white text-slate-700 border-slate-200">
+        <div className="badge bg-erp-panel text-slate-700 border-slate-300">
           <LockKeyhole size={14} /> Owner-only access
         </div>
       </section>
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <div className="stat-card">
+        <div className="bg-erp-panel stat-card">
           <Users className="text-slate-500" />
           <p className="text-2xl font-bold">{counts.total}</p>
           <p className="text-sm text-slate-500">Total Accounts</p>
         </div>
-        <div className="stat-card">
+        <div className="bg-erp-panel stat-card">
           <ShieldCheck className="text-slate-500" />
           <p className="text-2xl font-bold">{counts.active}</p>
           <p className="text-sm text-slate-500">Active Users</p>
         </div>
-        <div className="stat-card">
+        <div className="bg-erp-panel stat-card">
           <UserPlus className="text-slate-500" />
           <p className="text-2xl font-bold">{counts.admin}</p>
           <p className="text-sm text-slate-500">Admins</p>
         </div>
-        <div className="stat-card">
+        <div className="bg-erp-panel stat-card">
           <Users className="text-slate-500" />
           <p className="text-2xl font-bold">{counts.hr}</p>
           <p className="text-sm text-slate-500">HR Users</p>
         </div>
-        <div className="stat-card">
+        <div className="bg-erp-panel stat-card">
           <Users className="text-slate-500" />
           <p className="text-2xl font-bold">{counts.pm}</p>
           <p className="text-sm text-slate-500">Project Managers</p>
@@ -272,7 +272,7 @@ export default function SuperAdminPage() {
 
       <form
         onSubmit={saveRate}
-        className="card p-5 flex flex-col md:flex-row md:items-end md:justify-between gap-4"
+        className="card p-5 flex flex-col md:flex-row md:items-end md:justify-between gap-4 bg-erp-panel"
       >
         <div>
           <p className="page-kicker">Company Currency Control</p>
@@ -289,7 +289,7 @@ export default function SuperAdminPage() {
               step="0.01"
               value={rate}
               onChange={(e) => setRate(e.target.value)}
-              className="input-base w-44"
+              className="input-base w-44 bg-erp-panel border border-slate-300"
             />
           </div>
           <button className="btn-primary" disabled={rateLoading}>
@@ -299,7 +299,7 @@ export default function SuperAdminPage() {
       </form>
 
       <div className="grid xl:grid-cols-5 gap-6">
-        <form onSubmit={submit} className="card p-6 xl:col-span-2 space-y-4">
+        <form onSubmit={submit} className="bg-erp-panel card p-6 xl:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-slate-950">
@@ -319,7 +319,7 @@ export default function SuperAdminPage() {
           <div>
             <label className="label">Full name</label>
             <input
-              className="input-base"
+              className="input-base bg-erp-panel border border-slate-300"
               placeholder="Full name"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -329,7 +329,7 @@ export default function SuperAdminPage() {
           <div>
             <label className="label">Email</label>
             <input
-              className="input-base"
+              className="input-base bg-erp-panel border border-slate-300"
               type="email"
               placeholder="Email"
               value={form.email}
@@ -343,7 +343,7 @@ export default function SuperAdminPage() {
               {editingId ? "New password (optional)" : "Temporary password"}
             </label>
             <input
-              className="input-base"
+              className="input-base bg-erp-panel border border-slate-300"
               type="password"
               placeholder={
                 editingId
@@ -358,7 +358,7 @@ export default function SuperAdminPage() {
           <div>
             <label className="label">Role</label>
             <select
-              className="input-base"
+              className="input-base bg-erp-panel border border-slate-300"
               value={form.role}
               onChange={(e) => setRole(e.target.value)}
             >
@@ -370,7 +370,7 @@ export default function SuperAdminPage() {
           <div>
             <label className="label">Status</label>
             <select
-              className="input-base"
+              className="input-base bg-erp-panel border border-slate-300"
               value={form.status}
               onChange={(e) => setForm({ ...form, status: e.target.value })}
             >
@@ -378,7 +378,7 @@ export default function SuperAdminPage() {
               <option value="disabled">Disabled</option>
             </select>
           </div>
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+          <div className="bg-erp-panel border border-slate-300 rounded-2xl bg-slate-50 border border-slate-200 p-4">
             <p className="label mb-3">Permission Matrix</p>
             <div className="grid grid-cols-2 gap-2">
               {perms.map((p) => (
@@ -418,7 +418,7 @@ export default function SuperAdminPage() {
           </button>
         </form>
 
-        <div className="card xl:col-span-3 overflow-hidden">
+        <div className="bg-erp-panel card xl:col-span-3 overflow-hidden">
           <div className="p-5 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-lg font-bold text-slate-950">
@@ -426,7 +426,7 @@ export default function SuperAdminPage() {
               </h2>
             </div>
             <input
-              className="input-base max-w-xs"
+              className="input-base max-w-xs bg-erp-panel border border-slate-300"
               placeholder="Search accounts..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}

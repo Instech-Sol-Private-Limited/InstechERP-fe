@@ -37,7 +37,7 @@ const moneyUSD = (v) =>
 
 function Stat({ icon: Icon, label, main, sub }) {
   return (
-    <div className="card p-5">
+    <div className="bg-erp-panel  card p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
@@ -46,7 +46,7 @@ function Stat({ icon: Icon, label, main, sub }) {
           <p className="text-2xl font-bold text-slate-950 mt-2">{main}</p>
           {sub && <p className="text-sm text-slate-500 mt-1">{sub}</p>}
         </div>
-        <div className="w-11 h-11 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-700">
+        <div className="w-11 h-11 rounded-2xl border flex items-center justify-center text-slate-700">
           <Icon size={20} />
         </div>
       </div>
@@ -158,20 +158,20 @@ export default function EnterpriseReportsPage() {
           onClick={() =>
             exportCSV(chartRows, `instech-erp-report-${Date.now()}.csv`)
           }
-          className="btn-primary flex items-center gap-2"
+          className="btn-primary bg-erp-button flex items-center gap-2"
         >
           <Download size={16} /> Export CSV
         </button>
       </div>
 
-      <div className="card p-5">
+      <div className="bg-erp-panel border border-slate-300 card p-5">
         <div className="flex items-center gap-2 mb-4">
           <Filter size={18} />
           <h2 className="font-semibold text-slate-950">Report Filters</h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <select
-            className="input-base"
+            className="input-base bg-erp-panel border border-slate-300"
             value={filters.periodType}
             onChange={(e) =>
               setFilters({ ...filters, periodType: e.target.value })
@@ -183,7 +183,7 @@ export default function EnterpriseReportsPage() {
           </select>
           {filters.periodType === "monthly" && (
             <input
-              className="input-base"
+              className="input-base bg-erp-panel border border-slate-300"
               type="month"
               value={filters.month}
               onChange={(e) =>
@@ -193,14 +193,14 @@ export default function EnterpriseReportsPage() {
           )}
           {filters.periodType === "annual" && (
             <input
-              className="input-base"
+              className="input-base bg-erp-panel border border-slate-300"
               type="number"
               value={filters.year}
               onChange={(e) => setFilters({ ...filters, year: e.target.value })}
             />
           )}
           <select
-            className="input-base"
+            className="input-base bg-erp-panel border border-slate-300"
             value={filters.platform}
             onChange={(e) =>
               setFilters({ ...filters, platform: e.target.value })
@@ -213,7 +213,7 @@ export default function EnterpriseReportsPage() {
             <option value="other">Other</option>
           </select>
           <select
-            className="input-base"
+            className="input-base bg-erp-panel border border-slate-300"
             value={filters.projectStatus}
             onChange={(e) =>
               setFilters({ ...filters, projectStatus: e.target.value })
@@ -226,7 +226,7 @@ export default function EnterpriseReportsPage() {
             <option value="cancelled">Cancelled</option>
           </select>
           <select
-            className="input-base"
+            className="input-base bg-erp-panel border border-slate-300"
             value={filters.expenseCategory}
             onChange={(e) =>
               setFilters({ ...filters, expenseCategory: e.target.value })
@@ -242,7 +242,7 @@ export default function EnterpriseReportsPage() {
           </select>
           <button
             onClick={load}
-            className="btn-secondary flex items-center justify-center gap-2"
+            className="btn-secondary bg-erp-button text-erp-panel flex items-center justify-center gap-2"
           >
             <RefreshCw size={16} /> Apply
           </button>
@@ -287,7 +287,7 @@ export default function EnterpriseReportsPage() {
           </div>
 
           <div className="grid xl:grid-cols-3 gap-6">
-            <div className="card p-6 xl:col-span-2">
+            <div className="bg-erp-panel border border-slate-300 card p-6 xl:col-span-2">
               <h2 className="font-semibold text-slate-950 mb-5">
                 Financial Performance
               </h2>
@@ -322,7 +322,7 @@ export default function EnterpriseReportsPage() {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-            <div className="card p-6">
+            <div className="bg-erp-panel border border-slate-300 card p-6">
               <h2 className="font-semibold text-slate-950 mb-5">
                 Expense Categories
               </h2>
@@ -346,7 +346,7 @@ export default function EnterpriseReportsPage() {
           </div>
 
           <div className="grid xl:grid-cols-2 gap-6">
-            <div className="card p-6">
+            <div className="bg-erp-panel border border-slate-300 card p-6">
               <h2 className="font-semibold text-slate-950 mb-5">
                 Payroll by Department
               </h2>
@@ -367,7 +367,7 @@ export default function EnterpriseReportsPage() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="card p-6">
+            <div className="bg-erp-panel border border-slate-300 card p-6">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="font-semibold text-slate-950">
                   Salary Approval Queue

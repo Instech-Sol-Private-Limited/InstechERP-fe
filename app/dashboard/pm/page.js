@@ -287,7 +287,7 @@ export default function ProjectManagerPage() {
 
   return (
     <div className="space-y-7">
-      <section className="hero-card p-6 md:p-8">
+      <section className="bg-erp-panel hero-card p-6 md:p-8">
         <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-6">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">
@@ -307,7 +307,7 @@ export default function ProjectManagerPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="input-base pl-10"
+              className="input-base pl-10 bg-erp-panel border border-slate-300"
               placeholder="Search projects, resources or tasks..."
             />
           </div>
@@ -315,9 +315,9 @@ export default function ProjectManagerPage() {
       </section>
 
 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
     <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+      <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
         <FolderOpen size={18} className="text-gray-700" />
       </div>
       <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Projects</span>
@@ -328,9 +328,9 @@ export default function ProjectManagerPage() {
     <p className="text-xs text-gray-500 mt-1">{data.stats.activeProjects || 0} active</p>
   </div>
 
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
     <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+      <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
         <UserCheck size={18} className="text-gray-700" />
       </div>
       <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Allocations</span>
@@ -341,9 +341,9 @@ export default function ProjectManagerPage() {
     <p className="text-xs text-gray-500 mt-1">{data.stats.busyResources || 0} busy resources</p>
   </div>
 
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
     <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+      <div className="p-2 rounded-lg group-hover:scale-105 transition-transform">
         <Clock size={18} className="text-gray-700" />
       </div>
       <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Hours</span>
@@ -354,9 +354,9 @@ export default function ProjectManagerPage() {
     <p className="text-xs text-gray-500 mt-1">Operational only</p>
   </div>
 
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
     <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+      <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
         <CheckCircle2 size={18} className="text-gray-700" />
       </div>
       <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Logs</span>
@@ -367,9 +367,9 @@ export default function ProjectManagerPage() {
     <p className="text-xs text-gray-500 mt-1">{data.stats.submittedLogs || 0} submitted</p>
   </div>
 
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
     <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+      <div className="p-2 rounded-lg group-hover:scale-105 transition-transform">
         <CalendarDays size={18} className="text-gray-700" />
       </div>
       <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Risks</span>
@@ -381,12 +381,12 @@ export default function ProjectManagerPage() {
   </div>
 </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 ">
         {["workspace", "resources", "time", "reports"].map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`module-tab ${tab === t ? "module-tab-active" : "module-tab-idle"} capitalize`}
+            className={` module-tab ${tab === t ? "module-tab-active" : "module-tab-idle bg-erp-panel"} capitalize`}
           >
             {t === "time" ? "Time Logs" : t}
           </button>
@@ -396,7 +396,7 @@ export default function ProjectManagerPage() {
       {tab === "workspace" && (
         <div className="grid xl:grid-cols-3 gap-5">
           {filteredProjects.map((p) => (
-            <div key={p._id} className="card card-hover p-5">
+            <div key={p._id} className="bg-erp-panel border border-slate-300 card card-hover p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold text-lg text-slate-950">
@@ -474,7 +474,7 @@ export default function ProjectManagerPage() {
         <div className="grid xl:grid-cols-5 gap-6">
           <form
             onSubmit={saveAssignment}
-            className="card p-6 xl:col-span-2 space-y-4"
+            className="bg-erp-panel border border-slate-300 card p-6 xl:col-span-2 space-y-4"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -501,7 +501,7 @@ export default function ProjectManagerPage() {
             <Field label="Project">
               <select
                 required
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={assignmentForm.project}
                 onChange={(e) =>
                   setAssignmentForm({
@@ -521,7 +521,7 @@ export default function ProjectManagerPage() {
             <Field label="Resource">
               <select
                 required
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={assignmentForm.employee}
                 onChange={(e) =>
                   setAssignmentForm({
@@ -542,7 +542,7 @@ export default function ProjectManagerPage() {
             <div className="grid md:grid-cols-2 gap-4">
               <Field label="Role">
                 <input
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                   value={assignmentForm.roleTitle}
                   onChange={(e) =>
                     setAssignmentForm({
@@ -557,7 +557,7 @@ export default function ProjectManagerPage() {
                   type="number"
                   min="0"
                   max="100"
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                   value={assignmentForm.allocationPercent}
                   onChange={(e) =>
                     setAssignmentForm({
@@ -572,7 +572,7 @@ export default function ProjectManagerPage() {
               <Field label="Start">
                 <input
                   type="date"
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                   value={assignmentForm.startDate}
                   onChange={(e) =>
                     setAssignmentForm({
@@ -585,7 +585,7 @@ export default function ProjectManagerPage() {
               <Field label="End">
                 <input
                   type="date"
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                   value={assignmentForm.endDate}
                   onChange={(e) =>
                     setAssignmentForm({
@@ -597,7 +597,7 @@ export default function ProjectManagerPage() {
               </Field>
               <Field label="Status">
                 <select
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                   value={assignmentForm.status}
                   onChange={(e) =>
                     setAssignmentForm({
@@ -614,7 +614,7 @@ export default function ProjectManagerPage() {
             </div>
             <Field label="Notes">
               <textarea
-                className="input-base min-h-[96px]"
+                className="input-base min-h-[96px] bg-erp-panel border border-slate-300"
                 value={assignmentForm.notes}
                 onChange={(e) =>
                   setAssignmentForm({
@@ -630,7 +630,7 @@ export default function ProjectManagerPage() {
               {editingAssignment ? "Update Allocation" : "Assign Resource"}
             </button>
           </form>
-          <div className="card xl:col-span-3 overflow-hidden">
+          <div className="bg-erp-panel border border-slate-300 card xl:col-span-3 overflow-hidden">
             <div className="p-5 border-b border-slate-200">
               <h2 className="text-lg font-semibold text-slate-950">
                 Resource allocations
@@ -706,7 +706,7 @@ export default function ProjectManagerPage() {
 
       {tab === "time" && (
         <div className="grid xl:grid-cols-5 gap-6">
-          <form onSubmit={saveLog} className="card p-6 xl:col-span-2 space-y-4">
+          <form onSubmit={saveLog} className="bg-erp-panel border border-slate-300 card p-6 xl:col-span-2 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-slate-950">
@@ -732,7 +732,7 @@ export default function ProjectManagerPage() {
             <Field label="Project">
               <select
                 required
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={logForm.project}
                 onChange={(e) =>
                   setLogForm({ ...logForm, project: e.target.value })
@@ -748,7 +748,7 @@ export default function ProjectManagerPage() {
             </Field>
             <Field label="Resource">
               <select
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={logForm.employee}
                 onChange={(e) =>
                   setLogForm({ ...logForm, employee: e.target.value })
@@ -766,7 +766,7 @@ export default function ProjectManagerPage() {
               <Field label="Date">
                 <input
                   type="date"
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                   value={logForm.date}
                   onChange={(e) =>
                     setLogForm({ ...logForm, date: e.target.value })
@@ -780,7 +780,7 @@ export default function ProjectManagerPage() {
                   step="0.25"
                   min="0"
                   max="24"
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300" 
                   value={logForm.hours}
                   onChange={(e) =>
                     setLogForm({ ...logForm, hours: e.target.value })
@@ -789,7 +789,7 @@ export default function ProjectManagerPage() {
               </Field>
               <Field label="Status">
                 <select
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                   value={logForm.status}
                   onChange={(e) =>
                     setLogForm({ ...logForm, status: e.target.value })
@@ -805,7 +805,7 @@ export default function ProjectManagerPage() {
             </div>
             <Field label="Sprint / week">
               <input
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={logForm.sprint}
                 onChange={(e) =>
                   setLogForm({ ...logForm, sprint: e.target.value })
@@ -816,7 +816,7 @@ export default function ProjectManagerPage() {
             <Field label="Task completed">
               <input
                 required
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={logForm.taskTitle}
                 onChange={(e) =>
                   setLogForm({ ...logForm, taskTitle: e.target.value })
@@ -826,7 +826,7 @@ export default function ProjectManagerPage() {
             </Field>
             <Field label="Detailed work report">
               <textarea
-                className="input-base min-h-[110px]"
+                className="input-base min-h-[110px] bg-erp-panel border border-slate-300"
                 value={logForm.taskDetails}
                 onChange={(e) =>
                   setLogForm({ ...logForm, taskDetails: e.target.value })
@@ -836,7 +836,7 @@ export default function ProjectManagerPage() {
             </Field>
             <Field label="Blockers / risks">
               <textarea
-                className="input-base min-h-[76px]"
+                className="input-base min-h-[76px] bg-erp-panel border border-slate-300"
                 value={logForm.blockers}
                 onChange={(e) =>
                   setLogForm({ ...logForm, blockers: e.target.value })
@@ -846,7 +846,7 @@ export default function ProjectManagerPage() {
             </Field>
             <Field label="Deliverable link">
               <input
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={logForm.deliverableLink}
                 onChange={(e) =>
                   setLogForm({ ...logForm, deliverableLink: e.target.value })
@@ -859,7 +859,7 @@ export default function ProjectManagerPage() {
               {editingLog ? "Update Time Log" : "Save Time Log"}
             </button>
           </form>
-          <div className="card xl:col-span-3 overflow-hidden">
+          <div className="bg-erp-panel border border-slate-300 card xl:col-span-3 overflow-hidden">
             <div className="p-5 border-b border-slate-200">
               <h2 className="text-lg font-semibold text-slate-950">
                 Timesheet & task reporting
@@ -952,7 +952,7 @@ export default function ProjectManagerPage() {
 
       {tab === "reports" && (
         <div className="grid xl:grid-cols-3 gap-6">
-          <div className="card p-6 xl:col-span-2">
+          <div className="bg-erp-panel border border-slate-300 card p-6 xl:col-span-2">
             <h2 className="text-lg font-bold text-slate-950 mb-6">
               Hours by Project
             </h2>
@@ -978,7 +978,7 @@ export default function ProjectManagerPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="card p-6">
+          <div className="bg-erp-panel border border-slate-300 card p-6">
             <h2 className="text-lg font-bold text-slate-950 mb-5">Access</h2>
             <div className="space-y-3 text-sm text-slate-600">
               <p className="flex gap-2">

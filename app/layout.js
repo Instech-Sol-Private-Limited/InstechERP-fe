@@ -1,10 +1,22 @@
-import { Inter, DM_Mono } from 'next/font/google';
+import { Poppins, JetBrains_Mono } from 'next/font/google';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '../contexts/AuthContext';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
-const dmMono = DM_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
+const poppins = Poppins({ 
+  subsets: ['latin'], 
+  variable: '--font-body',
+  weight: ['400', '500', '600', '700', '800'],
+  style: ['normal'],
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({ 
+  subsets: ['latin'], 
+  variable: '--font-mono', 
+  display: 'swap',
+  weight: ['400', '500', '600', '700']
+});
 
 export const metadata = {
   title: 'Instech ERP',
@@ -13,16 +25,26 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${inter.variable} ${dmMono.variable}`}>
-      <body className="font-body bg-slate-50 text-slate-900 antialiased">
+    <html lang="en" className={`${poppins.variable} ${jetbrainsMono.variable}`}>
+      <body className={poppins.className}>
         <AuthProvider>
           {children}
           <Toaster
             position="top-right"
             toastOptions={{
-              style: { background: '#ffffff', color: '#0f172a', border: '1px solid #e2e8f0', fontFamily: 'var(--font-body)', borderRadius: '14px' },
-              success: { iconTheme: { primary: '#2563eb', secondary: '#ffffff' } },
-              error: { iconTheme: { primary: '#dc2626', secondary: '#ffffff' } },
+              style: { 
+                background: 'var(--erp-ink)', 
+                color: 'var(--erp-bg)', 
+                border: '1px solid var(--erp-line)', 
+                fontFamily: 'var(--font-body)', 
+                borderRadius: '14px' 
+              },
+              success: { 
+                iconTheme: { primary: 'var(--erp-accent)', secondary: 'var(--erp-ink)' } 
+              },
+              error: { 
+                iconTheme: { primary: 'var(--erp-danger)', secondary: 'var(--erp-ink)' } 
+              },
             }}
           />
         </AuthProvider>

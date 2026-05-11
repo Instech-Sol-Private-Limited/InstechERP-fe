@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { cloneElement, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
@@ -116,17 +116,21 @@ const emptyExpense = {
 };
 
 function Field({ label, children, className = "" }) {
+  const child = cloneElement(children, {
+    className: `bg-erp-panel border border-slate-300 ${children.props.className || ""}`,
+  });
+
   return (
     <div className={className}>
       <label className="label">{label}</label>
-      {children}
+      {child}
     </div>
   );
 }
 function Stat({ icon: Icon, label, value, hint }) {
   return (
-    <div className="card p-5">
-      <div className="w-10 h-10 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700">
+    <div className=" bg-erp-panel border border-slate-300 card p-5">
+      <div className="w-10 h-10 rounded-2xl  flex items-center justify-center text-slate-700">
         <Icon size={18} />
       </div>
       <p className="text-2xl font-bold text-slate-950 mt-3">{value}</p>
@@ -390,14 +394,12 @@ export default function HRPortalPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      <aside className="hidden lg:flex w-72 flex-col bg-white border-r border-slate-200 p-4">
+    <div className="min-h-screen bg-erp-bg flex">
+      <aside className="hidden lg:flex w-72 flex-col bg-erp-bg border-r border-slate-200 p-4">
         <div className="flex items-center gap-3 px-2 py-3">
-          <div className="w-11 h-11 rounded-2xl bg-slate-950 text-white flex items-center justify-center font-bold">
-            IE
-          </div>
+         
           <div>
-            <p className="font-bold text-slate-950">Instech ERP</p>
+            <p className="font-bold text-erp-ink">Instech ERP</p>
             <p className="text-xs text-slate-500">HR Workspace</p>
           </div>
         </div>
@@ -407,7 +409,7 @@ export default function HRPortalPage() {
               <button
                 key={id}
                 onClick={() => setTab(id)}
-                className={`w-full text-left px-4 py-3 rounded-2xl text-sm font-semibold capitalize transition-all ${tab === id ? "bg-slate-950 text-white shadow-sm" : "text-slate-600 hover:text-slate-950 hover:bg-slate-100"}`}
+                className={`w-full text-left px-4 py-3 rounded-2xl text-sm font-semibold capitalize transition-all ${tab === id ? "bg-erp-button text-white shadow-sm" : "text-slate-600 hover:text-slate-950 hover:bg-slate-100"}`}
               >
                 {id === "requests" ? "Salary Requests" : id}
               </button>
@@ -436,7 +438,7 @@ export default function HRPortalPage() {
         </div>
       </aside>
       <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-erp-bg backdrop-blur-xl">
           <div className="max-w-[1540px] mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
             <div className="flex items-center gap-3">
              
@@ -464,7 +466,7 @@ export default function HRPortalPage() {
           </div>
         </header>
         <main className="max-w-[1540px] mx-auto px-4 md:px-8 py-8 space-y-7">
-          <section className="hero-card p-6 md:p-8 flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
+          <section className="bg-erp-panel hero-card p-6 md:p-8 flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
             <div>
               {/* <p className="page-kicker">HR Suite</p> */}
               <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">People & Payroll</h1>
@@ -475,7 +477,7 @@ export default function HRPortalPage() {
             {/* <Tabs tab={tab} setTab={setTab} /> */}
           </section>
 
-          <div className="card p-4 md:p-5 flex flex-col xl:flex-row gap-3 xl:items-end xl:justify-between">
+          <div className="bg-erp-panel card p-4 md:p-5 flex flex-col xl:flex-row gap-3 xl:items-end xl:justify-between">
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
               <Field label="Month">
                 <input
@@ -484,7 +486,7 @@ export default function HRPortalPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, month: e.target.value })
                   }
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                 />
               </Field>
               <Field label="Status">
@@ -493,7 +495,7 @@ export default function HRPortalPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, status: e.target.value })
                   }
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300 "
                 >
                   <option value="">All</option>
                   <option value="active">Active</option>
@@ -509,7 +511,7 @@ export default function HRPortalPage() {
                   onChange={(e) =>
                     setFilters({ ...filters, category: e.target.value })
                   }
-                  className="input-base"
+                  className="input-base bg-erp-panel border border-slate-300"
                 >
                   <option value="">All Categories</option>
                   {categories.map((c) => (
@@ -523,14 +525,14 @@ export default function HRPortalPage() {
                 <div className="relative">
                   <Search
                     size={16}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 "
                   />
                   <input
                     value={filters.q}
                     onChange={(e) =>
                       setFilters({ ...filters, q: e.target.value })
                     }
-                    className="input-base pl-10"
+                    className="input-base pl-10 bg-erp-panel border border-slate-300"
                     placeholder="Employee, vendor..."
                   />
                 </div>
@@ -579,7 +581,7 @@ export default function HRPortalPage() {
                     />
                   </div>
                   <div className="grid lg:grid-cols-3 gap-6">
-                    <div className="card p-6 lg:col-span-2">
+                    <div className=" bg-erp-panel border border-slate-300 card p-6 lg:col-span-2">
                       <h2 className="text-lg font-bold text-slate-950">
                         Monthly Snapshot
                       </h2>
@@ -600,7 +602,7 @@ export default function HRPortalPage() {
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="card p-6">
+                    <div className="bg-erp-panel border border-slate-300 card p-6">
                       <h2 className="text-lg font-bold text-slate-950">
                         Approval Flow
                       </h2>
@@ -628,7 +630,7 @@ export default function HRPortalPage() {
 
               {tab === "employees" && (
                 <div className="grid xl:grid-cols-3 gap-6">
-                  <form onSubmit={saveEmployee} className="card p-6 space-y-4">
+                  <form onSubmit={saveEmployee} className="bg-erp-panel border border-slate-300 card p-6 space-y-4">
                     <div className="flex items-center justify-between">
                       <h2 className="font-semibold text-slate-950">
                         {editingEmployee ? "Edit Employee" : "Add Employee"}
@@ -777,8 +779,8 @@ export default function HRPortalPage() {
                       {editingEmployee ? "Update Employee" : "Save Employee"}
                     </button>
                   </form>
-                  <div className="xl:col-span-2 card overflow-hidden">
-                    <table className="w-full text-sm">
+                  <div className="xl:col-span-2 card overflow-hidden bg-erp-panel border border-slate-300">
+                    <table className="w-full text-sm ">
                       <thead>
                         <tr>
                           <th className="th">Employee</th>
@@ -846,8 +848,8 @@ export default function HRPortalPage() {
 
               {tab === "payroll" && (
                 <div className="grid xl:grid-cols-3 gap-6">
-                  <form onSubmit={savePayroll} className="card p-6 space-y-4">
-                    <div className="flex items-center justify-between">
+                  <form onSubmit={savePayroll} className="bg-erp-panel border border-slate-300 card p-6 space-y-4">
+                    <div className="flex items-center justify-between ">
                       <h2 className="font-semibold text-slate-950">
                         {editingPayroll
                           ? "Edit Payroll Row"
@@ -868,7 +870,7 @@ export default function HRPortalPage() {
                     </div>
                     <Field label="Employee">
                       <select
-                        className="input-base"
+                        className="input-base bg-erp-panel border border-slate-300"
                         value={payrollForm.employee || ""}
                         onChange={(e) => pickEmployeeForPayroll(e.target.value)}
                       >
@@ -1026,7 +1028,7 @@ export default function HRPortalPage() {
                       </Field>
                       <Field label="Currency">
                         <select
-                          className="input-base"
+                          className="input-base bg-erp-panel border border-slate-300"
                           value={payrollForm.currency}
                           onChange={(e) =>
                             setPayrollForm({
@@ -1041,7 +1043,7 @@ export default function HRPortalPage() {
                       </Field>
                       <Field label="Status">
                         <select
-                          className="input-base"
+                          className="input-base bg-erp-panel border border-slate-300"
                           value={payrollForm.status}
                           onChange={(e) =>
                             setPayrollForm({
@@ -1059,7 +1061,7 @@ export default function HRPortalPage() {
                       <Field label="Paid Date">
                         <input
                           type="date"
-                          className="input-base"
+                          className="input-base bg-erp-panel border border-slate-300"
                           value={payrollForm.paidDate || ""}
                           onChange={(e) =>
                             setPayrollForm({
@@ -1076,7 +1078,7 @@ export default function HRPortalPage() {
                       </Field>
                       <Field label="Note" className="md:col-span-2">
                         <textarea
-                          className="input-base min-h-[90px]"
+                          className="input-base min-h-[90px] bg-erp-panel border border-slate-300"
                           value={payrollForm.note || ""}
                           onChange={(e) =>
                             setPayrollForm({
@@ -1092,14 +1094,14 @@ export default function HRPortalPage() {
                       {editingPayroll ? "Update Payroll" : "Save Payroll"}
                     </button>
                   </form>
-                  <div className="xl:col-span-2 card overflow-hidden">
-                    <div className="p-5 border-b border-slate-200 flex justify-between">
+                  <div className="xl:col-span-2 card overflow-hidden bg-erp-panel border border-slate-300">
+                    <div className="p-5 bg-erp-panel border-b border-slate-200 flex justify-between ">
                       <h2 className="font-semibold text-slate-950">
                         Salary Sheet - {filters.month}
                       </h2>
                       <button
                         onClick={submitSalaryRequest}
-                        className="btn-secondary flex items-center gap-2"
+                        className="btn-secondary bg-erp-button text-erp-panel flex items-center gap-2"
                       >
                         <Send size={15} /> Send for Approval
                       </button>
@@ -1172,7 +1174,7 @@ export default function HRPortalPage() {
 
               {tab === "expenses" && (
                 <div className="grid xl:grid-cols-3 gap-6">
-                  <form onSubmit={saveExpense} className="card p-6 space-y-4">
+                  <form onSubmit={saveExpense} className="bg-erp-panel border border-slate-300 card p-6 space-y-4">
                     <div className="flex items-center justify-between">
                       <h2 className="font-semibold text-slate-950">
                         {editingExpense ? "Edit Expense" : "Add Expense"}
@@ -1200,7 +1202,7 @@ export default function HRPortalPage() {
                       </Field>
                       <Field label="Category">
                         <select
-                          className="input-base"
+                          className="input-base bg-erp-panel border border-slate-300"
                           value={expenseForm.category}
                           onChange={(e) =>
                             setExpenseForm({
@@ -1225,7 +1227,7 @@ export default function HRPortalPage() {
                       </Field>
                       <Field label="Currency">
                         <select
-                          className="input-base"
+                          className="input-base bg-erp-panel border border-slate-300"
                           value={expenseForm.currency}
                           onChange={(e) =>
                             setExpenseForm({
@@ -1241,7 +1243,7 @@ export default function HRPortalPage() {
                       <Field label="Date">
                         <input
                           type="date"
-                          className="input-base"
+                          className="input-base bg-erp-panel border border-slate-300"
                           value={expenseForm.date}
                           onChange={(e) =>
                             setExpenseForm({
@@ -1268,7 +1270,7 @@ export default function HRPortalPage() {
                       </Field>
                       <Field label="Status">
                         <select
-                          className="input-base"
+                          className="input-base bg-erp-panel border border-slate-300"
                           value={expenseForm.status}
                           onChange={(e) =>
                             setExpenseForm({
@@ -1299,7 +1301,7 @@ export default function HRPortalPage() {
                       {editingExpense ? "Update Expense" : "Save Expense"}
                     </button>
                   </form>
-                  <div className="xl:col-span-2 card overflow-hidden">
+                  <div className="xl:col-span-2 card overflow-hidden bg-erp-panel border border-slate-300">
                     <table className="w-full text-sm">
                       <thead>
                         <tr>
@@ -1363,12 +1365,12 @@ export default function HRPortalPage() {
 
               {tab === "requests" && (
                 <div className="grid xl:grid-cols-3 gap-6">
-                  <div className="card p-6">
+                  <div className="card p-6 bg-erp-panel border border-slate-300">
                     <h2 className="font-bold text-slate-950">
                       Submit Salary Sheet
                     </h2>
                     <textarea
-                      className="input-base mt-4 min-h-[120px]"
+                      className="input-base mt-4 min-h-[120px] bg-erp-panel border border-slate-300"
                       placeholder="Optional note for Super Admin"
                       value={requestNote}
                       onChange={(e) => setRequestNote(e.target.value)}

@@ -111,107 +111,116 @@ export default function ProjectsPage() {
 
   return (
     <div className="space-y-7">
-      <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8">
-  <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-    <div>
-      <div className="flex items-center gap-2 text-gray-500 text-sm font-medium mb-1.5">
-       
-      </div>
-      <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">
-        Projects & Delivery Operations
-      </h1>
-      <p className="text-gray-500 text-sm mt-2 max-w-2xl leading-relaxed">
-        Track financials, assigned project managers, resource allocations,
-        operational hours and task updates from one connected project
-        workspace.
-      </p>
-    </div>
-    <div className="flex flex-wrap gap-3">
-      <Link
-        href="/dashboard/projects/new"
-        className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-xl shadow-sm hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 transition-all duration-200"
-      >
-        <Plus size={16} className="group-hover:scale-110 transition-transform" />
-        <span>New Project</span>
-      </Link>
-    </div>
-  </div>
-</section>
+      <section className="bg-erp-panel rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+          <div>
+            <div className="flex items-center gap-2 text-gray-500 text-sm font-medium mb-1.5"></div>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">
+              Projects & Delivery Operations
+            </h1>
+            <p className="text-gray-500 text-sm mt-2 max-w-2xl leading-relaxed">
+              Track financials, assigned project managers, resource allocations,
+              operational hours and task updates from one connected project
+              workspace.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/dashboard/projects/new"
+              className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-erp-button text-white text-sm font-medium rounded-xl shadow-sm hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 transition-all duration-200"
+            >
+              <Plus
+                size={16}
+                className="group-hover:scale-110 transition-transform"
+              />
+              <span>New Project</span>
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
-        <Briefcase size={18} className="text-gray-700" />
-      </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Total</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {stats.total}
-    </p>
-    <p className="text-xs text-gray-500 mt-1">Across all platforms</p>
-  </div>
+        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
+              <Briefcase size={18} className="text-gray-700" />
+            </div>
+            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
+              Total
+            </span>
+          </div>
+          <p className="text-2xl font-bold text-gray-900 tracking-tight">
+            {stats.total}
+          </p>
+          <p className="text-xs text-gray-500 mt-1">Across all platforms</p>
+        </div>
 
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
-        <Activity size={18} className="text-gray-700" />
-      </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Active</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {stats.active}
-    </p>
-    <p className="text-xs text-gray-500 mt-1">Currently in progress</p>
-  </div>
+        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
+              <Activity size={18} className="text-gray-700" />
+            </div>
+            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
+              Active
+            </span>
+          </div>
+          <p className="text-2xl font-bold text-gray-900 tracking-tight">
+            {stats.active}
+          </p>
+          <p className="text-xs text-gray-500 mt-1">Currently in progress</p>
+        </div>
 
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
-        <Clock size={18} className="text-gray-700" />
-      </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Hours</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {stats.hours.toFixed(1)}h
-    </p>
-    <p className="text-xs text-gray-500 mt-1">From PM time logs</p>
-  </div>
+        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
+              <Clock size={18} className="text-gray-700" />
+            </div>
+            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
+              Hours
+            </span>
+          </div>
+          <p className="text-2xl font-bold text-gray-900 tracking-tight">
+            {stats.hours.toFixed(1)}h
+          </p>
+          <p className="text-xs text-gray-500 mt-1">From PM time logs</p>
+        </div>
 
-  <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
-        <DollarSign size={18} className="text-gray-700" />
+        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
+              <DollarSign size={18} className="text-gray-700" />
+            </div>
+            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
+              Earned
+            </span>
+          </div>
+          <p className="text-2xl font-bold text-gray-900 tracking-tight">
+            {displayFromUSD(stats.earned, exchangeRate, currencyView)}
+          </p>
+          <p className="text-xs text-gray-500 mt-1">
+            View: {currencyView === "dual" ? "USD + PKR" : currencyView}
+          </p>
+        </div>
       </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Earned</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {displayFromUSD(stats.earned, exchangeRate, currencyView)}
-    </p>
-    <p className="text-xs text-gray-500 mt-1">
-      View: {currencyView === "dual" ? "USD + PKR" : currencyView}
-    </p>
-  </div>
-</div>
 
-      <div className="card p-4 md:p-5">
-        <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
-          <div className="relative flex-1 max-w-2xl">
+      <div className=" bg-erp-panel card p-4 md:p-5">
+        <div className=" flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+          <div className="relative  flex-1 max-w-2xl">
             <Search
               size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+              className="absolute left-4 top-1/2 -translate-y-1/2  text-slate-400"
             />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="input-base pl-10"
+              className="input-base pl-10 bg-erp-panel border-gray-600/10"
               placeholder="Search by project, client, platform or tag..."
             />
           </div>
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="input-base md:w-56"
+            className="input-base md:w-56 bg-erp-panel border-gray-600/10"
           >
             <option value="">All status</option>
             <option value="active">Active</option>
@@ -222,14 +231,14 @@ export default function ProjectsPage() {
         </div>
       </div>
 
-      <div className="grid xl:grid-cols-3 md:grid-cols-2 gap-5">
+      <div className="grid xl:grid-cols-3 md:grid-cols-2 gap-5 ">
         {filtered.map((p) => (
           <Link
             key={p._id}
             href={`/dashboard/projects/${p._id}`}
-            className="card card-hover p-5 group"
+            className="card card-hover p-5 group bg-erp-panel"
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start justify-between gap-4 ">
               <div className="min-w-0">
                 <p className="font-semibold text-slate-950 text-lg truncate group-hover:text-blue-700 transition-colors">
                   {p.name}
@@ -247,7 +256,7 @@ export default function ProjectsPage() {
             </div>
 
             <div className="mt-5 grid grid-cols-3 gap-3">
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+              <div className="rounded-2xl  border border-slate-300 p-3">
                 <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
                   Progress
                 </p>
@@ -255,7 +264,7 @@ export default function ProjectsPage() {
                   {p.completionPercent || 0}%
                 </p>
               </div>
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+              <div className="rounded-2xl  border border-slate-300 p-3">
                 <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
                   Hours
                 </p>
@@ -263,7 +272,7 @@ export default function ProjectsPage() {
                   {(p.operationalHours || 0).toFixed(1)}
                 </p>
               </div>
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+              <div className="rounded-2xl   border border-slate-300 p-3">
                 <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
                   Updates
                 </p>
@@ -294,7 +303,7 @@ export default function ProjectsPage() {
               </span>
             </div>
 
-            <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3">
+            <div className="mt-4 rounded-2xl   border border-slate-300 bg-erp-panel p-3">
               <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
                 Project Value
               </p>
@@ -351,10 +360,6 @@ export default function ProjectsPage() {
     </div>
   );
 }
-
-
-
-
 
 // "use client";
 // import { useEffect, useMemo, useState } from "react";

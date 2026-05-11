@@ -58,14 +58,14 @@ function Field({ label, children }) {
 
 function Stat({ icon: Icon, label, value, sub }) {
   return (
-    <div className="card p-5">
+    <div className="bg-erp-panel card p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-slate-500">{label}</p>
           <p className="text-2xl font-bold text-slate-950 mt-2">{value}</p>
           {sub && <p className="text-xs text-slate-500 mt-1">{sub}</p>}
         </div>
-        <div className="w-11 h-11 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700">
+        <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-slate-700">
           <Icon size={20} />
         </div>
       </div>
@@ -358,7 +358,7 @@ export default function ProjectDetailPage() {
         <ArrowLeft size={15} /> Back to Projects
       </Link>
 
-      <section className="hero-card p-6 md:p-8">
+      <section className="bg-erp-panel hero-card p-6 md:p-8">
         <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -477,7 +477,7 @@ export default function ProjectDetailPage() {
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`module-tab ${tab === t ? "module-tab-active" : "module-tab-idle"} capitalize`}
+              className={`module-tab ${tab === t ? "module-tab-active" : "module-tab-idle bg-erp-panel"} capitalize`}
             >
               {t}
             </button>
@@ -487,7 +487,7 @@ export default function ProjectDetailPage() {
 
       {tab === "overview" && (
         <div className="grid xl:grid-cols-3 gap-6">
-          <div className="card p-6 xl:col-span-2">
+          <div className="bg-erp-panel  card p-6 xl:col-span-2">
             <h2 className="text-lg font-bold text-slate-950">Task Timeline</h2>
             <div className="mt-6 space-y-4">
               {(project.timeLogs || []).slice(0, 8).map((log) => (
@@ -544,7 +544,7 @@ export default function ProjectDetailPage() {
             </div>
           </div>
           <div className="space-y-6">
-            <div className="card p-6">
+            <div className="bg-erp-panel card p-6">
               <h2 className="text-lg font-semibold text-slate-950 mb-4">
                 Project managers
               </h2>
@@ -572,7 +572,7 @@ export default function ProjectDetailPage() {
                 )}
               </div>
             </div>
-            <div className="card p-6">
+            <div className="bg-erp-panel card p-6">
               <h2 className="text-lg font-semibold text-slate-950 mb-4">
                 Workload by resource
               </h2>
@@ -607,14 +607,14 @@ export default function ProjectDetailPage() {
       )}
 
       {tab === "delivery" && (
-        <div className="card p-6">
+        <div className="bg-erp-panel card p-6">
           <h2 className="text-lg font-semibold text-slate-950 mb-5">
             Delivery controls
           </h2>
           <div className="grid md:grid-cols-4 gap-4">
             <Field label="Stage">
               <select
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.deliveryStage || "development"}
                 onChange={(e) =>
                   updateProject({ deliveryStage: e.target.value })
@@ -631,7 +631,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Health">
               <select
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.healthStatus || "on_track"}
                 onChange={(e) =>
                   updateProject({ healthStatus: e.target.value })
@@ -645,7 +645,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Completion %">
               <input
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 type="number"
                 min="0"
                 max="100"
@@ -660,7 +660,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Status">
               <select
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.status}
                 onChange={(e) => updateProject({ status: e.target.value })}
               >
@@ -679,7 +679,7 @@ export default function ProjectDetailPage() {
 
       {tab === "resources" && (
         <div className="grid lg:grid-cols-2 gap-6">
-          <div className="card p-6">
+          <div className="bg-erp-panel card p-6">
             <h2 className="text-lg font-semibold text-slate-950 mb-5">
               Assigned project managers
             </h2>
@@ -720,7 +720,7 @@ export default function ProjectDetailPage() {
               )}
             </div>
           </div>
-          <div className="card p-6">
+          <div className="bg-erp-panel card p-6">
             <h2 className="text-lg font-semibold text-slate-950 mb-5">
               Resource allocations
             </h2>
@@ -762,7 +762,7 @@ export default function ProjectDetailPage() {
       {tab === "finance" && (
         <div className="space-y-6">
           <AddPaymentForm project={project} onAdded={load} />
-          <div className="card overflow-hidden">
+          <div className="bg-erp-panel card overflow-hidden">
             <div className="p-5 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-slate-950">
@@ -856,14 +856,14 @@ export default function ProjectDetailPage() {
       )}
 
       {tab === "settings" && (
-        <div className="card p-6">
+        <div className="bg-erp-panel card p-6">
           <h2 className="text-lg font-semibold text-slate-950 mb-5">
             Project settings
           </h2>
           <div className="grid md:grid-cols-2 gap-4">
             <Field label="Project name">
               <input
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.name}
                 onChange={(e) =>
                   setProject({ ...project, name: e.target.value })
@@ -872,7 +872,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Client name">
               <input
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.clientName || ""}
                 onChange={(e) =>
                   setProject({ ...project, clientName: e.target.value })
@@ -881,7 +881,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Project Currency">
               <select
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.currency || "USD"}
                 onChange={(e) =>
                   setProject({ ...project, currency: e.target.value })
@@ -894,7 +894,7 @@ export default function ProjectDetailPage() {
             <Field label="Deadline">
               <input
                 type="date"
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={toDateInput(project.deadline)}
                 onChange={(e) =>
                   setProject({ ...project, deadline: e.target.value })
@@ -903,7 +903,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Priority">
               <select
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.priority || "medium"}
                 onChange={(e) =>
                   setProject({ ...project, priority: e.target.value })
@@ -917,7 +917,7 @@ export default function ProjectDetailPage() {
             </Field>
             <Field label="Project Type">
               <select
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.type || "hourly"}
                 onChange={(e) =>
                   setProject({ ...project, type: e.target.value })
@@ -931,7 +931,7 @@ export default function ProjectDetailPage() {
               <input
                 type="number"
                 step="0.01"
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.hourlyRate || ""}
                 onChange={(e) =>
                   setProject({ ...project, hourlyRate: e.target.value })
@@ -942,7 +942,7 @@ export default function ProjectDetailPage() {
               <input
                 type="number"
                 step="0.01"
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.fixedAmount || ""}
                 onChange={(e) =>
                   setProject({ ...project, fixedAmount: e.target.value })
@@ -955,7 +955,7 @@ export default function ProjectDetailPage() {
                 min="0"
                 max="100"
                 step="0.01"
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.serviceFeePercent || 0}
                 onChange={(e) =>
                   setProject({ ...project, serviceFeePercent: e.target.value })
@@ -968,7 +968,7 @@ export default function ProjectDetailPage() {
                 min="0"
                 max="100"
                 step="0.01"
-                className="input-base"
+                className="input-base bg-erp-panel border border-slate-300"
                 value={project.taxPercent || 0}
                 onChange={(e) =>
                   setProject({ ...project, taxPercent: e.target.value })
@@ -978,7 +978,7 @@ export default function ProjectDetailPage() {
             <div className="md:col-span-2">
               <Field label="Description">
                 <textarea
-                  className="input-base min-h-[120px]"
+                  className="input-base min-h-[120px] bg-erp-panel border border-slate-300"
                   value={project.description || ""}
                   onChange={(e) =>
                     setProject({ ...project, description: e.target.value })

@@ -93,13 +93,13 @@
   * { box-sizing: border-box; }
 
   :root {
-    --font-display: 'Inter', 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-body: 'Inter', 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono: 'DM Mono', 'SFMono-Regular', Consolas, monospace;
+    --font-display: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-body: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono:  'JetBrains Mono', monospace;
 
     --erp-bg: #f8fafc;
-    --erp-panel: #ffffff;
-    --erp-ink: #0f172a;
+    --erp-panel: #f0f0f3;
+    --erp-ink: #14203d;
     --erp-muted: #64748b;
     --erp-line: #e2e8f0;
 
@@ -269,6 +269,92 @@
 
 @layer utilities {
   .lift {
-    @apply transition-all duration-200 hover:-translate-y-0.5;
+    @apply transition-all duration-200 hover:-translate-y-0.5;}
+
+  .bg-erp-bg { background: var(--erp-bg); }
+  .bg-erp-panel { background: var(--erp-panel); }
+  .bg-erp-button { background: var(--erp-ink); }
+  .bg-erp-accent { background: var(--erp-accent); }
+  .bg-erp-success { background: var(--erp-success); }
+  .bg-erp-warning { background: var(--erp-warning); }
+  .bg-erp-danger { background: var(--erp-danger); }
+
+  /* Transparent backgrounds */
+  .bg-erp-bg\/50 { background: rgba(19, 19, 19, 0.5); }
+  .bg-erp-panel\/50 { background: rgba(38, 38, 37, 0.5); }
+  .bg-erp-ink\/10 { background: rgba(239, 211, 149, 0.1); }
+  .bg-erp-ink\/20 { background: rgba(239, 211, 149, 0.2); }
+  .bg-erp-line\/30 { background: rgba(75, 74, 72, 0.3); }
+
+  /* Text colors */
+  .text-erp-ink { color: var(--erp-ink); }
+  .text-erp-bg { color: var(--erp-bg); }
+  .text-erp-muted { color: var(--erp-muted); }
+  .text-erp-panel { color: var(--erp-panel); }
+  .text-erp-accent { color: var(--erp-accent); }
+  .text-erp-success { color: var(--erp-success); }
+  .text-erp-warning { color: var(--erp-warning); }
+  .text-erp-danger { color: var(--erp-danger); }
+
+  /* Borders */
+  .border-erp-line { border-color: var(--erp-line); }
+  .border-erp-ink { border-color: var(--erp-ink); }
+  .border-erp-muted { border-color: var(--erp-muted); }
+  .border-erp-panel { border-color: var(--erp-panel); }
+
+  /* Ring colors */
+  .ring-erp-ink { --tw-ring-color: var(--erp-ink); }
+  .ring-erp-line { --tw-ring-color: var(--erp-line); }
+
+  /* Hover backgrounds */
+  .hover\:bg-erp-bg:hover { background: var(--erp-bg); }
+  .hover\:bg-erp-panel:hover { background: var(--erp-panel); }
+  .hover\:bg-erp-button:hover { background: var(--erp-ink); }
+  .hover\:bg-erp-ink\/10:hover { background: rgba(239, 211, 149, 0.1); }
+  .hover\:bg-erp-ink\/20:hover { background: rgba(239, 211, 149, 0.2); }
+
+  /* Hover text */
+  .hover\:text-erp-ink:hover { color: var(--erp-ink); }
+  .hover\:text-erp-muted:hover { color: var(--erp-muted); }
+  .hover\:text-erp-bg:hover { color: var(--erp-bg); }
+
+  /* Hover borders */
+  .hover\:border-erp-ink:hover { border-color: var(--erp-ink); }
+  .hover\:border-erp-muted:hover { border-color: var(--erp-muted); }
+
+  /* Shadows */
+  .shadow-erp-sm {
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+  }
+
+  .shadow-erp-md {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  }
+
+  .shadow-erp-glow {
+    box-shadow: 0 0 0 1px rgba(239, 211, 149, 0.1),
+                0 0 20px rgba(239, 211, 149, 0.08);
+  }
+
+  /* Dividers */
+  .divide-erp-line > * + * {
+    border-color: var(--erp-line);
+  }
+
+  /* Focus helpers */
+  .focus-erp:focus {
+    outline: none;
+    border-color: var(--erp-ink);
+    box-shadow: 0 0 0 3px rgba(239, 211, 149, 0.15);
+  }
+
+  /* Smooth transitions */
+  .transition-erp {
+    transition:
+      color 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
   }
 }

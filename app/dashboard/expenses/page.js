@@ -117,14 +117,17 @@ function AddExpense({ onDone }) {
         onClick={() => setOpen(true)}
         className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-xl shadow-sm hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 transition-all duration-200"
       >
-        <Plus size={16} className="group-hover:scale-110 transition-transform" />
+        <Plus
+          size={16}
+          className="group-hover:scale-110 transition-transform"
+        />
         <span>Add Expense</span>
       </button>
     );
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm transition-all duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white/80 backdrop-blur-sm border-b border-gray-100 px-6 py-4 flex items-center justify-between">
+      <div className="bg-erp-panel rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0  backdrop-blur-sm border-b border-gray-100 px-6 py-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-gray-900">New Expense</h3>
           <button
             onClick={() => setOpen(false)}
@@ -137,7 +140,7 @@ function AddExpense({ onDone }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Field label="Expense title" className="md:col-span-2">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900 placeholder:text-gray-400"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900 placeholder:text-gray-400"
                 placeholder="e.g. Upwork Connects / Office rent"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -146,7 +149,7 @@ function AddExpense({ onDone }) {
             </Field>
             <Field label="Category">
               <select
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900 capitalize"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900 capitalize"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
@@ -159,7 +162,7 @@ function AddExpense({ onDone }) {
             </Field>
             <Field label="Amount">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 type="number"
                 step="0.01"
                 placeholder="0.00"
@@ -170,7 +173,7 @@ function AddExpense({ onDone }) {
             </Field>
             <Field label="Date">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 type="date"
                 value={form.date}
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
@@ -178,7 +181,7 @@ function AddExpense({ onDone }) {
             </Field>
             <Field label="Vendor / supplier">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 placeholder="Vendor name"
                 value={form.vendor}
                 onChange={(e) => setForm({ ...form, vendor: e.target.value })}
@@ -186,7 +189,7 @@ function AddExpense({ onDone }) {
             </Field>
             <Field label="Payment method">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 placeholder="Bank Transfer"
                 value={form.paymentMethod}
                 onChange={(e) =>
@@ -196,7 +199,7 @@ function AddExpense({ onDone }) {
             </Field>
             <Field label="Status">
               <select
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
               >
@@ -206,7 +209,7 @@ function AddExpense({ onDone }) {
             </Field>
             <Field label="Note" className="md:col-span-2">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 placeholder="Optional note"
                 value={form.note}
                 onChange={(e) => setForm({ ...form, note: e.target.value })}
@@ -276,16 +279,19 @@ function AddPayroll({ onDone }) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-xl shadow-sm hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-200 transition-all duration-200"
+        className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-erp-panel border border-slate-300 text-gray-700 text-sm font-medium rounded-xl shadow-sm hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-200 transition-all duration-200"
       >
-        <Users size={16} className="group-hover:scale-110 transition-transform" />
+        <Users
+          size={16}
+          className="group-hover:scale-110 transition-transform"
+        />
         <span>Add Payroll</span>
       </button>
     );
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm transition-all duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white/80 backdrop-blur-sm border-b border-gray-100 px-6 py-4 flex items-center justify-between">
+      <div className="bg-erp-panel rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0  backdrop-blur-sm border-b border-gray-100 px-6 py-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-gray-900">New Payroll</h3>
           <button
             onClick={() => setOpen(false)}
@@ -298,16 +304,18 @@ function AddPayroll({ onDone }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Field label="Employee name">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 placeholder="Employee name"
                 value={form.employeeName}
-                onChange={(e) => setForm({ ...form, employeeName: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, employeeName: e.target.value })
+                }
                 required
               />
             </Field>
             <Field label="Role">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 placeholder="Designation"
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
@@ -315,7 +323,7 @@ function AddPayroll({ onDone }) {
             </Field>
             <Field label="Payroll month">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 type="month"
                 value={form.month}
                 onChange={(e) => setForm({ ...form, month: e.target.value })}
@@ -324,18 +332,20 @@ function AddPayroll({ onDone }) {
             </Field>
             <Field label="Base salary">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 type="number"
                 step="0.01"
                 placeholder="0.00"
                 value={form.baseSalary}
-                onChange={(e) => setForm({ ...form, baseSalary: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, baseSalary: e.target.value })
+                }
                 required
               />
             </Field>
             <Field label="Bonus">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 type="number"
                 step="0.01"
                 placeholder="0.00"
@@ -345,17 +355,19 @@ function AddPayroll({ onDone }) {
             </Field>
             <Field label="Deductions">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 type="number"
                 step="0.01"
                 placeholder="0.00"
                 value={form.deductions}
-                onChange={(e) => setForm({ ...form, deductions: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, deductions: e.target.value })
+                }
               />
             </Field>
             <Field label="Status">
               <select
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
               >
@@ -365,7 +377,7 @@ function AddPayroll({ onDone }) {
             </Field>
             <Field label="Payment method">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 placeholder="Bank Transfer"
                 value={form.paymentMethod}
                 onChange={(e) =>
@@ -375,7 +387,7 @@ function AddPayroll({ onDone }) {
             </Field>
             <Field label="Note" className="md:col-span-2">
               <input
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
+                className="w-full px-4 py-2.5 bg-erp-panel border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 transition-all text-gray-900"
                 placeholder="Optional note"
                 value={form.note}
                 onChange={(e) => setForm({ ...form, note: e.target.value })}
@@ -412,7 +424,7 @@ export default function ExpensesPage() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const rate = stats?.exchangeRate || 280;
-  
+
   const load = async () => {
     setLoading(true);
     try {
@@ -430,11 +442,11 @@ export default function ExpensesPage() {
       setLoading(false);
     }
   };
-  
+
   useEffect(() => {
     load();
   }, []);
-  
+
   const chart = useMemo(
     () =>
       (stats?.monthlyExpenses || []).map((x) => {
@@ -446,34 +458,33 @@ export default function ExpensesPage() {
       }),
     [stats],
   );
-  
+
   const delExpense = async (id) => {
     if (!confirm("Delete this expense?")) return;
     await expensesAPI.delete(id);
     toast.success("Expense deleted");
     load();
   };
-  
+
   const delPayroll = async (id) => {
     if (!confirm("Delete this payroll record?")) return;
     await payrollsAPI.delete(id);
     toast.success("Payroll deleted");
     load();
   };
-  
+
   return (
     <div className="space-y-8">
       {/* Header Section */}
-      <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8 flex items-end justify-between gap-4 flex-wrap">
+      <section className="bg-erp-panel rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8 flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <div className="flex items-center gap-2 text-gray-500 text-sm font-medium mb-1">
-           
-          </div>
+          <div className="flex items-center gap-2 text-gray-500 text-sm font-medium mb-1"></div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">
             Expenses & Payroll
           </h1>
           <p className="text-gray-500 text-sm mt-1 max-w-md">
-            Track business spending and manage employee compensation in one place.
+            Track business spending and manage employee compensation in one
+            place.
           </p>
         </div>
         <div className="flex gap-3 flex-wrap">
@@ -484,57 +495,82 @@ export default function ExpensesPage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <div className="w-8 h-8 border-2 border-gray-200 border-t-gray-800 rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-slate-300 border-t-gray-800 rounded-full animate-spin" />
         </div>
       ) : (
         <>
           {/* Stats Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
+            <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
               <div className="flex items-center justify-between mb-4">
-                <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+                <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
                   <Receipt size={20} className="text-gray-700" />
                 </div>
-                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">Expenses</span>
+                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                  Expenses
+                </span>
               </div>
               <p className="text-2xl font-bold text-gray-900 tracking-tight">
-                <Money currency="PKR" rate={rate} view={currencyView} value={stats?.totalExpenses} />
+                <Money
+                  currency="PKR"
+                  rate={rate}
+                  view={currencyView}
+                  value={stats?.totalExpenses}
+                />
               </p>
               <p className="text-xs text-gray-500 mt-1">Total paid expenses</p>
             </div>
-            
-            <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
+
+            <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
               <div className="flex items-center justify-between mb-4">
-                <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+                <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
                   <Users size={20} className="text-gray-700" />
                 </div>
-                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">Payroll</span>
+                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                  Payroll
+                </span>
               </div>
               <p className="text-2xl font-bold text-gray-900 tracking-tight">
-                <Money currency="PKR" rate={rate} view={currencyView} value={stats?.totalPayroll} />
+                <Money
+                  currency="PKR"
+                  rate={rate}
+                  view={currencyView}
+                  value={stats?.totalPayroll}
+                />
               </p>
               <p className="text-xs text-gray-500 mt-1">Total paid payroll</p>
             </div>
-            
-            <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
+
+            <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
               <div className="flex items-center justify-between mb-4">
-                <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+                <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
                   <Wallet size={20} className="text-gray-700" />
                 </div>
-                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">Pending</span>
+                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                  Pending
+                </span>
               </div>
               <p className="text-2xl font-bold text-gray-900 tracking-tight">
-                <Money currency="PKR" rate={rate} view={currencyView} value={(stats?.pendingExpenses || 0) + (stats?.pendingPayroll || 0)} />
+                <Money
+                  currency="PKR"
+                  rate={rate}
+                  view={currencyView}
+                  value={
+                    (stats?.pendingExpenses || 0) + (stats?.pendingPayroll || 0)
+                  }
+                />
               </p>
               <p className="text-xs text-gray-500 mt-1">Upcoming outflows</p>
             </div>
-            
-            <div className="group bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
+
+            <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
               <div className="flex items-center justify-between mb-4">
-                <div className="p-2 bg-gray-50 rounded-lg group-hover:scale-105 transition-transform">
+                <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
                   <TrendingDown size={20} className="text-gray-700" />
                 </div>
-                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">Records</span>
+                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                  Records
+                </span>
               </div>
               <p className="text-2xl font-bold text-gray-900 tracking-tight">
                 {expenses.length + payrolls.length}
@@ -545,9 +581,11 @@ export default function ExpensesPage() {
 
           {/* Charts Grid */}
           <div className="grid lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="lg:col-span-2 bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6">
               <div className="flex items-center justify-between mb-6">
-                <h2 className="text-base font-semibold text-gray-900">Monthly Trend</h2>
+                <h2 className="text-base font-semibold text-gray-900">
+                  Monthly Trend
+                </h2>
                 <div className="h-px flex-1 mx-4 bg-gray-100"></div>
                 <span className="text-xs text-gray-400">Last 12 months</span>
               </div>
@@ -555,14 +593,37 @@ export default function ExpensesPage() {
                 <ResponsiveContainer width="100%" height={280}>
                   <AreaChart data={chart}>
                     <defs>
-                      <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1f2937" stopOpacity={0.12} />
-                        <stop offset="95%" stopColor="#1f2937" stopOpacity={0} />
+                      <linearGradient
+                        id="expenseGrad"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="5%"
+                          stopColor="#1f2937"
+                          stopOpacity={0.12}
+                        />
+                        <stop
+                          offset="95%"
+                          stopColor="#1f2937"
+                          stopOpacity={0}
+                        />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: "#94a3b8", fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fill: "#94a3b8", fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
                     <Tooltip
                       contentStyle={{
                         background: "#ffffff",
@@ -573,98 +634,147 @@ export default function ExpensesPage() {
                         color: "#0f172a",
                       }}
                     />
-                    <Area type="monotone" dataKey="amount" stroke="#1f2937" strokeWidth={2} fill="url(#expenseGrad)" />
+                    <Area
+                      type="monotone"
+                      dataKey="amount"
+                      stroke="#1f2937"
+                      strokeWidth={2}
+                      fill="url(#expenseGrad)"
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <div className="p-3 bg-gray-50 rounded-full mb-3">
-                    <TrendingDown size={24} className="text-gray-300" />
+                    <TrendingDown size={24} className="text-erp-muted" />
                   </div>
-                  <p className="text-gray-400 text-sm">No expense data yet</p>
-                  <p className="text-gray-300 text-xs mt-1">Add your first expense to see trends</p>
+                  <p className="text-erp-muted text-sm">No expense data yet</p>
+                  <p className="text-erp-muted text-xs mt-1">
+                    Add your first expense to see trends
+                  </p>
                 </div>
               )}
             </div>
-            
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-  <div className="flex items-center justify-between mb-6">
-    <h2 className="text-base font-semibold text-gray-900">Expense Categories</h2>
-    <div className="h-px flex-1 mx-4 bg-gray-100"></div>
-    <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider bg-gray-50 px-2 py-1 rounded-full">Breakdown</span>
-  </div>
-  {stats?.categoryBreakdown?.length ? (
-    <ResponsiveContainer width="100%" height={280}>
-      <BarChart data={stats.categoryBreakdown} layout="vertical" margin={{ left: 20, right: 10 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-        <XAxis type="number" hide />
-        <YAxis 
-          type="category" 
-          dataKey="category" 
-          tick={{ fill: '#334155', fontSize: 11, fontWeight: 500, textTransform: 'capitalize' }} 
-          axisLine={false} 
-          tickLine={false} 
-          width={80}
-        />
-        <Tooltip
-          contentStyle={{
-            background: "#ffffff",
-            border: "1px solid #e2e8f0",
-            borderRadius: "12px",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
-            fontSize: "12px",
-            padding: "8px 12px",
-          }}
-          formatter={(value) => [`$${value.toLocaleString()}`, 'Amount']}
-        />
-        <Bar 
-          dataKey="amount" 
-          fill="#1f2937" 
-          radius={[0, 6, 6, 0]} 
-          barSize={24}
-          background={{ fill: '#f8fafc', radius: [0, 6, 6, 0] }}
-        />
-      </BarChart>
-    </ResponsiveContainer>
-  ) : (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="p-3 bg-gray-50 rounded-full mb-3">
-        <Tag size={24} className="text-gray-300" />
-      </div>
-      <p className="text-gray-400 text-sm font-medium">No category data</p>
-      <p className="text-gray-300 text-xs mt-1">Add expenses to see breakdown</p>
-    </div>
-  )}
-</div>
+
+            <div className="bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-base font-semibold text-gray-900">
+                  Expense Categories
+                </h2>
+                <div className="h-px flex-1 mx-4 bg-gray-100"></div>
+                <span className="text-[10px] font-medium text-erp-muted uppercase tracking-wider bg-gray-50 px-2 py-1 rounded-full">
+                  Breakdown
+                </span>
+              </div>
+              {stats?.categoryBreakdown?.length ? (
+                <ResponsiveContainer width="100%" height={280}>
+                  <BarChart
+                    data={stats.categoryBreakdown}
+                    layout="vertical"
+                    margin={{ left: 20, right: 10 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="#f1f5f9"
+                      horizontal={false}
+                    />
+                    <XAxis type="number" hide />
+                    <YAxis
+                      type="category"
+                      dataKey="category"
+                      tick={{
+                        fill: "#334155",
+                        fontSize: 11,
+                        fontWeight: 500,
+                        textTransform: "capitalize",
+                      }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={80}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "#ffffff",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "12px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
+                        fontSize: "12px",
+                        padding: "8px 12px",
+                      }}
+                      formatter={(value) => [
+                        `$${value.toLocaleString()}`,
+                        "Amount",
+                      ]}
+                    />
+                    <Bar
+                      dataKey="amount"
+                      fill="#1f2937"
+                      radius={[0, 6, 6, 0]}
+                      barSize={24}
+                      background={{ fill: "#f8fafc", radius: [0, 6, 6, 0] }}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <div className="p-3 bg-gray-50 rounded-full mb-3">
+                    <Tag size={24} className="text-erp-muted" />
+                  </div>
+                  <p className="text-erp-muted text-sm font-medium">
+                    No category data
+                  </p>
+                  <p className="text-erp-muted text-xs mt-1">
+                    Add expenses to see breakdown
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Tables Grid */}
           <div className="grid xl:grid-cols-2 gap-6">
             {/* Expenses Table */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="bg-erp-panel rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-6 py-4 border-b border-gray-100">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-gray-900">Recent Expenses</h2>
-                  <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full">{expenses.length} records</span>
+                  <h2 className="text-base font-semibold text-gray-900">
+                    Recent Expenses
+                  </h2>
+                  <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full">
+                    {expenses.length} records
+                  </span>
                 </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-50 bg-gray-50/30">
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                      <th className="text-right py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Title
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Category
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Date
+                      </th>
+                      <th className="text-right py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Amount
+                      </th>
                       <th className="text-right py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {expenses.map((e) => (
-                      <tr key={e._id} className="border-b border-gray-50 hover:bg-gray-50/30 transition-colors">
+                      <tr
+                        key={e._id}
+                        className="border-b border-gray-50 hover:bg-gray-50/30 transition-colors"
+                      >
                         <td className="py-3 px-6">
                           <p className="font-medium text-gray-900">{e.title}</p>
-                          <p className="text-xs text-gray-400 mt-0.5">{e.vendor || e.paymentMethod || "—"}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">
+                            {e.vendor || e.paymentMethod || "—"}
+                          </p>
                         </td>
                         <td className="py-3 px-6">
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
@@ -695,7 +805,10 @@ export default function ExpensesPage() {
                     ))}
                     {expenses.length === 0 && (
                       <tr>
-                        <td colSpan="5" className="py-12 text-center text-gray-400 text-sm">
+                        <td
+                          colSpan="5"
+                          className="py-12 text-center text-erp-muted text-sm"
+                        >
                           No expenses recorded yet
                         </td>
                       </tr>
@@ -706,34 +819,57 @@ export default function ExpensesPage() {
             </div>
 
             {/* Payroll Table */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="bg-erp-panel rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-6 py-4 border-b border-gray-100">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-gray-900">Payroll Records</h2>
-                  <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full">{payrolls.length} records</span>
+                  <h2 className="text-base font-semibold text-gray-900">
+                    Payroll Records
+                  </h2>
+                  <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full">
+                    {payrolls.length} records
+                  </span>
                 </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-50 bg-gray-50/30">
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                      <th className="text-right py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Net Salary</th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Employee
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Month
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="text-right py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Net Salary
+                      </th>
                       <th className="text-right py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {payrolls.map((p) => (
-                      <tr key={p._id} className="border-b border-gray-50 hover:bg-gray-50/30 transition-colors">
+                      <tr
+                        key={p._id}
+                        className="border-b border-gray-50 hover:bg-gray-50/30 transition-colors"
+                      >
                         <td className="py-3 px-6">
-                          <p className="font-medium text-gray-900">{p.employeeName}</p>
-                          <p className="text-xs text-gray-400 mt-0.5">{p.role || "Team member"}</p>
+                          <p className="font-medium text-gray-900">
+                            {p.employeeName}
+                          </p>
+                          <p className="text-xs text-gray-400 mt-0.5">
+                            {p.role || "Team member"}
+                          </p>
                         </td>
-                        <td className="py-3 px-6 text-gray-500 text-xs">{p.month}</td>
+                        <td className="py-3 px-6 text-gray-500 text-xs">
+                          {p.month}
+                        </td>
                         <td className="py-3 px-6">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${p.status === "paid" ? "bg-gray-100 text-gray-700" : "bg-gray-100 text-amber-700"}`}>
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${p.status === "paid" ? "bg-gray-100 text-gray-700" : "bg-gray-100 text-amber-700"}`}
+                          >
                             {p.status}
                           </span>
                         </td>
@@ -758,7 +894,10 @@ export default function ExpensesPage() {
                     ))}
                     {payrolls.length === 0 && (
                       <tr>
-                        <td colSpan="5" className="py-12 text-center text-gray-400 text-sm">
+                        <td
+                          colSpan="5"
+                          className="py-12 text-center text-erp-muted text-sm"
+                        >
                           No payroll records yet
                         </td>
                       </tr>
@@ -773,13 +912,6 @@ export default function ExpensesPage() {
     </div>
   );
 }
-
-
-
-
-
-
-
 
 // "use client";
 // import { useEffect, useMemo, useState } from "react";
