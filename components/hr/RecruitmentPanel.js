@@ -8,6 +8,7 @@ import { Plus } from 'lucide-react';
 import { recruitmentAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
+import { useAddParam } from '../../hooks/useTab';
 import { EMPLOYMENT_TYPES, HIRE_REASONS, SOURCES, STAGES, nameIn } from '../../lib/hr';
 import { formatDay, plural } from '../../lib/people';
 import { hasFullAccess, runsHr } from '../../lib/roles';
@@ -129,12 +130,13 @@ export default function RecruitmentPanel({ base }) {
   const router = useRouter();
   const params = useSearchParams();
   const { data, failed, busy, load, run } = useRecords(recruitmentAPI.list);
-  const [options, setOptions] = useState({ managers: [], interviewers: [], departments: [] });
+  const [options, setOptions] = useState({ managers: [], interviewers: [], departments: [], designations: [] });
   const [editing, setEditing] = useState(null);
   const [group, setGroup] = useState(null);
   useEffect(() => {
     recruitmentAPI.options().then((res) => setOptions(res.data.data)).catch(() => {});
   }, []);
+  useAddParam(() => setEditing({}), !!data);
 
   if (failed) return <LoadError what="recruitment" onRetry={load} />;
   if (!data) return <PageLoading />;

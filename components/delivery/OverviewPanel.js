@@ -5,6 +5,7 @@ import { deliveryAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { formatDay } from '../../lib/people';
 import AttentionList from '../AttentionList';
+import WaitingStrip from '../WaitingStrip';
 import { Card, Empty, LoadError, PageHeader, PageLoading, Stat, Stats } from '../ui';
 import { ProjectTable } from './ProjectsPanel';
 
@@ -15,8 +16,9 @@ export default function OverviewPanel() {
   const { stats } = data;
   return (
     <>
-      <PageHeader title="Project management" description={formatDay(data.today)} />
+      <PageHeader title="Projects overview" description={formatDay(data.today)} />
       <div className="space-y-6">
+        <WaitingStrip />
         <AttentionList items={data.items} />
         <Stats>
           <Stat label="Projects in progress" value={stats.active} href="/delivery?tab=projects" note={stats.inSupport ? `${stats.inSupport} more delivered` : undefined} />

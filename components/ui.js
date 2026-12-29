@@ -131,14 +131,14 @@ export const LoadError = ({ what = 'this page', onRetry }) => (
 
 const Bone = ({ className }) => <div className={cx('animate-pulse rounded-lg bg-ink/5', className)} />;
 export const PageLoading = () => (
-  <div className="space-y-6" role="status" aria-label="Loading">
+  <div className="animate-late space-y-6" role="status" aria-label="Loading">
     <Bone className="h-9 w-56" />
     <Bone className="h-24" />
     <Bone className="h-72" />
   </div>
 );
 export const Loading = ({ rows = 4 }) => (
-  <div className="space-y-3 p-5" role="status" aria-label="Loading">
+  <div className="animate-late space-y-3 p-5" role="status" aria-label="Loading">
     {Array.from({ length: rows }, (_, i) => <Bone key={i} className="h-9" />)}
   </div>
 );
@@ -158,7 +158,10 @@ export function DataTable({ columns, rows, actions, rowKey = (r) => r._id, empty
         <tbody>
           {rows.map((row) => (
             <tr key={rowKey(row)}>
-              {columns.map((c) => <td key={c.label} data-label={c.label} className={c.right ? 'right' : ''}>{c.cell(row)}</td>)}
+              {columns.map((c) => {
+                const value = c.cell(row);
+                return <td key={c.label} data-label={c.label} className={cx(c.right && 'right', value === '—' && 'nothing')}>{value}</td>;
+              })}
               {actions && <td className="actions"><span className="relative inline-flex items-center gap-1">{actions(row)}</span></td>}
             </tr>
           ))}

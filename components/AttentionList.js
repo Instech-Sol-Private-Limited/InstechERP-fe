@@ -7,6 +7,12 @@ import { Badge, Card } from './ui';
 
 const SHOWN = 6;
 
+// "Waiting for Ali since" and "answer by" run on into the date.
+const lineOf = (i) => {
+  const when = i.at ? formatMoment(i.at) : i.day && formatDay(i.day);
+  return [i.detail, when].filter(Boolean).join(/ (since|by)$/.test(i.detail || '') ? ' ' : ', ');
+};
+
 // What a department has to act on: [{ title, detail, day, at, href, late }]. Stays away when there is nothing.
 export default function AttentionList({ items }) {
   const [all, setAll] = useState(false);
@@ -16,7 +22,7 @@ export default function AttentionList({ items }) {
       <ul className="divide-y divide-line border-t border-line">
         {(all ? items : items.slice(0, SHOWN)).map((i, n) => (
           <li key={`${i.href} ${n}`} className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 transition-colors hover:bg-canvas">
-            <div className="min-w-0"><Link href={i.href} className="stretch break-words font-medium">{i.title}</Link><p className="text-[13px] text-ink-3">{[i.detail, i.at ? formatMoment(i.at) : i.day && formatDay(i.day)].filter(Boolean).join(', ')}</p></div>
+            <div className="min-w-0"><Link href={i.href} className="stretch break-words font-medium">{i.title}</Link><p className="text-[13px] text-ink-3">{lineOf(i)}</p></div>
             {i.late && <Badge tone="bad" dot>Overdue</Badge>}
           </li>
         ))}

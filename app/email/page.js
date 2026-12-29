@@ -6,7 +6,7 @@ import { PenLine } from 'lucide-react';
 import { mailAPI } from '../../lib/api';
 import { blankMail } from '../../lib/mail';
 import { useAuth } from '../../contexts/AuthContext';
-import { useTab } from '../../hooks/useTab';
+import { useAddParam, useTab } from '../../hooks/useTab';
 import Compose from '../../components/email/Compose';
 import MailView from '../../components/email/MailView';
 import { MailboxForm } from '../../components/email/MailboxForms';
@@ -52,6 +52,8 @@ export default function EmailPage() {
   const box = info?.boxes.find((b) => b._id === boxId) || info?.boxes[0];
   const from = usable.find((b) => b._id === box?._id) || usable[0];
   const write = (draft, title, extra) => setWriting({ draft: { ...draft, box: (draft.uid || draft.box ? box : from)._id }, title, ...extra });
+
+  useAddParam(() => write(blankMail(from), 'New email'), !!from);
 
   // A record elsewhere in the ERP opens this page with ?about=candidate&record=…
   const about = params.get('about');

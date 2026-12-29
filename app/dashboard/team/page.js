@@ -13,6 +13,7 @@ import { useConfirm } from '../../../components/Confirm';
 import MonthPicker from '../../../components/MonthPicker';
 import { RATINGS, Review } from '../../../components/performance';
 import RecordForm from '../../../components/RecordForm';
+import WaitingStrip from '../../../components/WaitingStrip';
 import TimesheetTable from '../../../components/TimesheetTable';
 import { Blocks, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, PageLoading, Person, Stat, Stats } from '../../../components/ui';
 
@@ -205,6 +206,7 @@ export default function TeamPage() {
         <Member member={open} month={month} />
       ) : (
         <div className="space-y-6">
+          {user.role === 'bd_manager' && <WaitingStrip />}
           <Stats>
             <Stat label="People" value={members.length} />
             <Stat label="Average KPI score" value={scored.length ? `${Math.round(average(scored, (m) => m.review.score))}%` : '—'} note={`${scored.length} of ${members.length} measured`} />

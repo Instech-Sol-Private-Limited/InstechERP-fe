@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ExternalLink, Plus } from 'lucide-react';
 import { bugsAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
+import { useAddParam } from '../../hooks/useTab';
 import { dayText, isLate } from '../../lib/delivery';
 import { BUG_LABELS, BUG_TONES, FOUND_BY, SEVERITIES, SEVERITY_CHOICES, SEVERITY_TONES, devLink } from '../../lib/development';
 import { PRIORITIES, labelOf } from '../../lib/projects';
@@ -135,6 +136,7 @@ export default function BugsPanel() {
   const [project, setProject] = useState('');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null);
+  useAddParam(() => setEditing({}), !!data);
   if (failed) return <LoadError what="the bugs" onRetry={load} />;
   if (!data) return <PageLoading />;
   const save = (form) => run(() => (editing._id ? bugsAPI.update(editing._id, form) : bugsAPI.create(form)), editing._id ? 'Saved' : 'Bug reported');
@@ -149,7 +151,7 @@ export default function BugsPanel() {
   return (
     <>
       {form}
-      <PageHeader title="Bugs" description="Something agreed that does not work. Something new is a scope change." actions={add} />
+      <PageHeader title="Bugs" description="Something agreed that does not work. Something new is a scope change" actions={add} />
       <Card flush>
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
           <SearchInput value={query} onChange={setQuery} placeholder="Search bugs" />

@@ -6,6 +6,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { loansAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
+import { useAddParam } from '../../hooks/useTab';
 import { formatMoney } from '../../lib/currency';
 import { hasFullAccess } from '../../lib/roles';
 import { formatMonth, localToday, shiftMonth, shortDate, thisMonth } from '../../lib/people';
@@ -65,6 +66,7 @@ export default function LoansPanel() {
   const { data, failed, busy, load, run } = useRecords(loansAPI.list);
   const [editing, setEditing] = useState(null);
   const [giving, setGiving] = useState(null);
+  useAddParam(() => setEditing({}), !!data);
   if (failed) return <LoadError what="advances and loans" onRetry={load} />;
   if (!data) return <PageLoading />;
   const { loans, employees } = data;

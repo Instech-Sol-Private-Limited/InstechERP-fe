@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { Check, ExternalLink, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { projectManagerAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useTab } from '../../../hooks/useTab';
+import { useAddParam, useTab } from '../../../hooks/useTab';
 import { canManageProjects } from '../../../lib/roles';
 import { errorText, localToday, plural, shortDate, toDateInput } from '../../../lib/people';
 import { PLATFORMS, STAGES, isOverdue, labelOf } from '../../../lib/projects';
@@ -77,6 +77,8 @@ export default function TeamAndTimePage() {
     const totals = (nameOf) => Object.entries((data?.logs || []).reduce((m, l) => ({ ...m, [nameOf(l)]: (m[nameOf(l)] || 0) + (Number(l.hours) || 0) }), {})).map(([label, value]) => ({ label, value }));
     return { project: totals((l) => l.project?.name || 'Deleted project'), person: totals((l) => l.employee?.employeeName || l.loggedBy?.name || 'Unassigned') };
   }, [data]);
+
+  useAddParam(() => setForm({ kind: 'log', initial: blankLog() }), !!data);
 
   if (failed) return <LoadError what="your projects" onRetry={load} />;
   if (!data) return <PageLoading />;

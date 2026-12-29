@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { changesAPI, deliveryAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
+import { useAddParam } from '../../hooks/useTab';
 import { formatMoney } from '../../lib/currency';
 import { CHANGE_LABELS, CHANGE_TONES, hoursText, projectLink } from '../../lib/delivery';
 import { plural, shortDate } from '../../lib/people';
@@ -118,14 +119,15 @@ export default function ChangesPanel() {
   const [show, setShow] = useState('open');
   const [editing, setEditing] = useState(null);
   const [projects, setProjects] = useState(null);
-  if (failed) return <LoadError what="the scope changes" onRetry={load} />;
-  if (!data) return <PageLoading />;
-  const open = data.changes.filter((c) => OPEN.includes(c.status));
-  const rows = show === 'open' ? open : data.changes.filter((c) => !OPEN.includes(c.status));
   const add = () => run(async () => {
     setProjects((await deliveryAPI.projects()).data.data.filter((p) => p.status === 'active'));
     setEditing({});
   });
+  useAddParam(add, !!data);
+  if (failed) return <LoadError what="the scope changes" onRetry={load} />;
+  if (!data) return <PageLoading />;
+  const open = data.changes.filter((c) => OPEN.includes(c.status));
+  const rows = show === 'open' ? open : data.changes.filter((c) => !OPEN.includes(c.status));
   return (
     <>
       <PageHeader title="Scope changes" description="Asked by the project manager, priced by Operations, then answered by the client" actions={<button type="button" disabled={busy} onClick={add} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New scope change</button>} />
