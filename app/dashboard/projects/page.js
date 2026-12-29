@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { projectsAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMoney } from '../../../hooks/useMoney';
@@ -49,7 +49,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <PageHeader title="Projects" description="Delivery, deadlines and earnings for every client" actions={add} />
+      <PageHeader title="Projects" description="Delivery, deadlines and earnings for every client" actions={canManage && <><Link href="/dashboard/projects/import" className="btn-secondary"><Upload size={16} strokeWidth={1.5} /> Import</Link>{add}</>} />
       <div className="space-y-6">
         <Stats>
           <Stat label="Active" value={projects.filter((p) => p.status === 'active').length} note={`of ${projects.length} projects`} />
@@ -74,7 +74,7 @@ export default function ProjectsPage() {
                 { label: 'Deadline', cell: (p) => <span className={`whitespace-nowrap ${isOverdue(p) ? 'font-medium text-bad' : ''}`}>{p.deadline ? shortDate(p.deadline) : 'Not set'}</span> },
                 { label: 'Managers', cell: (p) => (p.projectManagers || []).map((m) => m.name?.split(' ')[0]).join(', ') || '—' },
                 { label: 'Hours', right: true, cell: (p) => (p.operationalHours || 0).toFixed(1) },
-                { label: 'Value', right: true, cell: (p) => <span className="font-medium text-ink">{money.show(p.type === 'fixed' ? p.fixedAmount : p.hourlyRate, p.currency || 'USD')}{p.type === 'hourly' && <span className="block text-[13px] font-normal text-ink-3">an hour</span>}</span> },
+                { label: 'Value', right: true, cell: (p) => (p.type === 'fixed' ? p.fixedAmount : p.hourlyRate) == null ? <span className="text-ink-3">Not set</span> : <span className="font-medium text-ink">{money.show(p.type === 'fixed' ? p.fixedAmount : p.hourlyRate, p.currency || 'USD')}{p.type === 'hourly' && <span className="block text-[13px] font-normal text-ink-3">an hour</span>}</span> },
               ]}
               empty={projects.length ? <Empty title="No projects match" action={<button type="button" onClick={() => { setQuery(''); setStatus('all'); }} className="btn-secondary">Clear filters</button>}>Try another word or status.</Empty> : <Empty title="No projects yet" action={add}>Add a project to start tracking its payments, hours and team.</Empty>}
             />
