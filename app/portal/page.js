@@ -8,6 +8,9 @@ import { portalAPI } from '../../lib/api';
 import { useTab } from '../../hooks/useTab';
 import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, plural, sentence, shiftDays, shiftHours, thisMonth } from '../../lib/people';
 import { useConfirm } from '../../components/Confirm';
+import { RequestStatus, Steps } from '../../components/approvals';
+import ExpenseRequests from '../../components/ExpenseRequests';
+import { Review } from '../../components/performance';
 import MonthPicker from '../../components/MonthPicker';
 import PasswordForm from '../../components/PasswordForm';
 import RecordForm from '../../components/RecordForm';
@@ -54,12 +57,22 @@ function TodayCard({ overview, onChange }) {
   );
 }
 
+// Only shows up once a manager has shared a review.
+function Performance() {
+  const [reviews, setReviews] = useState([]);
+  useEffect(() => {
+    portalAPI.performance().then((res) => setReviews(res.data.data)).catch(() => {});
+  }, []);
+  if (!reviews.length) return null;
+  return <Card title="My performance" description="Reviews from your manager" flush><ul className="divide-y divide-line border-t border-line">{reviews.map((r) => <Review key={r._id} review={r} />)}</ul></Card>;
+}
+
 function Overview({ overview, reload }) {
   const p = overview.profile || {};
   const details = [
     ['Designation', p.designation],
     ['Department', p.department],
-    ['Supervisor', p.supervisor],
+    ['Manager', p.manager?.name || p.supervisor],
     ['Work location', p.workLocation],
     ['Joined', p.dateOfJoining && formatDay(p.dateOfJoining)],
     ['Email', p.email],
@@ -70,9 +83,10 @@ function Overview({ overview, reload }) {
       <TodayCard overview={overview} onChange={reload} />
       <Stats columns={3}>
         <Stat label="Leave taken this year" value={plural(overview.leaveDaysThisYear || 0, 'day')} href="/portal?tab=leaves" />
-        <Stat label="Leave waiting for HR" value={overview.pendingLeaves} href="/portal?tab=leaves" />
+        <Stat label="Leave waiting for an answer" value={overview.pendingLeaves} href="/portal?tab=leaves" />
         <Stat label="Projects you are on" value={overview.activeAssignments} href="/portal?tab=work" className="col-span-2 lg:col-span-1" />
       </Stats>
+      <Performance />
       <Card title="My details" description="Ask HR if something here is wrong">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[13px] text-ink-3">{label}</dt><dd className="break-words font-medium">{value || '—'}</dd></div>)}
@@ -142,7 +156,7 @@ function Leaves({ onChange, asking, setAsking }) {
 
   const send = async (form) => {
     await portalAPI.requestLeave({ ...form, endDate: form.endDate || form.startDate });
-    toast.success('Leave request sent to HR');
+    toast.success('Leave request sent for approval');
     load();
     onChange();
   };
@@ -162,8 +176,8 @@ function Leaves({ onChange, asking, setAsking }) {
       {asking && (
         <RecordForm
           title="Request leave"
-          description="HR answers your request here"
-          submitLabel="Send to HR"
+          description="You can follow each approval step here"
+          submitLabel="Send for approval"
           initial={{ type: 'annual', startDate: '', endDate: '', reason: '' }}
           onClose={() => setAsking(false)}
           onSave={send}
@@ -195,10 +209,11 @@ function Leaves({ onChange, asking, setAsking }) {
                     <p className="font-medium">{leaveLabel(l.type)}, {plural(l.days, 'day')}</p>
                     <p className="text-ink-2">{formatRange(l.startDate, l.endDate)}</p>
                     {l.reason && <p className="mt-1 break-words text-ink-3">{l.reason}</p>}
-                    {l.reviewComment && <p className="mt-1 break-words">HR: {l.reviewComment}</p>}
+                    <Steps request={l} />
+                    {!l.steps?.length && l.reviewComment && <p className="mt-1 break-words">HR: {l.reviewComment}</p>}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
-                    <StatusBadge status={l.status} />
+                    <RequestStatus request={l} />
                     {l.status === 'pending' && <button type="button" onClick={() => cancel(l)} className="btn-quiet btn-sm">Cancel</button>}
                   </div>
                 </li>
@@ -257,13 +272,14 @@ function Work() {
   );
 }
 
-const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', work: 'My work', account: 'Account' };
+const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', expenses: 'Expenses', work: 'My work', account: 'Account' };
 
 export default function EmployeePortalPage() {
   const [tab] = useTab(Object.keys(TITLES), 'overview');
   const [overview, setOverview] = useState(null);
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [spending, setSpending] = useState(false);
   const load = useCallback(async () => {
     setFailed(false);
     try {
@@ -281,6 +297,7 @@ export default function EmployeePortalPage() {
   const actions = {
     overview: <Link href="/portal?tab=leaves" onClick={() => setAsking(true)} className="btn-secondary">Request leave</Link>,
     leaves: <button type="button" onClick={() => setAsking(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request leave</button>,
+    expenses: <button type="button" onClick={() => setSpending(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request an expense</button>,
   }[tab];
   return (
     <>
@@ -288,6 +305,7 @@ export default function EmployeePortalPage() {
       {tab === 'overview' && <Overview overview={overview} reload={load} />}
       {tab === 'attendance' && <Timesheet />}
       {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} />}
+      {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}
       {tab === 'work' && <Work />}
       {tab === 'account' && <div className="max-w-md"><PasswordForm /></div>}
     </>

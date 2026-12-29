@@ -7,13 +7,14 @@ import { Check, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { projectManagerAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTab } from '../../../hooks/useTab';
+import { canManageProjects } from '../../../lib/roles';
 import { errorText, localToday, plural, shortDate, toDateInput } from '../../../lib/people';
 import { PLATFORMS, STAGES, isOverdue, labelOf } from '../../../lib/projects';
 import { useConfirm } from '../../../components/Confirm';
 import RecordForm from '../../../components/RecordForm';
 import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, SearchInput, Stat, StatusBadge, Stats, Tabs } from '../../../components/ui';
 
-const TABS = [['workspace', 'Projects'], ['resources', 'Team'], ['time', 'Time logs'], ['reports', 'Hours report']];
+const TABS = [['workspace', 'Projects'], ['resources', 'Assignments'], ['time', 'Time logs'], ['reports', 'Hours report']];
 const idOf = (value) => value?._id || value || '';
 const matches = (query, ...parts) => parts.join(' ').toLowerCase().includes(query.trim().toLowerCase());
 const blankAssignment = () => ({ project: '', employee: '', roleTitle: 'Developer', allocationPercent: 100, status: 'active', startDate: localToday(), endDate: '', notes: '' });
@@ -50,7 +51,7 @@ function ProjectCards({ projects, linked, onLog }) {
 export default function TeamAndTimePage() {
   const { user } = useAuth();
   const isPM = user?.role === 'project_manager';
-  const canApprove = ['superadmin', 'admin'].includes(user?.role);
+  const canApprove = canManageProjects(user);
   const confirm = useConfirm();
   const [tab, setTab] = useTab(TABS.map(([id]) => id), 'workspace');
   const [data, setData] = useState(null);

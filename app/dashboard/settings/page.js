@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { authAPI, settingsAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { ROLE_LABELS } from '../../../lib/nav';
+import { STAGES } from '../../../lib/approvals';
+import { hasFullAccess } from '../../../lib/roles';
 import { errorText, shortDate } from '../../../lib/people';
 import PasswordForm from '../../../components/PasswordForm';
 import { Field } from '../../../components/RecordForm';
@@ -65,6 +67,45 @@ function RateCard() {
   );
 }
 
+function ApprovalsCard() {
+  const [flow, setFlow] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    settingsAPI.approvals().then((res) => setFlow(res.data.data)).catch(() => toast.error('Could not load the approval steps'));
+  }, []);
+  const toggle = (kind, stage) => setFlow({ ...flow, [kind]: flow[kind].includes(stage) ? flow[kind].filter((s) => s !== stage) : [...flow[kind], stage] });
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      setFlow((await settingsAPI.updateApprovals(flow)).data.data);
+      toast.success('Approval steps saved');
+    } catch (err) {
+      toast.error(errorText(err, 'Could not save the approval steps'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (!flow) return null;
+  return (
+    <Card title="Approval steps" description="Who approves a request, one after the other. Requests already sent keep their steps">
+      <form onSubmit={save} className="space-y-5">
+        <div className="grid gap-5 sm:grid-cols-2">
+          {[['leave', 'Leave'], ['expense', 'Expense requests']].map(([kind, title]) => (
+            <fieldset key={kind}>
+              <legend className="mb-2 text-[13px] text-ink-2">{title}</legend>
+              <div className="space-y-2.5">
+                {STAGES.map(([stage, label]) => <label key={stage} className="flex items-center gap-2.5"><input type="checkbox" checked={flow[kind].includes(stage)} onChange={() => toggle(kind, stage)} /> {label}</label>)}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+        <button disabled={saving || !flow.leave.length || !flow.expense.length} className="btn-primary">{saving ? 'Saving…' : 'Save steps'}</button>
+      </form>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const { user } = useAuth();
   return (
@@ -73,7 +114,8 @@ export default function SettingsPage() {
       <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <ProfileCard />
-          {user?.role === 'superadmin' && <RateCard />}
+          {hasFullAccess(user) && <RateCard />}
+          {hasFullAccess(user) && <ApprovalsCard />}
         </div>
         <PasswordForm />
       </div>

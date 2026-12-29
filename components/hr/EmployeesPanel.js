@@ -8,6 +8,7 @@ import { employeesAPI, settingsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAddParam } from '../../hooks/useTab';
 import { useMoney } from '../../hooks/useMoney';
+import { ROLE_LABELS } from '../../lib/nav';
 import { canSeeSalaries } from '../../lib/roles';
 import { errorText, plural, toDateInput } from '../../lib/people';
 import { useConfirm } from '../Confirm';
@@ -16,7 +17,7 @@ import PortalAccessForm from './PortalAccessForm';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, Person, SearchInput, Segmented, StatusBadge } from '../ui';
 
 const blank = {
-  employeeName: '', contactNumber: '', email: '', cnic: '', designation: '', department: '', supervisor: '', workLocation: '', dateOfJoining: '',
+  employeeName: '', contactNumber: '', email: '', cnic: '', designation: '', department: '', supervisor: '', manager: '', workLocation: '', dateOfJoining: '',
   deviceUserId: '', bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', notes: '',
 };
 
@@ -29,6 +30,7 @@ export default function EmployeesPanel() {
   const [rows, setRows] = useState(null);
   const [failed, setFailed] = useState(false);
   const [rate, setRate] = useState();
+  const [managers, setManagers] = useState([]);
   const [query, setQuery] = useState(linked || '');
   const [status, setStatus] = useState(linked ? '' : 'active');
   const [editing, setEditing] = useState(null);
@@ -53,12 +55,15 @@ export default function EmployeesPanel() {
   useEffect(() => {
     load();
     settingsAPI.currency().then((res) => setRate(res.data.data?.usdToPkrRate)).catch(() => {});
-  }, [load]);
+    if (canManage) employeesAPI.managers().then((res) => setManagers(res.data.data)).catch(() => {});
+  }, [load, canManage]);
 
   const shown = useMemo(
     () => (rows || []).filter((e) => (!status || (status === 'active') === (e.status === 'active')) && [e.employeeName, e.designation, e.department, e.email, e.contactNumber].join(' ').toLowerCase().includes(query.trim().toLowerCase())),
     [rows, query, status],
   );
+  // A manager whose login is turned off stays on the list of the people they still have.
+  const managerOptions = ({ formerManager }) => [['', 'No manager'], ...[...managers, ...(formerManager && !managers.some((m) => m._id === formerManager._id) ? [formerManager] : [])].map((m) => [m._id, `${m.name}, ${ROLE_LABELS[m.role]}`])];
   const departments = [...new Set((rows || []).map((e) => e.department).filter(Boolean))].sort();
 
   const save = async (form) => {
@@ -84,11 +89,11 @@ export default function EmployeesPanel() {
 
   const columns = [
     { label: 'Employee', cell: (e) => <Person name={e.employeeName} detail={e.designation || 'No designation'} /> },
-    { label: 'Department', cell: (e) => e.department || '—' },
+    { label: 'Department', cell: (e) => <span>{e.department || '—'}{e.manager && <span className="block text-[13px] text-ink-3">{e.manager.name}&apos;s team</span>}</span> },
     { label: 'Contact', cell: (e) => <span className="break-words">{e.contactNumber || e.email || '—'}{e.contactNumber && e.email && <span className="block text-[13px] text-ink-3">{e.email}</span>}</span> },
     { label: 'Bank', cell: (e) => <span>{e.bankName || '—'}{(e.bankAccountTitle || e.bankAccountNumber) && <span className="block text-[13px] text-ink-3">{e.bankAccountTitle || e.bankAccountNumber}</span>}</span> },
     { label: 'Status', cell: (e) => <StatusBadge status={e.status} /> },
-    canManage && { label: 'Portal', cell: (e) => (e.portalAccount ? <Badge tone={e.portalAccount.status === 'active' ? 'good' : 'plain'}>{e.portalAccount.status === 'active' ? 'Can sign in' : 'Turned off'}</Badge> : <span className="text-ink-3">No login</span>) },
+    canManage && { label: 'Portal', cell: (e) => (e.portalAccount ? <Badge tone={e.portalAccount.status === 'active' ? 'good' : 'plain'}>{e.portalAccount.status !== 'active' ? 'Turned off' : e.portalAccount.isStaff ? 'Staff account' : 'Can sign in'}</Badge> : <span className="text-ink-3">No login</span>) },
     showSalaries && { label: 'Salary', right: true, cell: (e) => <span className="font-medium text-ink">{money.show(e.basicSalary, 'PKR')}</span> },
   ].filter(Boolean);
 
@@ -110,7 +115,7 @@ export default function EmployeesPanel() {
                 { name: 'employeeName', label: 'Full name', required: true, wide: true, maxLength: 90 },
                 { name: 'designation', label: 'Designation', optional: true, placeholder: 'Web developer' },
                 { name: 'department', label: 'Department', optional: true, list: 'departments', hint: departments.length ? `In use: ${departments.slice(0, 4).join(', ')}` : undefined },
-                { name: 'supervisor', label: 'Supervisor', optional: true },
+                { name: 'manager', label: 'Manager', options: managerOptions(editing), hint: editing.supervisor && !editing.manager ? `Supervisor on record: ${editing.supervisor}` : 'Approves their leave and expenses, and reviews their work' },
                 { name: 'workLocation', label: 'Work location', optional: true },
                 { name: 'dateOfJoining', label: 'Joining date', type: 'date', optional: true },
                 { name: 'status', label: 'Status', options: [['active', 'Active'], ['inactive', 'Inactive'], ['terminated', 'Terminated']] },
@@ -155,8 +160,8 @@ export default function EmployeesPanel() {
               columns={columns}
               actions={canManage && ((e) => (
                 <>
-                  <IconButton icon={KeyRound} label={`Portal access for ${e.employeeName}`} onClick={() => setAccess(e)} />
-                  <IconButton icon={Pencil} label={`Edit ${e.employeeName}`} onClick={() => setEditing({ ...blank, ...e, dateOfJoining: toDateInput(e.dateOfJoining), basicSalary: e.basicSalary ?? '' })} />
+                  {!e.portalAccount?.isStaff && <IconButton icon={KeyRound} label={`Portal access for ${e.employeeName}`} onClick={() => setAccess(e)} />}
+                  <IconButton icon={Pencil} label={`Edit ${e.employeeName}`} onClick={() => setEditing({ ...blank, ...e, manager: e.manager?._id || '', formerManager: e.manager, dateOfJoining: toDateInput(e.dateOfJoining), basicSalary: e.basicSalary ?? '' })} />
                   <IconButton icon={Trash2} label={`Delete ${e.employeeName}`} onClick={() => remove(e)} />
                 </>
               ))}

@@ -8,6 +8,7 @@ import PasswordInput from '../../components/PasswordInput';
 import { Field } from '../../components/RecordForm';
 import { useAuth } from '../../contexts/AuthContext';
 import { homeFor } from '../../lib/nav';
+import { isPortalUser } from '../../lib/roles';
 import { errorText } from '../../lib/people';
 
 const safeRedirect = (path) => {
@@ -35,8 +36,8 @@ export default function LoginPage() {
     setError('');
     try {
       const user = await login(form.email, form.password);
-      const home = homeFor(user.role);
-      router.push(user.role === 'employee' ? home : safeRedirect(params.get('redirect')) || home);
+      const home = homeFor(user);
+      router.push(isPortalUser(user) ? home : safeRedirect(params.get('redirect')) || home);
     } catch (err) {
       setError(errorText(err, err.response ? 'Could not sign in. Check your email and password.' : 'Could not reach the server. Try again in a moment.'));
       setLoading(false);

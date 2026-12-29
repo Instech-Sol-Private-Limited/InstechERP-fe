@@ -101,7 +101,7 @@ export default function PayrollPanel() {
     const note = await confirm({
       title: `Send ${formatMonth(month)} for approval?`,
       body: `${plural(rows.length, 'salary', 'salaries')}, ${money.text(total(rows))} in total.${missing.length ? ` ${plural(missing.length, 'active employee is', 'active employees are')} not on the sheet.` : ''}`,
-      action: 'Send to Super Admin',
+      action: 'Send for approval',
       danger: false,
       input: { label: 'Note (optional)' },
     });

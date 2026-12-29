@@ -1,7 +1,7 @@
 import { Person } from './ui';
 
 export default function ManagerPicker({ managers, value, onChange, disabled = false }) {
-  if (!managers.length) return <p className="text-ink-3">No project managers yet. The Super Admin adds them under Accounts.</p>;
+  if (!managers.length) return <p className="text-ink-3">No project managers yet. Add them under Accounts.</p>;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       {managers.map((m) => {
