@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { displayMoney } from "../../../lib/currency";
+import { canSeeSalaries } from "../../../lib/roles";
 import { useCurrencyView } from "../../../hooks/useCurrencyView";
 import CurrencyViewToggle from "../../../components/CurrencyViewToggle";
 
@@ -84,6 +85,7 @@ function Field({ label, children, className = "" }) {
 }
 
 function AddExpense({ onDone }) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -153,7 +155,7 @@ function AddExpense({ onDone }) {
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
-                {cats.map((c) => (
+                {cats.filter((c) => c !== "salary" || canSeeSalaries(user)).map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -424,13 +426,14 @@ export default function ExpensesPage() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const rate = stats?.exchangeRate || 280;
+  const showSalaries = canSeeSalaries(user);
 
   const load = async () => {
     setLoading(true);
     try {
       const [e, p, s] = await Promise.all([
         expensesAPI.list(),
-        payrollsAPI.list(),
+        showSalaries ? payrollsAPI.list() : { data: { data: [] } },
         expensesAPI.stats(),
       ]);
       setExpenses(e.data.data);
@@ -444,8 +447,8 @@ export default function ExpensesPage() {
   };
 
   useEffect(() => {
-    load();
-  }, []);
+    if (user) load();
+  }, [user?.role]);
 
   const chart = useMemo(
     () =>
@@ -480,15 +483,16 @@ export default function ExpensesPage() {
         <div>
           <div className="flex items-center gap-2 text-gray-500 text-sm font-medium mb-1"></div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">
-            Expenses & Payroll
+            {showSalaries ? "Expenses & Payroll" : "Expenses"}
           </h1>
           <p className="text-gray-500 text-sm mt-1 max-w-md">
-            Track business spending and manage employee compensation in one
-            place.
+            {showSalaries
+              ? "Track business spending and manage employee compensation in one place."
+              : "Track business spending in one place."}
           </p>
         </div>
         <div className="flex gap-3 flex-wrap">
-          <AddPayroll onDone={load} />
+          {showSalaries && <AddPayroll onDone={load} />}
           <AddExpense onDone={load} />
         </div>
       </section>
@@ -521,6 +525,7 @@ export default function ExpensesPage() {
               <p className="text-xs text-gray-500 mt-1">Total paid expenses</p>
             </div>
 
+            {showSalaries && (
             <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
@@ -540,6 +545,7 @@ export default function ExpensesPage() {
               </p>
               <p className="text-xs text-gray-500 mt-1">Total paid payroll</p>
             </div>
+            )}
 
             <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200">
               <div className="flex items-center justify-between mb-4">
@@ -819,6 +825,7 @@ export default function ExpensesPage() {
             </div>
 
             {/* Payroll Table */}
+            {showSalaries && (
             <div className="bg-erp-panel rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-6 py-4 border-b border-gray-100">
                 <div className="flex items-center justify-between">
@@ -906,6 +913,7 @@ export default function ExpensesPage() {
                 </table>
               </div>
             </div>
+            )}
           </div>
         </>
       )}

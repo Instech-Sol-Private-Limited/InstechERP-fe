@@ -35,6 +35,7 @@ import {
 } from "../../lib/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { displayFromUSD, dualFromUSD, formatMoney } from "../../lib/currency";
+import { canManageProjects, canSeeSalaries } from "../../lib/roles";
 import { useCurrencyView } from "../../hooks/useCurrencyView";
 import CurrencyViewToggle from "../../components/CurrencyViewToggle";
 
@@ -111,8 +112,10 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const { currencyView } = useCurrencyView();
   const currency = "USD";
+  const showSalaries = canSeeSalaries(user);
 
   useEffect(() => {
+    if (!user) return;
     async function load() {
       try {
         const [s, p, pr, ex, py] = await Promise.all([
@@ -124,7 +127,9 @@ export default function DashboardPage() {
           expensesAPI
             .list({ limit: 8, sort: "-date" })
             .catch(() => ({ data: { data: [] } })),
-          payrollsAPI.list({ limit: 8 }).catch(() => ({ data: { data: [] } })),
+          showSalaries
+            ? payrollsAPI.list({ limit: 8 }).catch(() => ({ data: { data: [] } }))
+            : { data: { data: [] } },
         ]);
         setStats(s.data.data || {});
         setRecentPayments(p.data.data || []);
@@ -138,7 +143,7 @@ export default function DashboardPage() {
       }
     }
     load();
-  }, []);
+  }, [user?.role]);
 
   const chartData = useMemo(
     () =>
@@ -148,11 +153,11 @@ export default function DashboardPage() {
           name: `${MONTH_NAMES[parseInt(m, 10) - 1]} ${year.slice(2)}`,
           income: row.income ?? row.amount ?? 0,
           expenses: row.expenses || 0,
-          payroll: row.payroll || 0,
+          ...(showSalaries && { payroll: row.payroll || 0 }),
           profit: row.profit ?? row.amount ?? 0,
         };
       }),
-    [stats],
+    [stats, showSalaries],
   );
 
   const pipeline = [
@@ -185,6 +190,7 @@ export default function DashboardPage() {
 
           {/* Right */}
           <div className="flex flex-wrap gap-3">
+{canManageProjects(user) && (
             <Link
               href="/dashboard/projects/new"
               className="inline-flex items-center gap-2 px-5 py-3 bg-erp-button text-erp-bg rounded-xl text-sm font-medium shadow-erp-sm hover:shadow-erp-md transition-erp"
@@ -192,6 +198,7 @@ export default function DashboardPage() {
               <Plus size={16} />
               <span>New Project</span>
             </Link>
+)}
 
             <Link
               href="/dashboard/reports"
@@ -250,7 +257,9 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="mt-1 text-xs text-erp-muted">Expenses + payroll</div>
+          <div className="mt-1 text-xs text-erp-muted">
+            {showSalaries ? "Expenses + payroll" : "Expenses"}
+          </div>
         </div>
 
         {/* PROFIT */}
@@ -258,7 +267,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <TrendingUp size={18} className="text-erp-muted" />
             <span className="text-[10px] font-semibold tracking-wider uppercase text-erp-muted">
-              Profit
+              {showSalaries ? "Profit" : "Profit before salaries"}
             </span>
           </div>
 
@@ -394,6 +403,7 @@ export default function DashboardPage() {
             fillOpacity={0}
           />
 
+          {showSalaries && (
           <Area
             type="monotone"
             dataKey="payroll"
@@ -401,6 +411,7 @@ export default function DashboardPage() {
             strokeWidth={1.5}
             fillOpacity={0}
           />
+          )}
 
           <Area
             type="monotone"

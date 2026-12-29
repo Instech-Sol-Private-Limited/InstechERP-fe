@@ -41,12 +41,23 @@ const permissionSets = {
     projects: true,
     payments: true,
     expenses: true,
-    payrolls: true,
+    payrolls: false,
     employees: true,
     users: false,
     reports: true,
     resources: true,
     timeLogs: true,
+  },
+  accountant: {
+    projects: true,
+    payments: true,
+    expenses: true,
+    payrolls: true,
+    employees: true,
+    users: false,
+    reports: true,
+    resources: false,
+    timeLogs: false,
   },
 };
 const blank = {
@@ -72,6 +83,7 @@ const roleLabels = {
   admin: "Admin",
   hr: "HR",
   project_manager: "Project Manager",
+  accountant: "Accountant",
   employee: "Employee",
 };
 
@@ -79,6 +91,7 @@ function roleTone(role) {
   if (role === "superadmin") return "bg-slate-950 text-white border-slate-950";
   if (role === "admin") return "bg-blue-50 text-blue-700 border-blue-100";
   if (role === "hr") return "bg-emerald-50 text-emerald-700 border-emerald-100";
+  if (role === "accountant") return "bg-amber-50 text-amber-700 border-amber-100";
   return "bg-purple-50 text-purple-700 border-purple-100";
 }
 
@@ -162,7 +175,9 @@ export default function SuperAdminPage() {
         p,
       )) ||
     (form.role === "project_manager" &&
-      ["payments", "expenses", "payrolls", "users"].includes(p));
+      ["payments", "expenses", "payrolls", "users"].includes(p)) ||
+    (form.role === "admin" && p === "payrolls") ||
+    form.role === "accountant";
 
   const submit = async (e) => {
     e.preventDefault();
@@ -367,6 +382,7 @@ export default function SuperAdminPage() {
             >
               <option value="hr">HR</option>
               <option value="project_manager">Project Manager</option>
+              <option value="accountant">Accountant</option>
               <option value="admin">Admin</option>
             </select>
           </div>

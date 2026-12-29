@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { Briefcase, Activity, DollarSign } from "lucide-react";
 import { projectsAPI } from "../../../lib/api";
+import { useAuth } from "../../../contexts/AuthContext";
+import { canManageProjects } from "../../../lib/roles";
 import { displayMoney, displayFromUSD } from "../../../lib/currency";
 import { useCurrencyView } from "../../../hooks/useCurrencyView";
 import CurrencyViewToggle from "../../../components/CurrencyViewToggle";
@@ -48,6 +50,7 @@ function Stat({ label, value, sub }) {
 }
 
 export default function ProjectsPage() {
+  const { user } = useAuth();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -125,6 +128,7 @@ export default function ProjectsPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
+{canManageProjects(user) && (
             <Link
               href="/dashboard/projects/new"
               className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-erp-button text-white text-sm font-medium rounded-xl shadow-sm hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 transition-all duration-200"
@@ -135,6 +139,7 @@ export default function ProjectsPage() {
               />
               <span>New Project</span>
             </Link>
+)}
           </div>
         </div>
       </section>

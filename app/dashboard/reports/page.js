@@ -27,6 +27,8 @@ import {
   AreaChart,
 } from "recharts";
 import { payrollRunsAPI, reportsAPI } from "../../../lib/api";
+import { useAuth } from "../../../contexts/AuthContext";
+import { canSeeSalaries } from "../../../lib/roles";
 
 const currentMonth = new Date().toISOString().slice(0, 7);
 const currentYear = String(new Date().getFullYear());
@@ -73,6 +75,9 @@ function exportCSV(rows, filename) {
 }
 
 export default function EnterpriseReportsPage() {
+  const { user } = useAuth();
+  const showSalaries = canSeeSalaries(user);
+  const canReview = user?.role === "superadmin";
   const [filters, setFilters] = useState({
     periodType: "monthly",
     month: currentMonth,
@@ -101,7 +106,9 @@ export default function EnterpriseReportsPage() {
       }
       const [reportRes, runRes] = await Promise.all([
         reportsAPI.enterprise(params),
-        payrollRunsAPI.list({ year: filters.year }),
+        showSalaries
+          ? payrollRunsAPI.list({ year: filters.year })
+          : { data: { data: [] } },
       ]);
       setData(reportRes.data.data);
       setRuns(runRes.data.data);
@@ -114,8 +121,8 @@ export default function EnterpriseReportsPage() {
     }
   };
   useEffect(() => {
-    load();
-  }, []);
+    if (user) load();
+  }, [user?.role]);
 
   const chartRows = useMemo(
     () =>
@@ -123,11 +130,13 @@ export default function EnterpriseReportsPage() {
         period: r.period,
         Income: Math.round(r.incomePKR || 0),
         Expenses: Math.round(r.expensesPKR || 0),
-        Payroll: Math.round(r.payrollPKR || 0),
-        Profit: Math.round(r.profitPKR || 0),
+        ...(showSalaries && { Payroll: Math.round(r.payrollPKR || 0) }),
+        [showSalaries ? "Profit" : "Profit before salaries"]: Math.round(
+          r.profitPKR || 0,
+        ),
         Hours: r.hours || 0,
       })),
-    [data],
+    [data, showSalaries],
   );
   const totals = data?.totals || {};
   const pendingRequests = (data?.pendingApprovals || []).length;
@@ -235,7 +244,7 @@ export default function EnterpriseReportsPage() {
             <option value="">All Expenses</option>
             <option value="software">Software</option>
             <option value="office">Office</option>
-            <option value="salary">Salary</option>
+            {showSalaries && <option value="salary">Salary</option>}
             <option value="marketing">Marketing</option>
             <option value="rent">Rent</option>
             <option value="other">Other</option>
@@ -253,7 +262,7 @@ export default function EnterpriseReportsPage() {
         <div className="py-20 text-center text-slate-400">Loading reports…</div>
       ) : (
         <>
-          <div className="grid md:grid-cols-2 xl:grid-cols-5 gap-4">
+          <div className={`grid md:grid-cols-2 gap-4 ${showSalaries ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
             <Stat
               icon={TrendingUp}
               label="Income"
@@ -266,15 +275,17 @@ export default function EnterpriseReportsPage() {
               main={moneyPKR(totals.expensesPKR)}
               sub={moneyUSD(totals.expensesUSD)}
             />
-            <Stat
-              icon={WalletCards}
-              label="Payroll"
-              main={moneyPKR(totals.payrollPKR)}
-              sub={moneyUSD(totals.payrollUSD)}
-            />
+            {showSalaries && (
+              <Stat
+                icon={WalletCards}
+                label="Payroll"
+                main={moneyPKR(totals.payrollPKR)}
+                sub={moneyUSD(totals.payrollUSD)}
+              />
+            )}
             <Stat
               icon={FileBarChart}
-              label="Net Profit"
+              label={showSalaries ? "Net Profit" : "Profit before salaries"}
               main={moneyPKR(totals.profitPKR)}
               sub={moneyUSD(totals.profitUSD)}
             />
@@ -313,12 +324,14 @@ export default function EnterpriseReportsPage() {
                     stroke="#64748b"
                     fill="#f1f5f9"
                   />
+                  {showSalaries && (
                   <Area
                     type="monotone"
                     dataKey="Payroll"
                     stroke="#334155"
                     fill="#e5e7eb"
                   />
+                  )}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -345,6 +358,7 @@ export default function EnterpriseReportsPage() {
             </div>
           </div>
 
+          {showSalaries && (
           <div className="grid xl:grid-cols-2 gap-6">
             <div className="bg-erp-panel border border-slate-300 card p-6">
               <h2 className="font-semibold text-slate-950 mb-5">
@@ -402,7 +416,7 @@ export default function EnterpriseReportsPage() {
                           {r.status.replaceAll("_", " ")}
                         </span>
                       </div>
-                      {["submitted", "under_review"].includes(r.status) && (
+                      {canReview && ["submitted", "under_review"].includes(r.status) && (
                         <div className="flex flex-wrap gap-2 mt-4">
                           <button
                             onClick={() => reviewRun(r._id, "under_review")}
@@ -426,7 +440,7 @@ export default function EnterpriseReportsPage() {
                           </button>
                         </div>
                       )}
-                      {r.status === "approved" && (
+                      {canReview && r.status === "approved" && (
                         <div className="flex flex-wrap gap-2 mt-4">
                           <button
                             onClick={() =>
@@ -458,6 +472,7 @@ export default function EnterpriseReportsPage() {
               </div>
             </div>
           </div>
+          )}
         </>
       )}
     </div>

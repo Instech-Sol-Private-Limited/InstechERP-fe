@@ -3,8 +3,10 @@
 import { cloneElement, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
   BarChart3,
   Building2,
   CheckCircle2,
@@ -40,6 +42,7 @@ import {
   payrollRunsAPI,
 } from "../../lib/api";
 import { useAuth } from "../../contexts/AuthContext";
+import { canSeeSalaries } from "../../lib/roles";
 import { displayMoney } from "../../lib/currency";
 import { useCurrencyView } from "../../hooks/useCurrencyView";
 import CurrencyViewToggle from "../../components/CurrencyViewToggle";
@@ -144,8 +147,7 @@ function Stat({ icon: Icon, label, value, hint }) {
     </div>
   );
 }
-function Tabs({ tab, setTab }) {
-  const items = [
+const TABS = [
     ["dashboard", "Dashboard"],
     ["employees", "Employees"],
     ["attendance", "Attendance"],
@@ -154,7 +156,14 @@ function Tabs({ tab, setTab }) {
     ["payroll", "Payroll"],
     ["expenses", "Expenses"],
     ["requests", "Salary Requests"],
-  ];
+];
+const tabsFor = (user) =>
+  TABS.filter(([id]) => {
+    if (user?.role === "accountant")
+      return !["attendance", "leaves", "shifts"].includes(id);
+    return canSeeSalaries(user) || !["payroll", "requests"].includes(id);
+  });
+function Tabs({ items, tab, setTab }) {
   return (
     <div className="flex flex-wrap gap-2">
       {items.map(([id, label]) => (
@@ -185,6 +194,12 @@ export default function HRPortalPage() {
   const router = useRouter();
   const { currencyView } = useCurrencyView();
   const [tab, setTab] = useState("dashboard");
+  const showSalaries = canSeeSalaries(user);
+  const canManageEmployees = !!user && user.role !== "accountant";
+  const tabs = tabsFor(user);
+  const expenseCategories = categories.filter(
+    (c) => showSalaries || c !== "salary",
+  );
   const [loading, setLoading] = useState(true);
   const [employees, setEmployees] = useState([]);
   const [payrolls, setPayrolls] = useState([]);
@@ -216,17 +231,21 @@ export default function HRPortalPage() {
           q: filters.q || undefined,
           status: filters.status || undefined,
         }),
-        payrollsAPI.list({
-          month: filters.month || undefined,
-          status: filters.status || undefined,
-        }),
+        showSalaries
+          ? payrollsAPI.list({
+              month: filters.month || undefined,
+              status: filters.status || undefined,
+            })
+          : { data: {} },
         expensesAPI.list({
           month: filters.month || undefined,
           category: filters.category || undefined,
           status: filters.status || undefined,
           q: filters.q || undefined,
         }),
-        payrollRunsAPI.list({ month: filters.month || undefined }),
+        showSalaries
+          ? payrollRunsAPI.list({ month: filters.month || undefined })
+          : { data: {} },
       ]);
       setEmployees(e.data.data || []);
       setPayrolls(p.data.data || []);
@@ -262,12 +281,15 @@ export default function HRPortalPage() {
     .filter((p) => p.status !== "paid")
     .reduce((s, p) => s + Number(p.netSalaryPKR ?? p.netSalary ?? 0), 0);
   const chart = useMemo(
-    () => [
-      { name: "Payroll", amount: payrollTotal },
-      { name: "Expenses", amount: expenseTotal },
-      { name: "Pending", amount: pendingPayroll },
-    ],
-    [payrollTotal, expenseTotal, pendingPayroll],
+    () =>
+      showSalaries
+        ? [
+            { name: "Payroll", amount: payrollTotal },
+            { name: "Expenses", amount: expenseTotal },
+            { name: "Pending", amount: pendingPayroll },
+          ]
+        : [{ name: "Expenses", amount: expenseTotal }],
+    [payrollTotal, expenseTotal, pendingPayroll, showSalaries],
   );
 
   const saveEmployee = async (e) => {
@@ -416,14 +438,14 @@ export default function HRPortalPage() {
           </div>
         </div>
         <nav className="mt-6 space-y-2">
-          {["dashboard", "employees", "attendance", "leaves", "shifts", "payroll", "expenses", "requests"].map(
-            (id) => (
+          {tabs.map(
+            ([id, label]) => (
               <button
                 key={id}
                 onClick={() => setTab(id)}
                 className={`w-full text-left px-4 py-3 rounded-2xl text-sm font-semibold capitalize transition-all ${tab === id ? "bg-erp-button text-white shadow-sm" : "text-slate-600 hover:text-slate-950 hover:bg-slate-100"}`}
               >
-                {id === "requests" ? "Salary Requests" : id}
+                {label}
               </button>
             ),
           )}
@@ -459,11 +481,23 @@ export default function HRPortalPage() {
                    HR Portal
                 </p>
                 <p className="text-xs text-slate-500">
-                  Employees, salary sheets, expenses and approval requests
+                  {showSalaries
+                    ? "Employees, salary sheets, expenses and approval requests"
+                    : "Employees, attendance, leave and expenses"}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {user && user.role !== "hr" && (
+                <Link
+                  href="/dashboard"
+                  aria-label="Back to dashboard"
+                  className="btn-ghost flex items-center gap-2"
+                >
+                  <ArrowLeft size={15} />
+                  <span className="hidden sm:inline">Dashboard</span>
+                </Link>
+              )}
               <CurrencyViewToggle compact />
               {/* <button
                 onClick={() => {
@@ -481,16 +515,18 @@ export default function HRPortalPage() {
           <section className="bg-erp-panel hero-card p-6 md:p-8 flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
             <div>
               {/* <p className="page-kicker">HR Suite</p> */}
-              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">People & Payroll</h1>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">{showSalaries ? "People & Payroll" : "People"}</h1>
               <p className="text-gray-500 text-sm mt-2 max-w-2xl leading-relaxed">
-                Salary, employee records and HR expenses in one flow.
+                {showSalaries
+                  ? "Salary, employee records and HR expenses in one flow."
+                  : "Employee records, attendance and HR expenses in one flow."}
               </p>
             </div>
           </section>
 
           {/* The sidebar is hidden on small screens */}
           <div className="lg:hidden">
-            <Tabs tab={tab} setTab={setTab} />
+            <Tabs items={tabs} tab={tab} setTab={setTab} />
           </div>
 
           <div className="bg-erp-panel card p-4 md:p-5 flex flex-col xl:flex-row gap-3 xl:items-end xl:justify-between">
@@ -530,7 +566,7 @@ export default function HRPortalPage() {
                   className="input-base bg-erp-panel border border-slate-300"
                 >
                   <option value="">All Categories</option>
-                  {categories.map((c) => (
+                  {expenseCategories.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -577,24 +613,28 @@ export default function HRPortalPage() {
                       value={employees.length}
                       hint="Active and inactive records"
                     />
+                    {showSalaries && (
                     <Stat
                       icon={WalletCards}
                       label="Monthly Payroll"
                       value={money(payrollTotal, "PKR")}
                       hint={filters.month}
                     />
+                    )}
                     <Stat
                       icon={Receipt}
                       label="Monthly Expenses"
                       value={money(expenseTotal, "PKR")}
                       hint="Filtered view"
                     />
+                    {showSalaries && (
                     <Stat
                       icon={Clock}
                       label="Pending Outflow"
                       value={money(pendingPayroll, "PKR")}
                       hint="Not marked paid"
                     />
+                    )}
                   </div>
                   <div className="grid lg:grid-cols-3 gap-6">
                     <div className=" bg-erp-panel border border-slate-300 card p-6 lg:col-span-2">
@@ -618,6 +658,7 @@ export default function HRPortalPage() {
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
+                    {showSalaries && (
                     <div className="bg-erp-panel border border-slate-300 card p-6">
                       <h2 className="text-lg font-bold text-slate-950">
                         Approval Flow
@@ -640,12 +681,14 @@ export default function HRPortalPage() {
                         ))}
                       </div>
                     </div>
+                    )}
                   </div>
                 </div>
               )}
 
               {tab === "employees" && (
                 <div className="grid xl:grid-cols-3 gap-6">
+                  {canManageEmployees && (
                   <form onSubmit={saveEmployee} className="bg-erp-panel border border-slate-300 card p-6 space-y-4">
                     <div className="flex items-center justify-between">
                       <h2 className="font-semibold text-slate-950">
@@ -750,6 +793,7 @@ export default function HRPortalPage() {
                           }),
                         )}
                       </Field>
+                      {showSalaries && (
                       <Field label="Basic Salary">
                         {input(
                           employeeForm.basicSalary,
@@ -761,6 +805,7 @@ export default function HRPortalPage() {
                           { type: "number" },
                         )}
                       </Field>
+                      )}
                       <Field label="Status">
                         <select
                           className="input-base"
@@ -795,7 +840,8 @@ export default function HRPortalPage() {
                       {editingEmployee ? "Update Employee" : "Save Employee"}
                     </button>
                   </form>
-                  <div className="xl:col-span-2 space-y-4 min-w-0">
+                  )}
+                  <div className={`space-y-4 min-w-0 ${canManageEmployees ? "xl:col-span-2" : "xl:col-span-3"}`}>
                   {accessFor && (
                     <PortalAccessForm
                       key={accessFor._id}
@@ -814,8 +860,12 @@ export default function HRPortalPage() {
                           <th className="th">Employee</th>
                           <th className="th">Department</th>
                           <th className="th">Bank</th>
-                          <th className="th text-right">Salary</th>
-                          <th className="th text-right">Action</th>
+                          {showSalaries && (
+                            <th className="th text-right">Salary</th>
+                          )}
+                          {canManageEmployees && (
+                            <th className="th text-right">Action</th>
+                          )}
                         </tr>
                       </thead>
                       <tbody>
@@ -847,9 +897,12 @@ export default function HRPortalPage() {
                                   ""}
                               </p>
                             </td>
-                            <td className="td text-right font-semibold">
-                              {money(emp.basicSalary, "PKR")}
-                            </td>
+                            {showSalaries && (
+                              <td className="td text-right font-semibold">
+                                {money(emp.basicSalary, "PKR")}
+                              </td>
+                            )}
+                            {canManageEmployees && (
                             <td className="td text-right whitespace-nowrap">
                               <button
                                 onClick={() => setAccessFor(emp)}
@@ -874,6 +927,7 @@ export default function HRPortalPage() {
                                 <Trash2 size={14} />
                               </button>
                             </td>
+                            )}
                           </tr>
                         ))}
                       </tbody>
@@ -1252,7 +1306,7 @@ export default function HRPortalPage() {
                             })
                           }
                         >
-                          {categories.map((c) => (
+                          {expenseCategories.map((c) => (
                             <option key={c} value={c}>
                               {c}
                             </option>
