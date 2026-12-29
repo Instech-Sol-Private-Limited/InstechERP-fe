@@ -91,16 +91,17 @@ function ApprovalsCard() {
     <Card title="Approval steps" description="Who approves a request, one after the other. Requests already sent keep their steps">
       <form onSubmit={save} className="space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          {[['leave', 'Leave'], ['expense', 'Expense requests']].map(([kind, title]) => (
+          {[['leave', 'Leave'], ['expense', 'Expense requests'], ['attendance', 'Attendance corrections'], ['payroll', 'Salary questions']].map(([kind, title]) => (
             <fieldset key={kind}>
               <legend className="mb-2 text-[13px] text-ink-2">{title}</legend>
               <div className="space-y-2.5">
-                {STAGES.map(([stage, label]) => <label key={stage} className="flex items-center gap-2.5"><input type="checkbox" checked={flow[kind].includes(stage)} onChange={() => toggle(kind, stage)} /> {label}</label>)}
+                {STAGES.filter(([stage]) => kind !== 'payroll' || stage !== 'manager').map(([stage, label]) => <label key={stage} className="flex items-center gap-2.5"><input type="checkbox" checked={flow[kind].includes(stage)} onChange={() => toggle(kind, stage)} /> {label}</label>)}
               </div>
+              {kind === 'payroll' && <p className="mt-2.5 text-[13px] text-ink-3">Managers never see salaries.</p>}
             </fieldset>
           ))}
         </div>
-        <button disabled={saving || !flow.leave.length || !flow.expense.length} className="btn-primary">{saving ? 'Saving…' : 'Save steps'}</button>
+        <button disabled={saving || Object.values(flow).some((steps) => Array.isArray(steps) && !steps.length)} className="btn-primary">{saving ? 'Saving…' : 'Save steps'}</button>
       </form>
     </Card>
   );

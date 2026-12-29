@@ -6,8 +6,11 @@ import { Check, X } from 'lucide-react';
 import { approvalsAPI } from '../lib/api';
 import { stageLabel } from '../lib/approvals';
 import { formatMoney } from '../lib/currency';
-import { errorText, formatDay, formatRange, leaveLabel, plural, sentence, shortDate } from '../lib/people';
+import { errorText, formatDay, formatMonth, formatRange, leaveLabel, plural, sentence, shortDate } from '../lib/people';
+import { correctionReason, payTopic } from '../lib/requests';
 import { useConfirm } from './Confirm';
+import RecordForm from './RecordForm';
+import Change from './requests/Change';
 import { Badge, Person, StatusBadge } from './ui';
 
 export const RequestStatus = ({ request }) =>
@@ -42,45 +45,85 @@ export function Steps({ request }) {
 
 const nameOf = (r) => r.employee?.employeeName || r.requestedBy?.name || r.requesterName || 'Former employee';
 
-// One request with the buttons that answer it. `kind` is leave or expense.
+const ABOUT = {
+  leave: (r) => [`${leaveLabel(r.type)} leave, ${plural(r.days, 'day')}`, formatRange(r.startDate, r.endDate)],
+  expense: (r) => [`${r.title}, ${formatMoney(r.amount, r.currency)}`, `${sentence(r.category)}, ${formatDay(r.date)}${r.vendor ? `, ${r.vendor}` : ''}`],
+  attendance: (r) => [`Attendance on ${formatDay(r.date)}`, correctionReason(r.reason)],
+  payroll: (r) => [`Salary of ${formatMonth(r.month)}`, payTopic(r.topic)],
+};
+const OUTCOME = { add: (o) => `Add ${formatMoney(o.amount, o.currency)} to the next salary`, take: (o) => `Take back ${formatMoney(o.amount, o.currency)} from the next salary`, none: () => 'The salary was right, nothing changes' };
+
+// What Accounts found out about a salary question. The next step approves this answer.
+function SalaryAnswer({ request: r, onClose, onSave }) {
+  return (
+    <RecordForm
+      title={`Answer ${nameOf(r)}`}
+      description={`${ABOUT.payroll(r).join(', ')}. Approved salaries stay as they are; the difference goes on the next one`}
+      submitLabel="Send answer"
+      initial={{ side: 'add', amount: '', comment: '' }}
+      onClose={onClose}
+      onSave={onSave}
+      sections={(form) => [{ fields: [
+        { name: 'side', label: 'What did you find', wide: true, options: [['add', 'We paid too little'], ['take', 'We paid too much'], ['none', 'The salary was right']] },
+        form.side !== 'none' && { name: 'amount', label: `Difference (${r.outcome?.currency || 'PKR'})`, type: 'number', required: true, wide: true },
+        { name: 'comment', label: 'Explanation (they see this)', type: 'textarea', required: true, wide: true, maxLength: 500 },
+      ] }]}
+    />
+  );
+}
+
+// One request with the buttons that answer it. `kind` is leave, expense, attendance or payroll.
 export function RequestRow({ request: r, onChanged }) {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
-  const isLeave = r.kind === 'leave';
-  const what = isLeave ? formatRange(r.startDate, r.endDate) : `${r.title}, ${formatMoney(r.amount, r.currency)}`;
+  const [answering, setAnswering] = useState(false);
+  const [title, detail] = ABOUT[r.kind](r);
+  const text = r.reason && r.kind === 'leave' ? r.reason : r.kind === 'payroll' ? r.details : r.note;
 
+  const send = async (decision, comment, found) => {
+    const { data } = await approvalsAPI.decide(r.kind, r._id, { decision, comment, answer: found });
+    const next = data.data;
+    toast.success(decision === 'rejected' ? (r.status === 'approved' ? 'Taken back' : 'Request rejected') : next.status === 'approved' ? 'Request approved' : `Approved. Now with ${stageLabel(next.stage)}`);
+  };
+  const refresh = () => {
+    onChanged();
+    window.dispatchEvent(new Event('approvals-changed'));
+  };
   const answer = async (decision) => {
+    if (decision === 'approved' && r.kind === 'payroll' && !r.outcome?.side) return setAnswering(true);
     let comment = '';
     if (decision === 'rejected') {
       comment = await confirm({
-        title: r.status === 'approved' ? `Take back ${nameOf(r)}'s leave?` : `Reject ${nameOf(r)}'s request?`,
-        body: what,
+        title: r.status === 'approved' ? `Take back ${nameOf(r)}'s ${r.kind === 'attendance' ? 'correction' : 'leave'}?` : `Reject ${nameOf(r)}'s request?`,
+        body: r.kind === 'leave' ? detail : title,
         action: r.status === 'approved' ? 'Take back' : 'Reject',
         input: { label: 'Reason (they see this)', required: true },
       });
-      if (!comment) return;
+      if (!comment) return undefined;
     }
     setBusy(true);
     try {
-      const { data } = await approvalsAPI.decide(r.kind, r._id, { decision, comment });
-      const next = data.data;
-      toast.success(decision === 'rejected' ? 'Request rejected' : next.status === 'approved' ? 'Request approved' : `Approved. Now with ${stageLabel(next.stage)}`);
+      await send(decision, comment);
     } catch (err) {
       toast.error(errorText(err, 'Could not answer the request'));
     } finally {
       setBusy(false);
-      onChanged();
-      window.dispatchEvent(new Event('approvals-changed'));
+      refresh();
     }
+    return undefined;
   };
 
   return (
     <li className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
+      {answering && <SalaryAnswer request={r} onClose={() => setAnswering(false)} onSave={async ({ comment, side, amount }) => { await send('approved', comment, { side, amount }); refresh(); }} />}
       <div className="min-w-0 max-w-3xl">
         <Person name={nameOf(r)} detail={[r.employee?.designation, r.employee?.manager?.name && `${r.employee.manager.name}'s team`].filter(Boolean).join(', ') || undefined} />
-        <p className="mt-2 font-medium">{isLeave ? `${leaveLabel(r.type)} leave, ${plural(r.days, 'day')}` : what}</p>
-        <p className="text-ink-2">{isLeave ? what : `${sentence(r.category)}, ${formatDay(r.date)}${r.vendor ? `, ${r.vendor}` : ''}`}</p>
-        {(r.reason || r.note) && <p className="mt-1 break-words text-ink-2">{r.reason || r.note}</p>}
+        <p className="mt-2 font-medium">{title}</p>
+        <p className="text-ink-2">{detail}</p>
+        {text && <p className="mt-1 whitespace-pre-wrap break-words text-ink-2">{text}</p>}
+        {r.kind === 'attendance' && <Change request={r} />}
+        {r.outcome?.side && <p className="mt-1 font-medium">{OUTCOME[r.outcome.side](r.outcome)}</p>}
+        {r.link && <a href={r.link} target="_blank" rel="noreferrer" className="link">Open proof</a>}
         {r.receiptLink && <a href={r.receiptLink} target="_blank" rel="noreferrer" className="link">Open receipt</a>}
         <Steps request={r} />
         {!r.steps?.length && r.reviewedBy && <p className="mt-1 text-[13px] text-ink-3">Answered by {r.reviewedBy.name}{r.reviewComment ? `: ${r.reviewComment}` : ''}</p>}
@@ -88,7 +131,7 @@ export function RequestRow({ request: r, onChanged }) {
       <div className="flex flex-wrap items-center gap-2">
         <RequestStatus request={r} />
         {(r.canDecide || r.canWithdraw) && <button type="button" disabled={busy} onClick={() => answer('rejected')} className="btn-secondary btn-sm">{r.canWithdraw ? 'Take back' : 'Reject'}</button>}
-        {r.canDecide && <button type="button" disabled={busy} onClick={() => answer('approved')} className="btn-primary btn-sm">Approve</button>}
+        {r.canDecide && <button type="button" disabled={busy} onClick={() => answer('approved')} className="btn-primary btn-sm">{r.kind === 'payroll' && !r.outcome?.side ? 'Answer' : 'Approve'}</button>}
       </div>
     </li>
   );

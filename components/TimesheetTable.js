@@ -1,16 +1,17 @@
-import { DataTable, Empty, StatusBadge } from './ui';
+import { Badge, DataTable, Empty, StatusBadge } from './ui';
 import { formatDay, formatMinutes, formatTime } from '../lib/people';
 
 // The days of a monthly timesheet, for the employee's portal and for HR.
-export default function TimesheetTable({ days }) {
+export default function TimesheetTable({ days, actions }) {
   return (
     <DataTable
       label="Timesheet"
       rows={days}
+      actions={actions}
       rowKey={(d) => d.date}
       columns={[
         { label: 'Day', cell: (d) => <span className="whitespace-nowrap font-medium">{formatDay(d.date)}</span> },
-        { label: 'Status', cell: (d) => <StatusBadge status={d.status} /> },
+        { label: 'Status', cell: (d) => <span className="inline-flex flex-wrap justify-end gap-1 md:justify-start"><StatusBadge status={d.status} />{d.corrected && <Badge tone="info">Corrected</Badge>}</span> },
         { label: 'In', cell: (d) => <span className="whitespace-nowrap">{formatTime(d.checkIn)}{d.lateMinutes > 0 && <span className="block text-[13px] text-warn">{formatMinutes(d.lateMinutes)} late</span>}</span> },
         { label: 'Out', cell: (d) => (d.missingCheckOut ? <span className="text-warn">Missing</span> : <span className="whitespace-nowrap">{formatTime(d.checkOut)}</span>) },
         { label: 'Hours', right: true, cell: (d) => <span className="whitespace-nowrap">{d.minutes ? formatMinutes(d.minutes) : '—'}</span> },

@@ -17,7 +17,10 @@ import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, Per
 
 const DAYS = ['workingDays', 'presentDays', 'paidLeaves', 'unpaidLeaves', 'absentDays', 'lateDays'];
 const EARNINGS = ['baseSalary', 'allowance', 'bonus', 'overtime'];
+// Corrections of earlier months. They come from approved requests, so nobody types them here.
+const EARNED = [...EARNINGS, 'arrears'];
 const CUTS = ['deductions', 'advance', 'loanDeduction', 'tax', 'eobi'];
+const TAKEN = [...CUTS, 'recovery'];
 const blank = (month) => ({
   employee: '', employeeName: '', role: '', department: '', month,
   workingDays: 26, presentDays: 26, paidLeaves: 0, unpaidLeaves: 0, absentDays: 0, lateDays: 0,
@@ -25,7 +28,7 @@ const blank = (month) => ({
   currency: 'PKR', status: 'pending', paidDate: '', paymentMethod: 'Bank Transfer', note: '',
 });
 const sum = (form, keys) => keys.reduce((s, k) => s + Number(form[k] || 0), 0);
-const net = (form) => Math.max(sum(form, EARNINGS) - sum(form, CUTS), 0);
+const net = (form) => Math.max(sum(form, EARNED) - sum(form, TAKEN), 0);
 const number = (name, label, extra) => ({ name, label, type: 'number', ...extra });
 
 export default function PayrollPanel() {
@@ -151,7 +154,7 @@ export default function PayrollPanel() {
           onSave={save}
           summary={(form) => (
             <div className="flex items-start justify-between gap-4">
-              <span className="text-ink-2">Net salary<span className="block text-[13px] text-ink-3">{money.text(sum(form, EARNINGS), form.currency)} earned, {money.text(sum(form, CUTS), form.currency)} taken off</span></span>
+              <span className="text-ink-2">Net salary<span className="block text-[13px] text-ink-3">{money.text(sum(form, EARNED), form.currency)} earned, {money.text(sum(form, TAKEN), form.currency)} taken off</span>{(form.arrears > 0 || form.recovery > 0) && <span className="block text-[13px] text-ink-3">Includes corrections of earlier months: {[form.arrears > 0 && `${money.text(form.arrears, form.currency)} added`, form.recovery > 0 && `${money.text(form.recovery, form.currency)} taken back`].filter(Boolean).join(', ')}</span>}</span>
               <span className="text-right text-lg font-medium">{money.show(net(form), form.currency)}</span>
             </div>
           )}
@@ -213,7 +216,7 @@ export default function PayrollPanel() {
                   { label: 'Employee', cell: (p) => <Person name={p.employeeName} detail={p.role || p.department} /> },
                   { label: 'Attendance', cell: (p) => <span>{p.presentDays || 0} of {p.workingDays || 0} days{(p.absentDays > 0 || p.lateDays > 0) && <span className="block text-[13px] text-ink-3">{p.absentDays || 0} absent, {p.lateDays || 0} late</span>}</span> },
                   { label: 'Gross', right: true, cell: (p) => money.show(p.grossSalary, p.currency || 'PKR') },
-                  { label: 'Taken off', right: true, cell: (p) => (sum(p, CUTS) ? money.show(sum(p, CUTS), p.currency || 'PKR') : '—') },
+                  { label: 'Taken off', right: true, cell: (p) => (sum(p, TAKEN) ? money.show(sum(p, TAKEN), p.currency || 'PKR') : '—') },
                   { label: 'Net', right: true, cell: (p) => <span className="font-medium text-ink">{money.show(p.netSalary, p.currency || 'PKR')}</span> },
                   { label: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
                 ]}
