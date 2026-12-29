@@ -1,17 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import { employeesAPI, journeysAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
+import { formatMoney } from '../../lib/currency';
+import { runsAccounts } from '../../lib/roles';
 import { ASSIGNEES, EXIT_REASONS, nameIn } from '../../lib/hr';
 import { formatDay, localToday, plural, shortDate, toDateInput } from '../../lib/people';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Blocks, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, PageLoading, Person, Tabs } from '../ui';
 import { DueBadge } from './MySteps';
+import { SettlementBadge } from '../accounts/SettlementsPanel';
 
 const TEXT = {
   onboarding: { title: 'Onboarding', about: 'From the signed letter to the end of probation', date: 'Joining date', start: 'Start onboarding', empty: 'Nobody is joining right now', help: 'It starts by itself when you hire a candidate. You can also start it for someone you added yourself.' },
@@ -142,6 +147,16 @@ function ExitInterview({ journey: j, run }) {
   );
 }
 
+// Accounts works it out; HR sees how far it is.
+function SettlementCard({ settlement: s }) {
+  const { user } = useAuth();
+  return (
+    <Card title="Final settlement" action={runsAccounts(user) && <Link href={`/accounts?tab=settlements${s ? `&open=${s._id}` : ''}`} className="link">{s ? 'Open' : 'Work it out'}</Link>}>
+      {s ? <div className="flex flex-wrap items-center justify-between gap-3"><SettlementBadge status={s.status} /><span className="font-medium">{formatMoney(s.net, 'PKR')}{s.paidOn && <span className="block text-[13px] font-normal text-ink-3">{shortDate(s.paidOn)}</span>}</span></div> : <p className="text-ink-3">Accounts has not worked it out yet. The steps for it are ticked by themselves when they send, approve and pay it.</p>}
+    </Card>
+  );
+}
+
 function JourneyView({ journey: j, kind, busy, run }) {
   const confirm = useConfirm();
   const [step, setStep] = useState(null);
@@ -225,6 +240,7 @@ function JourneyView({ journey: j, kind, busy, run }) {
         <div className={`grid items-start gap-6 ${leaving ? 'lg:grid-cols-2' : ''}`}>
           <Assets journey={j} busy={busy} run={run} />
           {leaving && <ExitInterview journey={j} run={run} />}
+          {leaving && j.status !== 'cancelled' && <SettlementCard settlement={j.settlement} />}
         </div>
       </div>
     </>

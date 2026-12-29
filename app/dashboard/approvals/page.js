@@ -12,6 +12,26 @@ import { Card, Empty, LoadError, Loading, PageHeader, Segmented, Tabs } from '..
 
 const KINDS = [['', 'All'], ['leave', 'Leave'], ['expense', 'Expenses']];
 
+// Things a department wants a last word on. They are answered on their own page, where the details are.
+function DepartmentCard({ title, description, rows = [] }) {
+  if (!rows.length) return null;
+  return (
+    <Card title={title} description={description} flush>
+      <ul className="divide-y divide-line border-t border-line">
+        {rows.map((r) => (
+          <li key={r._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+            <div className="min-w-0">
+              <p className="break-words font-medium">{r.title}</p>
+              <p className="text-[13px] text-ink-3">{[r.by, shortDate(r.at)].filter(Boolean).join(', ')}</p>
+            </div>
+            <Link href={r.href} className="btn-secondary btn-sm">Look at it</Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export default function ApprovalsPage() {
   const [tab, setTab] = useTab(['waiting', 'others', 'mine'], 'waiting');
   const [data, setData] = useState(null);
@@ -38,28 +58,15 @@ export default function ApprovalsPage() {
   return (
     <>
       <PageHeader title="Approvals" description="Everything that needs an answer, step by step" actions={<button type="button" onClick={ask} className="btn-secondary"><Plus size={16} strokeWidth={1.5} /> Request an expense</button>} />
-      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'Waiting for you', data && data.waiting.length + (data.hr?.length || 0)], ['others', 'Other requests', data?.others.length], ['mine', 'My expense requests']]} />
+      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'Waiting for you', data && data.waiting.length + (data.hr?.length || 0) + (data.accounts?.length || 0)], ['others', 'Other requests', data?.others.length], ['mine', 'My expense requests']]} />
       {tab === 'mine' ? (
         <ExpenseRequests asking={asking} setAsking={setAsking} />
       ) : failed ? (
         <LoadError what="requests" onRetry={load} />
       ) : (
         <div className="space-y-4">
-          {tab === 'waiting' && !!data?.hr?.length && (
-            <Card title="HR department" description="New positions, job offers and policies" flush>
-              <ul className="divide-y divide-line border-t border-line">
-                {data.hr.map((r) => (
-                  <li key={r._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="break-words font-medium">{r.title}</p>
-                      <p className="text-[13px] text-ink-3">{[r.by, shortDate(r.at)].filter(Boolean).join(', ')}</p>
-                    </div>
-                    <Link href={r.href} className="btn-secondary btn-sm">Look at it</Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+          {tab === 'waiting' && <DepartmentCard title="HR department" description="New positions, job offers and policies" rows={data?.hr} />}
+          {tab === 'waiting' && <DepartmentCard title="Accounts department" description="Bills, advances, final settlements and month-ends" rows={data?.accounts} />}
           <Segmented label="Kind of request" value={kind} onChange={setKind} items={KINDS} />
           <Card flush>
             {!data ? (

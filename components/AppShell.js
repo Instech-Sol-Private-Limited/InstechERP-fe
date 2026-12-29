@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { LogOut, Menu, Search, X } from 'lucide-react';
@@ -51,8 +51,13 @@ function useActiveHref(groups) {
 }
 
 function NavLinks({ groups, activeHref, waiting, onNavigate }) {
+  // The menu can be longer than the screen, so the open page is scrolled into view.
+  const nav = useRef(null);
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [activeHref]);
   return (
-    <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <nav ref={nav} aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {groups.map((g, i) => (
         <div key={g.title || i}>
           {g.title && <p className="mb-1.5 px-3 text-xs text-paper/50">{g.title}</p>}

@@ -7,10 +7,8 @@ import { hrAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { ROLE_LABELS } from '../../lib/nav';
 import { formatMonth, plural, shortDate } from '../../lib/people';
-import RecordForm from '../RecordForm';
+import { KpiTable, TargetsForm } from '../KpiTable';
 import { Badge, Blocks, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, Person } from '../ui';
-
-const withUnit = (value, unit) => (unit === '%' ? `${value}%` : `${value} ${unit}`);
 
 export default function HrKpisPanel() {
   const { data, failed, load } = useRecords(hrAPI.figures);
@@ -21,30 +19,12 @@ export default function HrKpisPanel() {
   return (
     <>
       {editing && (
-        <RecordForm
-          title="Targets for HR"
-          description="Leave a target empty if you do not want one"
-          submitLabel="Save targets"
-          initial={Object.fromEntries(figures.map((f) => [f.key, f.target ?? '']))}
-          onClose={() => setEditing(false)}
-          onSave={async (form) => { await hrAPI.saveTargets(form); toast.success('Targets saved'); load(); }}
-          sections={[{ fields: figures.map((f) => ({ name: f.key, label: `${f.label} (${f.unit})`, type: 'number', max: f.unit === '%' ? 100 : undefined, optional: true, wide: true, hint: `${f.better === 'lower' ? 'At most' : 'At least'}. ${f.about}` })) }]}
-        />
+        <TargetsForm title="Targets for HR" figures={figures} onClose={() => setEditing(false)} onSave={async (form) => { await hrAPI.saveTargets(form); toast.success('Targets saved'); load(); }} />
       )}
       <PageHeader title="HR KPIs" description={`Worked out from the ERP, ${shortDate(data.from)} until today`} actions={<button type="button" onClick={() => setEditing(true)} className="btn-secondary">Set targets</button>} />
       <div className="space-y-6">
         <Card flush>
-          <DataTable
-            label="HR KPIs"
-            rowKey={(f) => f.key}
-            rows={figures}
-            columns={[
-              { label: 'KPI', cell: (f) => <span><span className="font-medium">{f.label}</span><span className="block text-[13px] text-ink-3">{f.about}</span></span> },
-              { label: 'Now', right: true, cell: (f) => (f.value === null ? <span className="text-ink-3">No data yet</span> : <span className="text-lg font-medium text-ink">{withUnit(f.value, f.unit)}</span>) },
-              { label: 'Target', right: true, cell: (f) => (f.target === null ? '—' : `${f.better === 'lower' ? 'At most' : 'At least'} ${withUnit(f.target, f.unit)}`) },
-              { label: 'Result', cell: (f) => (f.met === null ? <span className="text-ink-3">{f.value === null ? '—' : 'No target set'}</span> : <Badge tone={f.met ? 'good' : 'bad'} dot>{f.met ? 'On target' : 'Off target'}</Badge>) },
-            ]}
-          />
+          <KpiTable label="HR KPIs" figures={figures} />
           {data.undated > 0 && <p className="border-t border-line px-5 py-3 text-[13px] text-ink-3">{plural(data.undated, 'former employee')} without a last working day {data.undated === 1 ? 'is' : 'are'} not counted in turnover. People who leave through Offboarding always are.</p>}
         </Card>
         <Card title="KPIs and reviews in every team" description={`Reviews for ${formatMonth(data.lastMonth)}. Managers set the KPIs and write the reviews; HR makes sure it happens`} action={<Link href="/dashboard/team" className="link">Team performance</Link>} flush>
