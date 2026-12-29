@@ -7,11 +7,12 @@ import { LogIn, LogOut, Send } from 'lucide-react';
 import { authAPI, portalAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import StatusBadge from '../../components/StatusBadge';
-import { LEAVE_TYPES, errorText, formatDay, formatRange, formatTime, leaveLabel, localToday, shiftDays, shiftHours } from '../../lib/people';
+import TimesheetTable from '../../components/TimesheetTable';
+import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, localToday, shiftDays, shiftHours } from '../../lib/people';
 
 const TABS = [
   ['overview', 'Overview'],
-  ['attendance', 'Attendance'],
+  ['attendance', 'Timesheet'],
   ['leaves', 'Leaves'],
   ['work', 'My work'],
   ['account', 'Account'],
@@ -73,17 +74,18 @@ function TodayCard({ overview, onChange }) {
             <dd className="text-xl font-bold text-slate-950">{formatTime(row?.checkOut)}</dd>
           </div>
         </dl>
-        {!row && (
+        {!row && !overview.usesDevice && (
           <button disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn-primary flex items-center gap-2">
             <LogIn size={16} /> Check in
           </button>
         )}
-        {row?.checkIn && !row.checkOut && (
+        {row?.checkIn && !row.checkOut && !overview.usesDevice && (
           <button disabled={busy} onClick={() => act(portalAPI.checkOut, 'Checked out')} className="btn-primary flex items-center gap-2">
             <LogOut size={16} /> Check out
           </button>
         )}
       </div>
+      {overview.usesDevice && <p className="text-xs text-slate-500 mt-4">Your times come from the attendance device. Checked out shows your latest scan.</p>}
     </Panel>
   );
 }
@@ -124,56 +126,44 @@ function Overview({ overview, reload }) {
 
 function Attendance() {
   const [month, setMonth] = useState(localToday().slice(0, 7));
-  const [rows, setRows] = useState(null);
+  const [sheet, setSheet] = useState(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!month) return undefined;
     let current = true;
-    setRows(null);
+    setSheet(null);
+    setFailed(false);
     portalAPI
-      .attendance({ month })
-      .then((res) => current && setRows(res.data.data))
+      .timesheet({ month })
+      .then((res) => current && setSheet(res.data.data))
       .catch((err) => {
         if (!current) return;
-        setRows([]);
-        toast.error(errorText(err, 'Could not load attendance'));
+        setFailed(true);
+        toast.error(errorText(err, 'Could not load your timesheet'));
       });
     return () => {
       current = false;
     };
   }, [month]);
+  const s = sheet?.summary;
   return (
-    <Panel title="Attendance" action={<input type="month" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${INPUT} w-auto`} />}>
-      {!rows ? (
-        <Empty>Loading…</Empty>
-      ) : !rows.length ? (
-        <Empty>No attendance recorded for this month.</Empty>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <th className="th">Day</th>
-                <th className="th">Status</th>
-                <th className="th">In</th>
-                <th className="th">Out</th>
-                <th className="th">Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r._id} className="border-b border-slate-100">
-                  <td className="td whitespace-nowrap">{formatDay(r.date)}</td>
-                  <td className="td"><StatusBadge status={r.status} /></td>
-                  <td className="td whitespace-nowrap">{formatTime(r.checkIn)}</td>
-                  <td className="td whitespace-nowrap">{formatTime(r.checkOut)}</td>
-                  <td className="td">{r.note || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="space-y-6">
+      {s && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Figure label={s.expectedMinutes === null ? 'Hours worked' : `Hours worked, of ${formatMinutes(s.expectedMinutes)} so far`} value={formatMinutes(s.workedMinutes)} />
+          <Figure label="Days worked" value={s.workedDays} />
+          <Figure label="Days late" value={s.lateDays} />
+          <Figure label="Days on leave" value={s.leaveDays} />
+          {s.absentDays > 0 && <Figure label="Days absent" value={s.absentDays} />}
+          {s.noRecordDays > 0 && <Figure label="Working days with no record" value={s.noRecordDays} />}
+          {s.missingCheckOuts > 0 && <Figure label="Days without a check-out" value={s.missingCheckOuts} />}
         </div>
       )}
-    </Panel>
+      <Panel title="Timesheet" action={<input type="month" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${INPUT} w-auto`} />}>
+        {sheet ? <TimesheetTable days={sheet.days} /> : <Empty>{failed ? 'Your timesheet could not be loaded.' : 'Loading…'}</Empty>}
+        {(s?.noRecordDays > 0 || s?.missingCheckOuts > 0) && <p className="text-xs text-slate-500 mt-4">Ask HR to correct a day that is missing a record or a check-out.</p>}
+      </Panel>
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { attendanceAPI, employeesAPI } from '../../lib/api';
 import { ATTENDANCE_STATUSES, errorText, formatDay, formatTime, localToday } from '../../lib/people';
+import MonthlySummary from './MonthlySummary';
 
 const PANEL = 'bg-erp-panel border border-slate-300 card';
 
@@ -11,7 +12,7 @@ export default function AttendancePanel({ month }) {
   const [date, setDate] = useState(localToday());
   const [employees, setEmployees] = useState([]);
   const [day, setDay] = useState({});
-  const [monthRows, setMonthRows] = useState([]);
+  const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(null);
 
@@ -19,20 +20,18 @@ export default function AttendancePanel({ month }) {
     if (!date) return;
     setLoading(true);
     try {
-      const [e, d, m] = await Promise.all([
+      const [e, d] = await Promise.all([
         employeesAPI.list({ status: 'active' }),
         attendanceAPI.list({ date }),
-        attendanceAPI.list({ month: month || undefined }),
       ]);
       setEmployees(e.data.data);
       setDay(Object.fromEntries(d.data.data.filter((r) => r.employee).map((r) => [r.employee._id, r])));
-      setMonthRows(m.data.data);
     } catch (err) {
       toast.error(errorText(err, 'Could not load attendance'));
     } finally {
       setLoading(false);
     }
-  }, [date, month]);
+  }, [date]);
   useEffect(() => {
     load();
   }, [load]);
@@ -42,6 +41,7 @@ export default function AttendancePanel({ month }) {
     try {
       await attendanceAPI.mark({ employee, date, status });
       await load();
+      setVersion((v) => v + 1);
     } catch (err) {
       toast.error(errorText(err, 'Could not save attendance'));
     } finally {
@@ -49,20 +49,13 @@ export default function AttendancePanel({ month }) {
     }
   };
 
-  const totals = {};
-  monthRows.forEach((r) => {
-    if (!r.employee) return;
-    const row = (totals[r.employee._id] ||= { name: r.employee.employeeName });
-    row[r.status] = (row[r.status] || 0) + 1;
-  });
-
   return (
     <div className="space-y-6">
       <div className={`${PANEL} overflow-hidden`}>
         <div className="p-5 flex items-end justify-between gap-4 flex-wrap">
           <div>
             <h2 className="font-semibold text-slate-950">Attendance for {formatDay(date)}</h2>
-            <p className="text-sm text-slate-500">Employees check in from their portal. Mark or correct anyone here.</p>
+            <p className="text-sm text-slate-500">Times come from the attendance device or the employee portal. Mark or correct anyone here.</p>
           </div>
           <div>
             <label className="label" htmlFor="attendance-date">Day</label>
@@ -94,23 +87,7 @@ export default function AttendancePanel({ month }) {
           {!loading && !employees.length && <p className="text-sm text-slate-500 p-6 text-center">No active employees.</p>}
         </div>
       </div>
-      <div className={`${PANEL} overflow-hidden`}>
-        <h2 className="font-semibold text-slate-950 p-5">Totals for {month || 'this month'}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr><th className="th">Employee</th>{ATTENDANCE_STATUSES.map(([v, label]) => <th key={v} className="th text-right">{label}</th>)}</tr></thead>
-            <tbody>
-              {Object.entries(totals).map(([id, row]) => (
-                <tr key={id} className="border-b border-slate-100">
-                  <td className="td font-semibold text-slate-950">{row.name}</td>
-                  {ATTENDANCE_STATUSES.map(([v]) => <td key={v} className="td text-right">{row[v] || 0}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!loading && !Object.keys(totals).length && <p className="text-sm text-slate-500 p-6 text-center">No attendance recorded.</p>}
-        </div>
-      </div>
+      <MonthlySummary month={month} version={version} />
     </div>
   );
 }
