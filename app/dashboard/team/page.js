@@ -16,7 +16,7 @@ import RecordForm from '../../../components/RecordForm';
 import TimesheetTable from '../../../components/TimesheetTable';
 import { Blocks, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, PageLoading, Person, Stat, Stats } from '../../../components/ui';
 
-const blankKpi = { name: '', target: '', unit: '', better: 'higher' };
+const blankKpi = { name: '', target: '', unit: '', better: 'higher', source: '' };
 
 function Member({ member, month }) {
   const [data, setData] = useState(null);
@@ -83,7 +83,9 @@ export default function TeamPage() {
 
   const openReview = (m) => {
     const saved = Object.fromEntries((m.review?.results || []).map((r) => [`kpi-${r.kpi}`, r.value]));
-    setReviewing({ ...saved, member: m, rating: m.review?.rating || '', comment: m.review?.comment || '', shared: !!m.review?.shared });
+    // What the ERP measured is filled in, and can still be changed.
+    const known = Object.fromEntries(Object.entries(m.measured || {}).filter(([, value]) => value !== null).map(([id, value]) => [`kpi-${id}`, value]));
+    setReviewing({ ...known, ...saved, member: m, rating: m.review?.rating || '', comment: m.review?.comment || '', shared: !!m.review?.shared });
   };
   // A saved result stays on the form after its KPI is changed or deleted.
   const measured = (m) => [...(m.review?.results || []).map((r) => ({ ...r, _id: r.kpi })), ...kpis.filter((k) => !m.review?.results.some((r) => r.kpi === k._id))];
@@ -98,10 +100,21 @@ export default function TeamPage() {
     toast.success('Review saved');
     load();
   };
-  const saveKpi = async ({ _id, name, target, unit, better }) => {
-    const payload = { name, target: Number(target), unit, better };
+  const saveKpi = async ({ _id, name, target, unit, better, source }) => {
+    const payload = { name, target: Number(target), unit, better, source };
     await (_id ? teamAPI.updateKpi(_id, payload) : teamAPI.createKpi({ ...payload, manager: data.manager }));
     toast.success(_id ? 'KPI updated' : 'KPI added');
+    load();
+  };
+  // The ERP can measure these for people who work on projects.
+  const sources = team?.role === 'project_manager' || (own && user.role === 'project_manager') ? data.sources || [] : [];
+  const addUsual = async () => {
+    try {
+      for (const { key, name, target, unit, better } of sources) await teamAPI.createKpi({ name, target, unit, better, source: key, manager: data.manager }); // eslint-disable-line no-await-in-loop
+      toast.success('KPIs added. Change the targets as you like');
+    } catch (err) {
+      toast.error(errorText(err, 'Could not add every KPI'));
+    }
     load();
   };
   const removeKpi = async (k) => {
@@ -150,7 +163,7 @@ export default function TeamPage() {
           sections={[
             measured(reviewing.member).length > 0 && {
               title: 'KPI results',
-              fields: measured(reviewing.member).map((k) => ({ name: `kpi-${k._id}`, label: k.name, type: 'number', optional: true, hint: targetText(k) })),
+              fields: measured(reviewing.member).map((k) => ({ name: `kpi-${k._id}`, label: k.name, type: 'number', optional: true, hint: `${targetText(k)}${k.source ? '. Filled in by the ERP' : ''}` })),
             },
             {
               title: 'Overall',
@@ -171,9 +184,14 @@ export default function TeamPage() {
           initial={kpi}
           onClose={() => setKpi(null)}
           onSave={saveKpi}
+          derive={(patch) => {
+            const s = patch.source && sources.find((x) => x.key === patch.source);
+            return s ? { name: s.name, unit: s.unit, better: s.better, target: s.target } : {};
+          }}
           sections={[
             {
               fields: [
+                sources.length > 0 && { name: 'source', label: 'Who fills in the result', wide: true, options: [['', 'I do, in the monthly review'], ...sources.map((s) => [s.key, `The ERP: ${s.name.toLowerCase()}`])] },
                 { name: 'name', label: 'What to measure', required: true, wide: true, maxLength: 80, placeholder: team?.role === 'bd_manager' || (own && user.role === 'bd_manager') ? 'Proposals sent' : 'Tasks finished' },
                 { name: 'target', label: 'Monthly target', type: 'number', required: true },
                 { name: 'unit', label: 'Unit', optional: true, maxLength: 20, placeholder: 'tasks, %, hours' },
@@ -216,7 +234,7 @@ export default function TeamPage() {
                 <ul className="divide-y divide-line border-t border-line">
                   {kpis.map((k) => (
                     <li key={k._id} className="flex items-center justify-between gap-4 px-5 py-3">
-                      <div className="min-w-0"><p className="break-words font-medium">{k.name}</p><p className="text-[13px] text-ink-3">{targetText(k)}</p></div>
+                      <div className="min-w-0"><p className="break-words font-medium">{k.name}</p><p className="text-[13px] text-ink-3">{targetText(k)}{k.source && ', measured by the ERP'}</p></div>
                       {canReview && (
                         <div className="flex gap-1">
                           <IconButton icon={Pencil} label={`Edit ${k.name}`} onClick={() => setKpi({ ...blankKpi, ...k })} />
@@ -227,7 +245,7 @@ export default function TeamPage() {
                   ))}
                 </ul>
               ) : (
-                <Empty title="No KPIs yet">{canReview ? 'Add what matters for this team, with a monthly target.' : 'Their manager has not set any.'}</Empty>
+                <Empty title="No KPIs yet" action={canReview && sources.length > 0 && <button type="button" onClick={addUsual} className="btn-secondary">Add the usual five for developers</button>}>{canReview ? 'Add what matters for this team, with a monthly target.' : 'Their manager has not set any.'}</Empty>
               )}
             </Card>
           )}

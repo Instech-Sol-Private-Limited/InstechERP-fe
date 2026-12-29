@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Check, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, ExternalLink, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { projectManagerAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTab } from '../../../hooks/useTab';
@@ -28,7 +28,7 @@ function ProjectCards({ projects, linked, onLog }) {
         <li key={p._id} className="card flex flex-col p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-base">{linked ? <Link href={`/dashboard/projects/${p._id}`} className="hover:underline">{p.name}</Link> : p.name}</h2>
+              <h2 className="text-base">{<Link href={linked ? `/dashboard/projects/${p._id}` : `/delivery?tab=projects&open=${p._id}`} className="hover:underline">{p.name}</Link>}</h2>
               <p className="text-[13px] text-ink-3">{p.clientName || 'No client'}, {labelOf(PLATFORMS, p.platform)}</p>
             </div>
             <StatusBadge status={p.healthStatus || 'on_track'} />
@@ -115,6 +115,16 @@ export default function TeamAndTimePage() {
   };
   const removeLog = async (l) => {
     if (await confirm({ title: 'Delete this time log?', body: `${l.taskTitle}, ${l.hours} h` })) run(() => projectManagerAPI.deleteTimeLog(l._id), 'Time log deleted', 'Could not delete the time log');
+  };
+
+  const reject = async (l) => {
+    const reviewNote = await confirm({ title: 'Send these hours back?', body: `${l.taskTitle}, ${l.hours} h`, action: 'Send back', danger: false, input: { label: 'What is wrong', required: true } });
+    if (reviewNote) run(() => projectManagerAPI.updateTimeLog(l._id, { status: 'rejected', reviewNote }), 'Sent back', 'Could not send it back');
+  };
+  const ready = logs.filter((l) => l.canApprove && ['submitted', 'pending'].includes(l.status));
+  const approveAll = async () => {
+    const hours = ready.reduce((s, l) => s + l.hours, 0);
+    if (await confirm({ title: `Approve ${plural(ready.length, 'time log')}?`, body: `${hours.toFixed(1)} hours in total.`, action: 'Approve', danger: false })) run(() => projectManagerAPI.approveTimeLogs(ready.map((l) => l._id)), 'Hours approved', 'Could not approve the hours');
   };
 
   const projectOptions = [['', 'Choose a project'], ...data.projects.map((p) => [p._id, p.name])];
@@ -212,6 +222,7 @@ export default function TeamAndTimePage() {
                 <option value="">Any status</option>
                 {['draft', 'pending', 'submitted', 'approved', 'rejected'].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
               </select>
+              {ready.length > 0 && <button type="button" onClick={approveAll} className="btn-secondary ml-auto">Approve {ready.length === 1 ? 'it' : `all ${ready.length}`}</button>}
             </div>
             <DataTable
               label="Time logs"
@@ -234,7 +245,8 @@ export default function TeamAndTimePage() {
               ]}
               actions={(l) => (
                 <>
-                  {canApprove && l.status !== 'approved' && <IconButton icon={Check} label={`Approve ${l.taskTitle}`} className="text-brand" onClick={() => run(() => projectManagerAPI.updateTimeLog(l._id, { status: 'approved' }), 'Time log approved', 'Could not approve the time log')} />}
+                  {l.canApprove && <IconButton icon={Check} label={`Approve ${l.taskTitle}`} className="text-brand" onClick={() => run(() => projectManagerAPI.updateTimeLog(l._id, { status: 'approved' }), 'Time log approved', 'Could not approve the time log')} />}
+                  {l.canApprove && ['submitted', 'pending'].includes(l.status) && <IconButton icon={Undo2} label={`Send back ${l.taskTitle}`} onClick={() => reject(l)} />}
                   <IconButton icon={Pencil} label={`Edit ${l.taskTitle}`} onClick={() => openLog(l)} />
                   <IconButton icon={Trash2} label={`Delete ${l.taskTitle}`} onClick={() => removeLog(l)} />
                 </>

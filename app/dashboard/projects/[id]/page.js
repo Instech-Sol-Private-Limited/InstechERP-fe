@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
@@ -82,10 +83,10 @@ function DeliveryControls({ project, onSave, saving }) {
   return (
     <Card title="Delivery" description="Changes save as you make them">
       <div className="space-y-4">
-        <label className="block">
+        {project.taskCount > 0 ? <p className="text-[13px] text-ink-3">{percent}% done, worked out from {plural(project.taskCount, 'task')}</p> : <label className="block">
           <span className="mb-2 flex justify-between text-[13px] text-ink-2"><span>Progress</span><span className="font-medium text-ink">{percent}%</span></span>
           <input type="range" min="0" max="100" disabled={saving} value={percent} onChange={(e) => setPercent(e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} className="w-full" />
-        </label>
+        </label>}
         {select('deliveryStage', 'Stage', STAGES, 'development')}
         {select('healthStatus', 'Health', HEALTH, 'on_track')}
         {select('status', 'Status', PROJECT_STATUSES, 'active')}
@@ -241,7 +242,8 @@ export default function ProjectDetailPage() {
             {overdue && <Badge tone="bad" dot>Overdue</Badge>}
             <StatusBadge status={project.status} />
             <StatusBadge status={project.healthStatus || 'on_track'} />
-            <button type="button" onClick={() => setAdding(true)} className="btn-primary ml-2"><Plus size={16} strokeWidth={1.5} /> Add payment</button>
+            {canManage && <Link href={`/delivery?tab=projects&open=${id}`} className="btn-secondary ml-2">Plan and tasks</Link>}
+            <button type="button" onClick={() => setAdding(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add payment</button>
           </>
         }
       />
@@ -291,6 +293,11 @@ export default function ProjectDetailPage() {
           </div>
         )}
 
+        {tab === 'finance' && project.changes?.length > 0 && (
+          <Card title="Changes the client agreed to" description="On top of the original price. Invoice them separately." flush>
+            <ul className="divide-y divide-line border-t border-line">{project.changes.map((c) => <li key={c._id} className="flex items-baseline justify-between gap-4 px-5 py-3"><span className="min-w-0 break-words">{c.title}<span className="block text-[13px] text-ink-3">{shortDate(c.answeredAt)}, {c.hours} h</span></span><span className="shrink-0 font-medium">{c.price ? money.show(c.price, c.currency) : 'Free'}</span></li>)}</ul>
+          </Card>
+        )}
         {tab === 'finance' && (
           <Card title="Payments" description={payments.length ? plural(payments.length, 'payment') : undefined} flush>
             <DataTable
