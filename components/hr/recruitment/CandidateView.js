@@ -35,7 +35,7 @@ function Scorecards({ candidate: c, opening, user, onScore }) {
             </li>
           ))}
         </ul>
-      ) : <Empty title={c.scorecardCount ? 'Waiting for yours' : 'No scorecards yet'}>{opening.criteria.length ? `Scored on ${opening.criteria.join(', ').toLowerCase()}.` : null}</Empty>}
+      ) : <Empty title={c.scorecardCount ? 'Waiting for yours' : 'No scorecards yet'}>{opening.criteria.length ? `Scored on ${opening.criteria.join(', ')}.` : null}</Empty>}
     </Card>
   );
 }
