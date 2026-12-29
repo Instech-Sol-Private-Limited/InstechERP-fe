@@ -11,7 +11,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { usersAPI, settingsAPI } from "../../../lib/api";
+import Link from "next/link";
+import { usersAPI, settingsAPI, employeesAPI } from "../../../lib/api";
 import { useAuth } from "../../../contexts/AuthContext";
 
 const permissionSets = {
@@ -102,6 +103,8 @@ export default function SuperAdminPage() {
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
+  const [employees, setEmployees] = useState([]);
+  const [employeeId, setEmployeeId] = useState("");
   const [rate, setRate] = useState("280");
   const [rateLoading, setRateLoading] = useState(false);
 
@@ -111,6 +114,12 @@ export default function SuperAdminPage() {
       setUsers(data.data || []);
     } catch {
       toast.error("Unable to load users");
+    }
+    try {
+      const { data } = await employeesAPI.list();
+      setEmployees(data.data || []);
+    } catch {
+      toast.error("Unable to load employees");
     }
   };
   const loadRate = async () => {
@@ -158,8 +167,20 @@ export default function SuperAdminPage() {
     [users],
   );
 
+  // An employee login belongs to an employee record, so it is picked, not typed.
+  const isEmployee = form.role === "employee";
+  const withoutLogin = employees.filter(
+    (e) => e.status === "active" && !e.portalAccount,
+  );
+  const pickEmployee = (id) => {
+    const employee = employees.find((e) => e._id === id);
+    setEmployeeId(id);
+    setForm((f) => ({ ...f, email: employee?.email || "" }));
+  };
+
   const reset = () => {
     setForm(blank);
+    setEmployeeId("");
     setEditingId(null);
   };
   const setRole = (role) => {
@@ -189,6 +210,12 @@ export default function SuperAdminPage() {
         delete payload.email;
         await usersAPI.update(editingId, payload);
         toast.success("Account updated");
+      } else if (isEmployee) {
+        await employeesAPI.portalAccount(employeeId, {
+          email: form.email,
+          password: form.password,
+        });
+        toast.success("Employee login created");
       } else {
         await usersAPI.create(form);
         toast.success("Account created");
@@ -335,6 +362,50 @@ export default function SuperAdminPage() {
             )}
           </div>
           <div>
+            <label className="label" htmlFor="account-role">Role</label>
+            <select
+              id="account-role"
+              className="input-base bg-erp-panel border border-slate-300"
+              value={form.role}
+              onChange={(e) => setRole(e.target.value)}
+            >
+              <option value="hr">HR</option>
+              <option value="project_manager">Project Manager</option>
+              <option value="accountant">Accountant</option>
+              <option value="admin">Admin</option>
+              {!editingId && <option value="employee">Employee</option>}
+            </select>
+          </div>
+          {isEmployee ? (
+            <div>
+              <label className="label" htmlFor="account-employee">
+                Employee
+              </label>
+              <select
+                id="account-employee"
+                className="input-base bg-erp-panel border border-slate-300"
+                value={employeeId}
+                onChange={(e) => pickEmployee(e.target.value)}
+                required
+              >
+                <option value="">Select an employee</option>
+                {withoutLogin.map((e) => (
+                  <option key={e._id} value={e._id}>
+                    {e.employeeName}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-slate-500 mt-2">
+                Only active employees without a login are listed. To add someone
+                new, first create their record under{" "}
+                <Link href="/hr" className="underline">
+                  HR, Employees
+                </Link>
+                .
+              </p>
+            </div>
+          ) : (
+          <div>
             <label className="label">Full name</label>
             <input
               className="input-base bg-erp-panel border border-slate-300"
@@ -344,6 +415,7 @@ export default function SuperAdminPage() {
               required
             />
           </div>
+          )}
           <div>
             <label className="label">Email</label>
             <input
@@ -373,19 +445,8 @@ export default function SuperAdminPage() {
               required={!editingId}
             />
           </div>
-          <div>
-            <label className="label">Role</label>
-            <select
-              className="input-base bg-erp-panel border border-slate-300"
-              value={form.role}
-              onChange={(e) => setRole(e.target.value)}
-            >
-              <option value="hr">HR</option>
-              <option value="project_manager">Project Manager</option>
-              <option value="accountant">Accountant</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
+          {!isEmployee && (
+            <>
           <div>
             <label className="label">Status</label>
             <select
@@ -424,6 +485,8 @@ export default function SuperAdminPage() {
               ))}
             </div>
           </div>
+            </>
+          )}
           <button
             className="btn-primary w-full inline-flex items-center justify-center gap-2"
             disabled={loading}
