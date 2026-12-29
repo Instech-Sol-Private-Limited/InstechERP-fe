@@ -30,7 +30,7 @@ function Setup({ device, onClose }) {
     <div className={`${PANEL} p-5 md:p-6 space-y-4`}>
       <div>
         <h2 className="font-semibold text-slate-950">Connect {device.name}</h2>
-        <p className="text-sm text-slate-600 mt-1">Open the device&apos;s own web page, go to its HTTP listening settings (usually under Network), and enter these values. The URL is only shown now, and anyone who has it can send punches, so keep it private.</p>
+        <p className="text-sm text-slate-600 mt-1">On the same network as the device, open its IP address in a browser and sign in as its admin. Go to Configuration, Network, Network Service, HTTP(S), find HTTP Listening, and enter these values. The URL is only shown now, and anyone who has it can send punches, so keep it private.</p>
       </div>
       <dl className="space-y-2 text-sm">
         {values.map(([label, value]) => (
