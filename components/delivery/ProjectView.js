@@ -47,6 +47,7 @@ export default function ProjectView({ id }) {
         actions={
           <>
             {canManageProjects(user) && <Link href={`/dashboard/projects/${id}`} className="btn-quiet">Contract and payments</Link>}
+            <Link href={`/email?about=project&record=${id}`} className="btn-quiet">Write to the client</Link>
             {project.status !== 'active' && <StatusBadge status={project.status} />}
             {choose('deliveryStage', 'Stage', STAGES)}
             {choose('healthStatus', 'Health', HEALTH)}

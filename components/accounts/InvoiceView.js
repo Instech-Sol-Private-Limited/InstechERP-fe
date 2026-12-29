@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import Link from 'next/link';
 import { Printer } from 'lucide-react';
 import { invoicesAPI } from '../../lib/api';
 import { invoiceSums } from '../../lib/accounts';
@@ -101,7 +102,7 @@ export default function InvoiceView({ invoice: i, company, busy, run, onEdit, on
     if (await confirm({ title: 'Mark this invoice as sent?', body: `It gets the next invoice number and can no longer be changed. Then save it as a PDF and send it to ${i.clientName} yourself.`, action: 'Mark as sent', danger: false })) run(() => invoicesAPI.send(i._id), 'The invoice has its number. Send the PDF to the client');
   };
   const remind = async () => {
-    const note = await confirm({ title: 'Record a reminder', body: 'The ERP does not send emails. Write down that you reminded the client, so others can see it.', action: 'Save', danger: false, input: { label: 'What you agreed', required: true } });
+    const note = await confirm({ title: 'Record a reminder', body: 'This does not send anything. Write down that you reminded the client, so others can see it.', action: 'Save', danger: false, input: { label: 'What you agreed', required: true } });
     if (note) run(() => invoicesAPI.remind(i._id, note), 'Reminder saved');
   };
   const voidIt = async () => {
@@ -131,6 +132,7 @@ export default function InvoiceView({ invoice: i, company, busy, run, onEdit, on
             {!draft && <button type="button" disabled={busy} onClick={copy} className="btn-quiet">Copy as new</button>}
             {i.status === 'sent' && !i.payments.length && <button type="button" disabled={busy} onClick={voidIt} className="btn-quiet">Make void</button>}
             <button type="button" onClick={() => printAs(i.number || 'Draft invoice')} className="btn-secondary"><Printer size={16} strokeWidth={1.5} /> Print or save as PDF</button>
+            {i.status === 'sent' && <Link href={`/email?about=invoice&record=${i._id}`} className="btn-secondary">Write an email</Link>}
             {draft && <button type="button" onClick={onEdit} className="btn-secondary">Edit</button>}
             {draft && <button type="button" disabled={busy} onClick={send} className="btn-primary">Mark as sent</button>}
             {open && <button type="button" onClick={() => setPaying(true)} className="btn-primary">Record payment</button>}
