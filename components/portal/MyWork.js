@@ -132,7 +132,7 @@ function Work() {
   return (
     <div className="space-y-6">
       {logging && <TimeForm log={logging} data={data} onClose={() => setLogging(null)} onSave={(form) => run(() => (logging._id ? portalAPI.updateTime(logging._id, form) : portalAPI.createTime(form)), 'Hours saved')} />}
-      <Card title="My tasks" description="Hand a task in when it is ready. Your project manager checks it." flush>
+      <Card title="Project tasks" description="Hand a task in when it is ready. Your project manager checks it." flush>
         {tasks.length ? <ul className="divide-y divide-line border-t border-line">{tasks.map((t) => <Task key={t._id} task={t} today={data.today} busy={busy} run={run} onTime={setLogging} />)}</ul> : <Empty title="No tasks for you right now">Your project manager gives you tasks. They show up here.</Empty>}
       </Card>
       {data.projects.length > 0 && (
