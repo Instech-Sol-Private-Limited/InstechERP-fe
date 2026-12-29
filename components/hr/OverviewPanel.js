@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { attendanceAPI, employeesAPI, expensesAPI, leavesAPI, payrollRunsAPI, payrollsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMoney } from '../../hooks/useMoney';
-import { canSeeSalaries } from '../../lib/roles';
+import { canSeeSalaries, runsHr } from '../../lib/roles';
 import { formatMonth, formatRange, leaveLabel, localToday, plural, thisMonth } from '../../lib/people';
 import { RequestStatus } from '../approvals';
 import MonthPicker from '../MonthPicker';
+import Attention from './Attention';
 import { BarList, Card, Empty, LoadError, PageHeader, PageLoading, Person, Stat, Stats } from '../ui';
 
 const STEPS = ['Prepared', 'Sent for approval', 'Approved', 'Paid'];
@@ -88,6 +89,7 @@ export default function OverviewPanel() {
     <>
       <PageHeader title={showSalaries ? 'People and payroll' : 'People'} description={formatMonth(data.month)} actions={<MonthPicker value={month} onChange={setMonth} />} />
       <div className="space-y-6">
+        {runsHr(user) && <Attention />}
         <Stats columns={showSalaries ? 4 : 2}>
           <Stat label="Active employees" value={data.employees.length} href="/hr?tab=employees" />
           {showSalaries && <Stat label="Payroll" value={money.show(pkr(data.payrolls, 'netSalaryPKR', 'netSalary'), 'PKR', { round: true })} href="/hr?tab=payroll" />}

@@ -11,6 +11,7 @@ import { useMoney } from '../../hooks/useMoney';
 import { ROLE_LABELS } from '../../lib/nav';
 import { canSeeSalaries } from '../../lib/roles';
 import { errorText, plural, toDateInput } from '../../lib/people';
+import { EMPLOYMENT_TYPES } from '../../lib/hr';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import PortalAccessForm from './PortalAccessForm';
@@ -18,7 +19,7 @@ import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHead
 
 const blank = {
   employeeName: '', contactNumber: '', email: '', cnic: '', designation: '', department: '', supervisor: '', manager: '', workLocation: '', dateOfJoining: '',
-  deviceUserId: '', bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', notes: '',
+  deviceUserId: '', bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', employmentType: 'full_time', notes: '',
 };
 
 export default function EmployeesPanel() {
@@ -118,6 +119,7 @@ export default function EmployeesPanel() {
                 { name: 'manager', label: 'Manager', options: managerOptions(editing), hint: editing.supervisor && !editing.manager ? `Supervisor on record: ${editing.supervisor}` : 'Approves their leave and expenses, and reviews their work' },
                 { name: 'workLocation', label: 'Work location', optional: true },
                 { name: 'dateOfJoining', label: 'Joining date', type: 'date', optional: true },
+                { name: 'employmentType', label: 'Type', options: EMPLOYMENT_TYPES },
                 { name: 'status', label: 'Status', options: [['active', 'Active'], ['inactive', 'Inactive'], ['terminated', 'Terminated']] },
               ],
             },

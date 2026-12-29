@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { LogIn, LogOut, Plus } from 'lucide-react';
-import { portalAPI } from '../../lib/api';
+import { policiesAPI, portalAPI } from '../../lib/api';
 import { useTab } from '../../hooks/useTab';
 import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, plural, sentence, shiftDays, shiftHours, thisMonth } from '../../lib/people';
 import { useConfirm } from '../../components/Confirm';
@@ -15,6 +15,8 @@ import MonthPicker from '../../components/MonthPicker';
 import PasswordForm from '../../components/PasswordForm';
 import RecordForm from '../../components/RecordForm';
 import TimesheetTable from '../../components/TimesheetTable';
+import MyPolicies from '../../components/hr/MyPolicies';
+import MySteps from '../../components/hr/MySteps';
 import { Blocks, Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
 function TodayCard({ overview, onChange }) {
@@ -67,6 +69,20 @@ function Performance() {
   return <Card title="My performance" description="Reviews from your manager" flush><ul className="divide-y divide-line border-t border-line">{reviews.map((r) => <Review key={r._id} review={r} />)}</ul></Card>;
 }
 
+function UnreadPolicies() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    policiesAPI.mine().then((res) => setCount(res.data.data.filter((p) => p.mustConfirm && !p.confirmedAt).length)).catch(() => {});
+  }, []);
+  if (!count) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-tint px-4 py-3 text-warn">
+      <p>{plural(count, 'policy', 'policies')} to read and confirm.</p>
+      <Link href="/portal?tab=policies" className="btn-secondary btn-sm">Read now</Link>
+    </div>
+  );
+}
+
 function Overview({ overview, reload }) {
   const p = overview.profile || {};
   const details = [
@@ -81,6 +97,8 @@ function Overview({ overview, reload }) {
   return (
     <div className="space-y-6">
       <TodayCard overview={overview} onChange={reload} />
+      <UnreadPolicies />
+      <MySteps quiet />
       <Stats columns={3}>
         <Stat label="Leave taken this year" value={plural(overview.leaveDaysThisYear || 0, 'day')} href="/portal?tab=leaves" />
         <Stat label="Leave waiting for an answer" value={overview.pendingLeaves} href="/portal?tab=leaves" />
@@ -272,7 +290,7 @@ function Work() {
   );
 }
 
-const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', expenses: 'Expenses', work: 'My work', account: 'Account' };
+const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', expenses: 'Expenses', work: 'My work', policies: 'Policies', account: 'Account' };
 
 export default function EmployeePortalPage() {
   const [tab] = useTab(Object.keys(TITLES), 'overview');
@@ -307,6 +325,7 @@ export default function EmployeePortalPage() {
       {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} />}
       {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}
       {tab === 'work' && <Work />}
+      {tab === 'policies' && <MyPolicies />}
       {tab === 'account' && <div className="max-w-md"><PasswordForm /></div>}
     </>
   );

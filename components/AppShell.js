@@ -106,11 +106,11 @@ function MobileMenu({ onClose, ...props }) {
   );
 }
 
-// Employees mostly use a phone, so their sections stay within reach of a thumb.
+// Employees mostly use a phone, so the first five sections stay within reach of a thumb. The menu has them all.
 function BottomNav({ groups, activeHref }) {
   return (
     <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-      {groups.flatMap((g) => g.items).map(({ href, label, icon: Icon }) => (
+      {groups.flatMap((g) => g.items).slice(0, 5).map(({ href, label, icon: Icon }) => (
         <Link key={href} href={href} aria-current={href === activeHref ? 'page' : undefined} className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${href === activeHref ? 'font-medium text-brand' : 'text-ink-3'}`}>
           <Icon size={18} strokeWidth={1.5} /> {label}
         </Link>
