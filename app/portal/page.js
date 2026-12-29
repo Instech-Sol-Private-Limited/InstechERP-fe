@@ -7,7 +7,7 @@ import { LogIn, LogOut, Send } from 'lucide-react';
 import { authAPI, portalAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import StatusBadge from '../../components/StatusBadge';
-import { LEAVE_TYPES, errorText, formatDay, formatRange, formatTime, leaveLabel, localToday } from '../../lib/people';
+import { LEAVE_TYPES, errorText, formatDay, formatRange, formatTime, leaveLabel, localToday, shiftDays, shiftHours } from '../../lib/people';
 
 const TABS = [
   ['overview', 'Overview'],
@@ -60,6 +60,8 @@ function TodayCard({ overview, onChange }) {
   return (
     <Panel title="Today" action={row && <StatusBadge status={row.status} />}>
       <p className="text-sm text-slate-500">{formatDay(overview.today)}</p>
+      {overview.shift && <p className="text-sm text-slate-500">{overview.shift.name} shift: {shiftHours(overview.shift)}, {shiftDays(overview.shift)}</p>}
+      {row?.status === 'late' && row.lateMinutes > 0 && <p className="text-sm text-amber-700">Checked in {row.lateMinutes} minutes after the start of your shift.</p>}
       <div className="flex flex-wrap items-end justify-between gap-4 mt-4">
         <dl className="flex gap-8 text-sm">
           <div>

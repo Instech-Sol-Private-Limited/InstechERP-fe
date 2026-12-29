@@ -45,6 +45,7 @@ import { useCurrencyView } from "../../hooks/useCurrencyView";
 import CurrencyViewToggle from "../../components/CurrencyViewToggle";
 import AttendancePanel from "../../components/hr/AttendancePanel";
 import LeavesPanel from "../../components/hr/LeavesPanel";
+import ShiftsPanel from "../../components/hr/ShiftsPanel";
 import PortalAccessForm from "../../components/hr/PortalAccessForm";
 
 const monthNow = new Date().toISOString().slice(0, 7);
@@ -149,6 +150,7 @@ function Tabs({ tab, setTab }) {
     ["employees", "Employees"],
     ["attendance", "Attendance"],
     ["leaves", "Leaves"],
+    ["shifts", "Shifts"],
     ["payroll", "Payroll"],
     ["expenses", "Expenses"],
     ["requests", "Salary Requests"],
@@ -414,7 +416,7 @@ export default function HRPortalPage() {
           </div>
         </div>
         <nav className="mt-6 space-y-2">
-          {["dashboard", "employees", "attendance", "leaves", "payroll", "expenses", "requests"].map(
+          {["dashboard", "employees", "attendance", "leaves", "shifts", "payroll", "expenses", "requests"].map(
             (id) => (
               <button
                 key={id}
@@ -883,6 +885,7 @@ export default function HRPortalPage() {
 
               {tab === "attendance" && <AttendancePanel month={filters.month} />}
               {tab === "leaves" && <LeavesPanel />}
+              {tab === "shifts" && <ShiftsPanel />}
 
               {tab === "payroll" && (
                 <div className="grid xl:grid-cols-3 gap-6">
