@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { portalAPI } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
 import { TASK_KINDS, dayText, hoursText, isLate } from '../../lib/delivery';
 import { STAGES, labelOf } from '../../lib/projects';
@@ -41,6 +42,7 @@ function TimeForm({ log, data, onClose, onSave }) {
 
 function Task({ task: t, today, busy, run, onTime }) {
   const confirm = useConfirm();
+  const { user } = useAuth();
   const [handing, setHanding] = useState(false);
   const [full, setFull] = useState(false);
   const late = isLate(t, today);
@@ -84,6 +86,8 @@ function Task({ task: t, today, busy, run, onTime }) {
           {t.status === 'in_progress' && <button type="button" disabled={busy} onClick={() => setHanding(true)} className="btn-primary btn-sm">Hand in</button>}
           {t.status === 'review' && <button type="button" disabled={busy} onClick={() => update({ status: 'in_progress' }, 'Taken back')} className="btn-secondary btn-sm">Take back</button>}
           <button type="button" onClick={() => onTime({ task: t._id })} className="btn-secondary btn-sm">Log time</button>
+          {user?.role === 'developer' && t.status === 'in_progress' && <Link href={`/development?tab=reviews&task=${t._id}`} className="btn-quiet btn-sm">Ask for a code review</Link>}
+          {user?.role === 'developer' && t.kind === 'bug' && <Link href={`/development?tab=bugs&open=${t._id}`} className="btn-quiet btn-sm">Bug report</Link>}
           {t.status !== 'review' && (t.blocked ? <button type="button" disabled={busy} onClick={() => update({ blocked: '' }, 'Good, carry on')} className="btn-quiet btn-sm">No longer waiting</button> : <button type="button" disabled={busy} onClick={block} className="btn-quiet btn-sm">I am stuck</button>)}
           {!t.estimateHours && t.status !== 'review' && <button type="button" disabled={busy} onClick={estimate} className="btn-quiet btn-sm">Estimate hours</button>}
         </div>
