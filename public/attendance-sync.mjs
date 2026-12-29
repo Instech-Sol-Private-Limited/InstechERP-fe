@@ -32,26 +32,46 @@ function readOptions(args) {
   return options;
 }
 
-function ask(question, { hidden = false } = {}) {
+// Asks until the answer is usable. `check` returns what is wrong with it, or an empty string.
+async function ask(question, { hidden = false, fallback = '', check = () => '' } = {}) {
   if (!process.stdin.isTTY) throw new Stop(`${question} is not set. See the top of this file.`);
-  return new Promise((resolve) => {
+  for (;;) {
+    const answer = clean(await askOnce(question, hidden), hidden) || fallback;
+    const problem = answer ? check(answer) : 'Please enter it, then press Enter.';
+    if (!problem) return answer;
+    console.log(`  ${problem}`);
+  }
+}
+
+// Addresses are often pasted with quotes or spaces around them. A password is left as typed.
+const clean = (answer, hidden) => (hidden ? answer : answer.trim().replace(/^["'<]+|["'>]+$/g, '').trim());
+
+function askOnce(question, hidden) {
+  return new Promise((resolve, reject) => {
     const prompt = createInterface({ input: process.stdin, output: process.stdout });
+    let answered = false;
+    prompt.on('close', () => answered || reject(new Stop('Stopped.'))); // Ctrl+C
     prompt.question(`${question}: `, (answer) => {
+      answered = true;
       prompt.close();
       if (hidden) process.stdout.write('\n');
-      resolve(answer.trim());
+      resolve(answer);
     });
     if (hidden) prompt._writeToOutput = () => {}; // what is typed stays off the screen
   });
 }
 
+const erpProblem = (address) =>
+  /^https?:\/\/.+\/device-events\/[\w-]+$/.test(address) ? '' : 'That is not the full address. In the ERP, open Devices and choose New address, then copy "Full address". It contains /api/device-events/';
+
 async function readSettings() {
   const { env } = process;
+  // The ERP address first: it is the longest to find, and nothing works without it.
+  const erp = env.ERP_ADDRESS || (await ask('Full address from the ERP Devices page', { check: erpProblem }));
+  if (erpProblem(erp)) throw new Stop(erpProblem(erp));
   const address = env.DEVICE_ADDRESS || (await ask('Device IP address'));
-  const user = env.DEVICE_USER || (process.stdin.isTTY && !env.DEVICE_PASSWORD && (await ask('Device user name (Enter for admin)'))) || 'admin';
-  const password = env.DEVICE_PASSWORD || (await ask('Device password', { hidden: true }));
-  const erp = env.ERP_ADDRESS || (await ask('ERP address for this device'));
-  if (!/^https?:\/\/.+\/device-events\/[\w-]+$/.test(erp)) throw new Stop('The ERP address should look like https://your-erp/api/device-events/...');
+  const user = env.DEVICE_USER || (process.stdin.isTTY && !env.DEVICE_PASSWORD && (await ask('Device user name (Enter for admin)', { fallback: 'admin' }))) || 'admin';
+  const password = env.DEVICE_PASSWORD || (await ask('Device password (stays hidden while you type)', { hidden: true }));
   return { device: /^https?:\/\//.test(address) ? address.replace(/\/+$/, '') : `http://${address}`, user, password, erp };
 }
 
@@ -87,7 +107,7 @@ async function callDevice(settings, method, path, body) {
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT),
     }).catch((err) => {
-      throw new Error(`Could not reach the device at ${settings.device} (${err.cause?.code || err.message}).`);
+      throw new Error(`Could not reach the device at ${settings.device} (${err.cause?.code || err.message}). Check that this address opens the device's page in a browser on this computer.`);
     });
   let res = await send();
   if (res.status === 401) {
