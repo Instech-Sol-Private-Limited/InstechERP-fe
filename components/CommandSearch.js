@@ -7,7 +7,7 @@ import { employeesAPI, projectsAPI } from '../lib/api';
 import { canManageProjects } from '../lib/roles';
 import { useDialog } from './useDialog';
 
-const OFFICE = ['superadmin', 'admin', 'accountant', 'hr'];
+const OFFICE = ['superadmin', 'operations_manager', 'admin', 'accountant', 'hr'];
 
 export default function CommandSearch({ user, groups, onClose }) {
   const router = useRouter();
@@ -20,7 +20,7 @@ export default function CommandSearch({ user, groups, onClose }) {
     let current = true;
     const none = { data: { data: [] } };
     Promise.all([
-      ['superadmin', 'admin', 'accountant'].includes(user.role) ? projectsAPI.list({ limit: 200 }).catch(() => none) : none,
+      canManageProjects(user) || user.role === 'accountant' ? projectsAPI.list({ limit: 200 }).catch(() => none) : none,
       OFFICE.includes(user.role) ? employeesAPI.list().catch(() => none) : none,
     ]).then(([p, e]) => {
       if (!current) return;
@@ -32,13 +32,13 @@ export default function CommandSearch({ user, groups, onClose }) {
     return () => {
       current = false;
     };
-  }, [user.role]);
+  }, [user]);
 
   const pages = useMemo(() => {
     const add = [
       canManageProjects(user) && { href: '/dashboard/projects/new', label: 'New project', detail: 'Add', icon: Plus },
       OFFICE.includes(user.role) && { href: user.role === 'hr' ? '/hr?tab=expenses&add=1' : '/dashboard/expenses?add=1', label: 'Add expense', detail: 'Add', icon: Plus },
-      ['superadmin', 'admin', 'hr'].includes(user.role) && { href: '/hr?tab=employees&add=1', label: 'Add employee', detail: 'Add', icon: Plus },
+      (canManageProjects(user) || user.role === 'hr') && { href: '/hr?tab=employees&add=1', label: 'Add employee', detail: 'Add', icon: Plus },
     ].filter(Boolean);
     return [...groups.flatMap((g) => g.items.map((i) => ({ ...i, detail: g.title || 'Page' }))), ...add];
   }, [groups, user]);

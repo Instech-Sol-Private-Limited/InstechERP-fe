@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Plus } from 'lucide-react';
-import { expensesAPI, leavesAPI, paymentsAPI, payrollRunsAPI, projectsAPI } from '../../lib/api';
+import { approvalsAPI, expensesAPI, paymentsAPI, payrollRunsAPI, projectsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMoney } from '../../hooks/useMoney';
-import { canManageProjects, canSeeSalaries } from '../../lib/roles';
+import { canManageProjects, canSeeSalaries, hasFullAccess } from '../../lib/roles';
 import { formatDay, formatMonth, formatRange, plural, shortDate } from '../../lib/people';
 import { isOverdue, needsHelp } from '../../lib/projects';
 import { MonthlyBars, SERIES } from '../../components/charts';
@@ -25,20 +25,20 @@ export default function DashboardPage() {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const [s, projects, recent, pending, expenses, leaves, runs] = await Promise.all([
+      const [s, projects, recent, pending, expenses, requests, runs] = await Promise.all([
         projectsAPI.stats(),
         rows(projectsAPI.list({ limit: 200, sort: '-updatedAt' })),
         rows(paymentsAPI.list({ limit: 6, sort: '-date' })),
         rows(paymentsAPI.list({ limit: 100, status: 'pending' })),
         rows(expensesAPI.list({ limit: 6, sort: '-date' })),
-        user.role === 'accountant' ? [] : rows(leavesAPI.list({ status: 'pending' })),
+        approvalsAPI.list().then((res) => res.data.data.waiting).catch(() => []),
         showSalaries ? rows(payrollRunsAPI.list()) : [],
       ]);
-      setData({ stats: s.data.data || {}, projects, recent, pending, expenses, leaves, runs });
+      setData({ stats: s.data.data || {}, projects, recent, pending, expenses, requests, runs });
     } catch {
       setFailed(true);
     }
-  }, [user.role, showSalaries]);
+  }, [showSalaries]);
   useEffect(() => {
     load();
   }, [load]);
@@ -51,11 +51,11 @@ export default function DashboardPage() {
   if (failed) return <LoadError what="the dashboard" onRetry={load} />;
   if (!data) return <PageLoading />;
 
-  const waitingRuns = data.runs.filter((r) => (user.role === 'superadmin' ? ['submitted', 'under_review', 'approved'] : ['amendment_requested']).includes(r.status));
+  const waitingRuns = data.runs.filter((r) => (hasFullAccess(user) ? ['submitted', 'under_review', 'approved'] : ['amendment_requested']).includes(r.status));
   const attention = [
     ...waitingRuns.map((r) => ({ id: r._id, href: '/hr?tab=requests', title: `${formatMonth(r.month)} salary sheet`, detail: r.status === 'approved' ? 'Approved, not marked as paid yet' : r.status === 'amendment_requested' ? 'Changes were requested' : `Waiting for your approval, ${plural(r.employeeCount, 'person', 'people')}`, status: r.status })),
     ...data.projects.filter((p) => isOverdue(p) || needsHelp(p)).map((p) => ({ id: p._id, href: `/dashboard/projects/${p._id}`, title: p.name, detail: isOverdue(p) ? `Deadline was ${shortDate(p.deadline)}` : p.deadline ? `Due ${shortDate(p.deadline)}` : 'No deadline', status: isOverdue(p) ? 'overdue' : p.healthStatus })),
-    ...data.leaves.map((l) => ({ id: l._id, href: '/hr?tab=leaves', title: `${l.employee?.employeeName || 'Someone'} asked for leave`, detail: formatRange(l.startDate, l.endDate), status: l.status })),
+    ...data.requests.map((r) => ({ id: r._id, href: '/dashboard/approvals', title: `${r.employee?.employeeName || r.requesterName || 'Someone'} asked for ${r.kind === 'leave' ? 'leave' : 'an expense'}`, detail: r.kind === 'leave' ? formatRange(r.startDate, r.endDate) : `${r.title}, ${money.text(r.amount, r.currency)}`, status: r.status })),
     ...data.pending.map((p) => ({ id: p._id, href: p.project ? `/dashboard/projects/${p.project._id}?tab=finance` : '/dashboard/projects', title: `Payment due from ${p.project?.name || 'a project'}`, detail: `${money.text(p.amount, p.currency)}, ${shortDate(p.date)}`, status: 'pending' })),
   ];
   const activity = [
@@ -112,7 +112,7 @@ export default function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <Empty title="All clear">Late projects, leave requests and unpaid work show up here.</Empty>
+              <Empty title="All clear">Late projects, requests to approve and unpaid work show up here.</Empty>
             )}
           </Card>
         </div>

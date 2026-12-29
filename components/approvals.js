@@ -1,0 +1,95 @@
+'use client';
+
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import { Check, X } from 'lucide-react';
+import { approvalsAPI } from '../lib/api';
+import { stageLabel } from '../lib/approvals';
+import { formatMoney } from '../lib/currency';
+import { errorText, formatDay, formatRange, leaveLabel, plural, sentence, shortDate } from '../lib/people';
+import { useConfirm } from './Confirm';
+import { Badge, Person, StatusBadge } from './ui';
+
+export const RequestStatus = ({ request }) =>
+  request.status === 'pending' ? <Badge tone="warn" dot>{request.stage === 'manager' ? 'With the manager' : request.stage ? `With ${stageLabel(request.stage)}` : 'Waiting'}</Badge> : <StatusBadge status={request.status} />;
+
+// Who answered, and who is still to come.
+export function Steps({ request }) {
+  const steps = request.steps || [];
+  if (!steps.length) return null;
+  const comments = steps.filter((s) => s.comment);
+  return (
+    <div className="mt-3">
+      <ol aria-label="Approval steps" className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+        {steps.map((s) => {
+          const current = request.status === 'pending' && s.stage === request.stage;
+          return (
+            <li key={s.stage} className={`flex items-start gap-1.5 ${s.status === 'pending' && !current ? 'text-ink-3' : 'text-ink-2'}`}>
+              <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] ${s.status === 'approved' ? 'bg-brand text-white' : s.status === 'rejected' ? 'bg-bad text-white' : current ? 'border-2 border-warn' : 'border border-line-2'}`}>
+                {s.status === 'approved' && <Check size={12} strokeWidth={2.5} />}
+                {s.status === 'rejected' && <X size={12} strokeWidth={2.5} />}
+              </span>
+              {stageLabel(s.stage)}
+              <span className="min-w-0 text-ink-3">{s.status !== 'pending' ? `${s.status} by ${s.by?.name || 'a former user'}, ${shortDate(s.at)}` : current ? 'waiting' : request.status === 'pending' ? 'next' : 'not asked'}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {comments.map((s) => <p key={s.stage} className="mt-1.5 break-words text-ink-2">{s.by?.name || stageLabel(s.stage)}: {s.comment}</p>)}
+    </div>
+  );
+}
+
+const nameOf = (r) => r.employee?.employeeName || r.requestedBy?.name || r.requesterName || 'Former employee';
+
+// One request with the buttons that answer it. `kind` is leave or expense.
+export function RequestRow({ request: r, onChanged }) {
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const isLeave = r.kind === 'leave';
+  const what = isLeave ? formatRange(r.startDate, r.endDate) : `${r.title}, ${formatMoney(r.amount, r.currency)}`;
+
+  const answer = async (decision) => {
+    let comment = '';
+    if (decision === 'rejected') {
+      comment = await confirm({
+        title: r.status === 'approved' ? `Take back ${nameOf(r)}'s leave?` : `Reject ${nameOf(r)}'s request?`,
+        body: what,
+        action: r.status === 'approved' ? 'Take back' : 'Reject',
+        input: { label: 'Reason (they see this)', required: true },
+      });
+      if (!comment) return;
+    }
+    setBusy(true);
+    try {
+      const { data } = await approvalsAPI.decide(r.kind, r._id, { decision, comment });
+      const next = data.data;
+      toast.success(decision === 'rejected' ? 'Request rejected' : next.status === 'approved' ? 'Request approved' : `Approved. Now with ${stageLabel(next.stage)}`);
+    } catch (err) {
+      toast.error(errorText(err, 'Could not answer the request'));
+    } finally {
+      setBusy(false);
+      onChanged();
+      window.dispatchEvent(new Event('approvals-changed'));
+    }
+  };
+
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
+      <div className="min-w-0 max-w-3xl">
+        <Person name={nameOf(r)} detail={[r.employee?.designation, r.employee?.manager?.name && `${r.employee.manager.name}'s team`].filter(Boolean).join(', ') || undefined} />
+        <p className="mt-2 font-medium">{isLeave ? `${leaveLabel(r.type)} leave, ${plural(r.days, 'day')}` : what}</p>
+        <p className="text-ink-2">{isLeave ? what : `${sentence(r.category)}, ${formatDay(r.date)}${r.vendor ? `, ${r.vendor}` : ''}`}</p>
+        {(r.reason || r.note) && <p className="mt-1 break-words text-ink-2">{r.reason || r.note}</p>}
+        {r.receiptLink && <a href={r.receiptLink} target="_blank" rel="noreferrer" className="link">Open receipt</a>}
+        <Steps request={r} />
+        {!r.steps?.length && r.reviewedBy && <p className="mt-1 text-[13px] text-ink-3">Answered by {r.reviewedBy.name}{r.reviewComment ? `: ${r.reviewComment}` : ''}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <RequestStatus request={r} />
+        {(r.canDecide || r.canWithdraw) && <button type="button" disabled={busy} onClick={() => answer('rejected')} className="btn-secondary btn-sm">{r.canWithdraw ? 'Take back' : 'Reject'}</button>}
+        {r.canDecide && <button type="button" disabled={busy} onClick={() => answer('approved')} className="btn-primary btn-sm">Approve</button>}
+      </div>
+    </li>
+  );
+}

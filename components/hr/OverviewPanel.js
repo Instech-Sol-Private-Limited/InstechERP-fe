@@ -7,8 +7,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useMoney } from '../../hooks/useMoney';
 import { canSeeSalaries } from '../../lib/roles';
 import { formatMonth, formatRange, leaveLabel, localToday, plural, thisMonth } from '../../lib/people';
+import { RequestStatus } from '../approvals';
 import MonthPicker from '../MonthPicker';
-import { BarList, Card, Empty, LoadError, PageHeader, PageLoading, Person, Stat, StatusBadge, Stats } from '../ui';
+import { BarList, Card, Empty, LoadError, PageHeader, PageLoading, Person, Stat, Stats } from '../ui';
 
 const STEPS = ['Prepared', 'Sent for approval', 'Approved', 'Paid'];
 const stepOf = (run, rows) => ({ submitted: 2, under_review: 2, amendment_requested: 1, approved: 3, paid: 4 })[run?.status] || (rows ? 1 : 0);
@@ -111,13 +112,13 @@ export default function OverviewPanel() {
           <Card title="People by department"><BarList rows={departments} format={(v) => v} empty="No active employees" /></Card>
         </div>
         {seesTime && (
-          <Card title="Leave to answer" action={<Link href="/hr?tab=leaves" className="link">All requests</Link>} flush>
+          <Card title="Leave requests waiting" action={<Link href="/hr?tab=leaves" className="link">All requests</Link>} flush>
             {data.leaves.length ? (
               <ul className="divide-y divide-line border-t border-line">
                 {data.leaves.slice(0, 5).map((l) => (
                   <li key={l._id} className="flex items-center justify-between gap-4 px-5 py-3">
                     <Person name={l.employee?.employeeName || 'Former employee'} detail={`${leaveLabel(l.type)}, ${formatRange(l.startDate, l.endDate)}`} />
-                    <StatusBadge status={l.status} />
+                    <RequestStatus request={l} />
                   </li>
                 ))}
               </ul>

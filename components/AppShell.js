@@ -7,12 +7,28 @@ import { LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
 import Brand from './Brand';
+import { approvalsAPI } from '../lib/api';
+import { isPortalUser } from '../lib/roles';
 import CommandSearch from './CommandSearch';
 import CurrencyViewToggle from './CurrencyViewToggle';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
 import { useDialog } from './useDialog';
 
-const SEES_MONEY = ['superadmin', 'admin', 'hr', 'accountant'];
+const SEES_MONEY = ['superadmin', 'operations_manager', 'admin', 'hr', 'accountant'];
+
+// How many requests wait for this person. Checked again on every page and after each answer.
+function useWaiting(user, pathname) {
+  const [waiting, setWaiting] = useState(0);
+  const enabled = !!user && !isPortalUser(user);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const check = () => approvalsAPI.count().then((res) => setWaiting(res.data.data.waiting)).catch(() => {});
+    check();
+    window.addEventListener('approvals-changed', check);
+    return () => window.removeEventListener('approvals-changed', check);
+  }, [enabled, pathname]);
+  return enabled ? waiting : 0;
+}
 
 function useActiveHref(groups) {
   const pathname = usePathname();
@@ -25,7 +41,7 @@ function useActiveHref(groups) {
   return plain.sort((a, b) => b.href.length - a.href.length)[0]?.href || items.find((i) => i.href.split('?')[0] === pathname)?.href;
 }
 
-function NavLinks({ groups, activeHref, onNavigate }) {
+function NavLinks({ groups, activeHref, waiting, onNavigate }) {
   return (
     <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {groups.map((g, i) => (
@@ -44,7 +60,8 @@ function NavLinks({ groups, activeHref, onNavigate }) {
                   >
                     <Icon size={16} strokeWidth={1.5} className="shrink-0" />
                     {label}
-                    {active && <span className="ml-auto h-2 w-2 rounded-[2px] bg-brand-bright" aria-hidden="true" />}
+                    {href === '/dashboard/approvals' && waiting > 0 && <span className="ml-auto rounded-md bg-brand-light px-1.5 text-xs font-medium leading-5 text-ink">{waiting}<span className="sr-only"> waiting</span></span>}
+                    {active && !(href === '/dashboard/approvals' && waiting > 0) && <span className="ml-auto h-2 w-2 rounded-[2px] bg-brand-bright" aria-hidden="true" />}
                   </Link>
                 </li>
               );
@@ -56,14 +73,14 @@ function NavLinks({ groups, activeHref, onNavigate }) {
   );
 }
 
-function SidebarContent({ user, groups, activeHref, onNavigate, onSignOut, onClose }) {
+function SidebarContent({ user, groups, activeHref, waiting, onNavigate, onSignOut, onClose }) {
   return (
     <>
       <div className="flex h-16 shrink-0 items-center justify-between pl-5 pr-3">
-        <Link href={homeFor(user.role)} onClick={onNavigate} className="rounded-lg text-paper focus-visible:ring-offset-ink"><Brand /></Link>
+        <Link href={homeFor(user)} onClick={onNavigate} className="rounded-lg text-paper focus-visible:ring-offset-ink"><Brand /></Link>
         {onClose && <button type="button" aria-label="Close menu" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-lg text-paper/70 hover:text-paper"><X size={18} strokeWidth={1.5} /></button>}
       </div>
-      <NavLinks groups={groups} activeHref={activeHref} onNavigate={onNavigate} />
+      <NavLinks groups={groups} activeHref={activeHref} waiting={waiting} onNavigate={onNavigate} />
       <div className="flex items-center gap-3 border-t border-white/10 p-4">
         <Avatar name={user.name} dark />
         <div className="min-w-0 flex-1">
@@ -89,12 +106,12 @@ function MobileMenu({ onClose, ...props }) {
   );
 }
 
-// Employees mostly use a phone, so their five sections stay within reach of a thumb.
+// Employees mostly use a phone, so their sections stay within reach of a thumb.
 function BottomNav({ groups, activeHref }) {
   return (
-    <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       {groups.flatMap((g) => g.items).map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} aria-current={href === activeHref ? 'page' : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 text-xs ${href === activeHref ? 'font-medium text-brand' : 'text-ink-3'}`}>
+        <Link key={href} href={href} aria-current={href === activeHref ? 'page' : undefined} className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${href === activeHref ? 'font-medium text-brand' : 'text-ink-3'}`}>
           <Icon size={18} strokeWidth={1.5} /> {label}
         </Link>
       ))}
@@ -109,15 +126,16 @@ function Shell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const role = user?.role;
-  const groups = useMemo(() => navFor(role), [role]);
+  const groups = useMemo(() => navFor(user), [user]);
   const activeHref = useActiveHref(groups);
-  const allowed = !!user && canOpen(role, pathname);
-  const isEmployee = role === 'employee';
+  const allowed = !!user && canOpen(user, pathname);
+  const isEmployee = isPortalUser(user);
+  const waiting = useWaiting(user, pathname);
 
   useEffect(() => {
-    if (user && !allowed) router.replace(homeFor(role));
+    if (user && !allowed) router.replace(homeFor(user));
     if (!loading && !user && !localStorage.getItem('token')) router.replace('/login');
-  }, [user, allowed, loading, role, router]);
+  }, [user, allowed, loading, router]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -135,7 +153,7 @@ function Shell({ children }) {
     logout();
     router.push('/login');
   };
-  const side = { user, groups, activeHref, onSignOut: signOut };
+  const side = { user, groups, activeHref, waiting, onSignOut: signOut };
 
   return (
     <div className="lg:flex">

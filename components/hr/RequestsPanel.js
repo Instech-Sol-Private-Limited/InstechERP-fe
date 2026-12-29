@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { payrollRunsAPI, settingsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMoney } from '../../hooks/useMoney';
+import { hasFullAccess } from '../../lib/roles';
 import SalarySheets from '../SalarySheets';
 import { Card, LoadError, Loading, PageHeader } from '../ui';
 
@@ -31,7 +32,7 @@ export default function RequestsPanel() {
     <>
       <PageHeader
         title="Salary approvals"
-        description={user?.role === 'superadmin' ? 'Check each month, then approve it or ask for changes' : 'Months sent to the Super Admin, and what they decided'}
+        description={hasFullAccess(user) ? 'Check each month, then approve it or ask for changes' : 'Months sent to the Operations Manager, and what they decided'}
         actions={<Link href="/hr?tab=payroll" className="btn-secondary">Open payroll</Link>}
       />
       {failed ? <LoadError what="salary approvals" onRetry={load} /> : <Card flush>{runs ? <SalarySheets runs={runs} money={money} onChanged={load} /> : <Loading />}</Card>}

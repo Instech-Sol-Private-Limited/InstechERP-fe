@@ -3,15 +3,16 @@
 import toast from 'react-hot-toast';
 import { payrollRunsAPI } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
+import { hasFullAccess } from '../lib/roles';
 import { errorText, formatMonth, plural, shortDate } from '../lib/people';
 import { useConfirm } from './Confirm';
 import { Empty, StatusBadge } from './ui';
 
-// Salary sheets sent for approval. Only the Super Admin gets the buttons that decide.
+// Salary sheets sent for approval. Only the Super Admin and the Operations Manager get the buttons that decide.
 export default function SalarySheets({ runs, money, onChanged }) {
   const { user } = useAuth();
   const confirm = useConfirm();
-  const canReview = user?.role === 'superadmin';
+  const canReview = hasFullAccess(user);
 
   const run = async (call, message) => {
     try {
