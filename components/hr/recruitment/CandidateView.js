@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { recruitmentAPI } from '../../../lib/api';
@@ -130,6 +131,7 @@ export default function CandidateView({ candidate: c, opening, options, user, bu
           <>
             {c.stage !== 'hired' && <button type="button" disabled={busy} onClick={remove} className="btn-quiet">Delete</button>}
             <button type="button" onClick={() => setForm('edit')} className="btn-secondary">Edit</button>
+            <Link href={`/email?about=candidate&record=${c._id}`} className="btn-secondary">Write an email</Link>
             {open && <button type="button" onClick={() => setForm('interview')} className="btn-primary">Plan an interview</button>}
           </>
         )}

@@ -8,7 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
 import Brand from './Brand';
 import ChoosePassword from './ChoosePassword';
-import { approvalsAPI, tasksAPI } from '../lib/api';
+import { approvalsAPI, mailAPI, tasksAPI } from '../lib/api';
 import { isPortalUser } from '../lib/roles';
 import CommandSearch from './CommandSearch';
 import CurrencyViewToggle from './CurrencyViewToggle';
@@ -28,13 +28,17 @@ function useWaiting(user, pathname) {
     const set = (href, count) => setWaiting((w) => ({ ...w, [href]: count }));
     const tasks = () => tasksAPI.count().then((res) => set('/tasks', res.data.data.open)).catch(() => {});
     const approvals = () => approves && approvalsAPI.count().then((res) => set('/dashboard/approvals', res.data.data.waiting)).catch(() => {});
+    const mail = () => mailAPI.count().then((res) => set('/email', res.data.data.unread)).catch(() => {});
     tasks();
     approvals();
+    mail();
     window.addEventListener('tasks-changed', tasks);
     window.addEventListener('approvals-changed', approvals);
+    window.addEventListener('mail-changed', mail);
     return () => {
       window.removeEventListener('tasks-changed', tasks);
       window.removeEventListener('approvals-changed', approvals);
+      window.removeEventListener('mail-changed', mail);
     };
   }, [signedIn, approves, pathname]);
   return waiting;
