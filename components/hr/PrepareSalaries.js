@@ -40,7 +40,7 @@ export default function PrepareSalaries({ month, onClose, onDone }) {
               <input type="checkbox" className="mt-1 shrink-0" checked={!form.out.includes(r.employee)} onChange={() => toggle(r.employee)} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-4"><span className="font-medium">{r.employeeName}</span><span className="font-medium">{pkr(r.net)}</span></span>
-                <span className="block text-[13px] text-ink-3">{[`Salary ${pkr(r.baseSalary)}`, r.deductions && `unpaid days ${pkr(r.deductions)}`, r.tax && `tax ${pkr(r.tax)}`, r.eobi && `EOBI ${pkr(r.eobi)}`, r.advance && `advance ${pkr(r.advance)}`, r.loanDeduction && `loan ${pkr(r.loanDeduction)}`].filter(Boolean).join(', ')}</span>
+                <span className="block text-[13px] text-ink-3">{[`Salary ${pkr(r.baseSalary)}`, r.deductions && `unpaid days ${pkr(r.deductions)}`, r.tax && `tax ${pkr(r.tax)}`, r.eobi && `EOBI ${pkr(r.eobi)}`, r.advance && `advance ${pkr(r.advance)}`, r.loanDeduction && `loan ${pkr(r.loanDeduction)}`, r.arrears && `${pkr(r.arrears)} added for earlier months`, r.recovery && `${pkr(r.recovery)} taken back for earlier months`].filter(Boolean).join(', ')}</span>
                 {r.notes.map((n) => <span key={n} className="block text-[13px] text-ink-2">{readable(n)}</span>)}
               </span>
             </label>

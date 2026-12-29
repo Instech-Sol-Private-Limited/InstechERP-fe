@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { LogIn, LogOut, Plus } from 'lucide-react';
-import { policiesAPI, portalAPI } from '../../lib/api';
+import { policiesAPI, portalAPI, requestsAPI } from '../../lib/api';
 import { currentPosition } from '../../lib/location';
+import { useRecords } from '../../hooks/useRecords';
 import { useTab } from '../../hooks/useTab';
-import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, plural, shiftDays, shiftHours, thisMonth } from '../../lib/people';
+import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, localToday, plural, shiftDays, shiftHours, thisMonth } from '../../lib/people';
 import { useConfirm } from '../../components/Confirm';
 import { RequestStatus, Steps } from '../../components/approvals';
 import ExpenseRequests from '../../components/ExpenseRequests';
@@ -18,8 +19,11 @@ import RecordForm from '../../components/RecordForm';
 import TimesheetTable from '../../components/TimesheetTable';
 import MyPolicies from '../../components/hr/MyPolicies';
 import MySteps from '../../components/hr/MySteps';
+import MyPayslips from '../../components/portal/MyPayslips';
+import MyRequests from '../../components/portal/MyRequests';
+import { CorrectionForm } from '../../components/portal/RequestForms';
 import MyWork from '../../components/portal/MyWork';
-import { Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
+import { Badge, Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
 function TodayCard({ overview, onChange }) {
   const [busy, setBusy] = useState(false);
@@ -86,6 +90,20 @@ function UnreadPolicies() {
   );
 }
 
+function WaitingRequests() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    requestsAPI.count().then((res) => setCount(res.data.data.mine)).catch(() => {});
+  }, []);
+  if (!count) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-tint px-4 py-3 text-warn">
+      <p>HR or Accounts {count === 1 ? 'needs an answer' : `needs ${count} answers`} from you.</p>
+      <Link href="/portal?tab=requests" className="btn-secondary btn-sm">Answer now</Link>
+    </div>
+  );
+}
+
 function Overview({ overview, reload }) {
   const p = overview.profile || {};
   const details = [
@@ -100,6 +118,7 @@ function Overview({ overview, reload }) {
   return (
     <div className="space-y-6">
       <TodayCard overview={overview} onChange={reload} />
+      <WaitingRequests />
       <UnreadPolicies />
       <MySteps quiet />
       <Stats columns={3}>
@@ -108,7 +127,7 @@ function Overview({ overview, reload }) {
         <Stat label="Projects you are on" value={overview.activeAssignments} href="/portal?tab=work" className="col-span-2 lg:col-span-1" />
       </Stats>
       <Performance />
-      <Card title="My details" description="Ask HR if something here is wrong">
+      <Card title="My details" action={<Link href="/portal?tab=requests" className="btn-quiet btn-sm">Ask HR to change something</Link>}>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[13px] text-ink-3">{label}</dt><dd className="break-words font-medium">{value || '—'}</dd></div>)}
         </dl>
@@ -122,6 +141,8 @@ function Timesheet() {
   const [sheet, setSheet] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const { data: mine, load: loadMine } = useRecords(portalAPI.requests);
+  const [fixing, setFixing] = useState(null);
   useEffect(() => {
     let current = true;
     setSheet(null);
@@ -135,9 +156,13 @@ function Timesheet() {
     };
   }, [month, attempt]);
   const s = sheet?.summary;
+  const waiting = new Set((mine?.items || []).filter((r) => r.kind === 'attendance' && r.status === 'pending').map((r) => r.date));
+  const earliest = mine && new Date(Date.now() - mine.rules.correctionDays * 86400000).toLocaleDateString('en-CA');
+  const correct = (d) => (waiting.has(d.date) ? <Badge tone="warn" dot>Correction sent</Badge> : mine && d.date >= earliest && d.date < localToday() && <button type="button" onClick={() => setFixing(d)} className="btn-quiet btn-sm">Correct</button>);
   const problems = s && [s.absentDays > 0 && `${plural(s.absentDays, 'day')} absent`, s.noRecordDays > 0 && `${plural(s.noRecordDays, 'working day')} with no record`, s.missingCheckOuts > 0 && `${plural(s.missingCheckOuts, 'day')} without a check-out`].filter(Boolean);
   return (
     <div className="space-y-6">
+      {fixing && <CorrectionForm day={fixing} rules={mine?.rules} onClose={() => setFixing(null)} onDone={loadMine} />}
       <MonthPicker value={month} onChange={setMonth} max={thisMonth()} />
       {failed ? (
         <LoadError what="your timesheet" onRetry={() => setAttempt((n) => n + 1)} />
@@ -151,8 +176,8 @@ function Timesheet() {
             <Stat label="Days late" value={s.lateDays} />
             <Stat label="Days on leave" value={s.leaveDays} />
           </Stats>
-          {!!problems.length && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">{problems.join(', ')}. Ask HR to correct anything that is wrong.</p>}
-          <Card flush><TimesheetTable days={sheet.days} /></Card>
+          {!!problems.length && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">{problems.join(', ')}. Correct a day if something is wrong.</p>}
+          <Card flush><TimesheetTable days={sheet.days} actions={correct} /></Card>
         </>
       )}
     </div>
@@ -247,13 +272,14 @@ function Leaves({ onChange, asking, setAsking }) {
   );
 }
 
-const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', expenses: 'Expenses', work: 'My work', policies: 'Policies', account: 'Account' };
+const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', requests: 'Requests', payslips: 'Payslips', expenses: 'Expenses', work: 'My work', policies: 'Policies', account: 'Account' };
 
 export default function EmployeePortalPage() {
-  const [tab] = useTab(Object.keys(TITLES), 'overview');
+  const [tab, setTab] = useTab(Object.keys(TITLES), 'overview');
   const [overview, setOverview] = useState(null);
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [request, setRequest] = useState(null);
   const [spending, setSpending] = useState(false);
   const load = useCallback(async () => {
     setFailed(false);
@@ -272,6 +298,13 @@ export default function EmployeePortalPage() {
   const actions = {
     overview: <Link href="/portal?tab=leaves" onClick={() => setAsking(true)} className="btn-secondary">Request leave</Link>,
     leaves: <button type="button" onClick={() => setAsking(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request leave</button>,
+    requests: (
+      <>
+        <button type="button" onClick={() => setRequest('day')} className="btn-secondary">Correct attendance</button>
+        <button type="button" onClick={() => setRequest('salary')} className="btn-secondary">Ask about salary</button>
+        <button type="button" onClick={() => setRequest('desk')} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Ask HR or Accounts</button>
+      </>
+    ),
     expenses: <button type="button" onClick={() => setSpending(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request an expense</button>,
   }[tab];
   return (
@@ -280,6 +313,8 @@ export default function EmployeePortalPage() {
       {tab === 'overview' && <Overview overview={overview} reload={load} />}
       {tab === 'attendance' && <Timesheet />}
       {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} />}
+      {tab === 'requests' && <MyRequests asking={request} setAsking={setRequest} />}
+      {tab === 'payslips' && <MyPayslips onAsked={() => setTab('requests')} />}
       {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}
       {tab === 'work' && <MyWork />}
       {tab === 'policies' && <MyPolicies />}

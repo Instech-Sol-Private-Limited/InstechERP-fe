@@ -4,13 +4,15 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { approvalsAPI } from '../../../lib/api';
+import { useAuth } from '../../../contexts/AuthContext';
+import { canSeeSalaries } from '../../../lib/roles';
 import { useTab } from '../../../hooks/useTab';
 import { RequestRow } from '../../../components/approvals';
 import ExpenseRequests from '../../../components/ExpenseRequests';
 import { shortDate } from '../../../lib/people';
 import { Card, Empty, LoadError, Loading, PageHeader, Segmented, Tabs } from '../../../components/ui';
 
-const KINDS = [['', 'All'], ['leave', 'Leave'], ['expense', 'Expenses']];
+const KINDS = [['', 'All'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['expense', 'Expenses'], ['payroll', 'Salary']];
 
 // Things a department wants a last word on. They are answered on their own page, where the details are.
 function DepartmentCard({ title, description, rows = [] }) {
@@ -37,6 +39,7 @@ export default function ApprovalsPage() {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState('');
+  const { user } = useAuth();
   const [asking, setAsking] = useState(false);
   const load = useCallback(async () => {
     setFailed(false);
@@ -51,6 +54,7 @@ export default function ApprovalsPage() {
   }, [load]);
 
   const rows = (data?.[tab] || []).filter((r) => !kind || r.kind === kind);
+  const kinds = KINDS.filter(([id]) => id !== 'payroll' || canSeeSalaries(user));
   const ask = () => {
     setAsking(true);
     setTab('mine');
@@ -69,14 +73,14 @@ export default function ApprovalsPage() {
           {tab === 'waiting' && <DepartmentCard title="Accounts department" description="Bills, advances, final settlements and month-ends" rows={data?.accounts} />}
           {tab === 'waiting' && <DepartmentCard title="Project management" description="Scope changes that need your approval and a price" rows={data?.projects} />}
           {tab === 'waiting' && <DepartmentCard title="Development" description="Releases that are ready to go live" rows={data?.development} />}
-          <Segmented label="Kind of request" value={kind} onChange={setKind} items={KINDS} />
+          <Segmented label="Kind of request" value={kind} onChange={setKind} items={kinds} />
           <Card flush>
             {!data ? (
               <Loading />
             ) : rows.length ? (
               <ul className="divide-y divide-line">{rows.map((r) => <RequestRow key={r._id} request={r} onChanged={load} />)}</ul>
             ) : (
-              <Empty title={tab === 'waiting' ? 'No leave or expenses waiting for you' : 'No requests here'}>{tab === 'waiting' ? 'A request shows up here when it reaches your step.' : 'Requests you answered, or that are with someone else, are listed here.'}</Empty>
+              <Empty title={tab === 'waiting' ? 'No requests waiting for you' : 'No requests here'}>{tab === 'waiting' ? 'A request shows up here when it reaches your step.' : 'Requests you answered, or that are with someone else, are listed here.'}</Empty>
             )}
           </Card>
         </div>

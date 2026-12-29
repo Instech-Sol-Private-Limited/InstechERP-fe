@@ -11,6 +11,7 @@ import OverviewPanel from '../../components/accounts/OverviewPanel';
 import SettingsPanel from '../../components/accounts/SettingsPanel';
 import SettlementsPanel from '../../components/accounts/SettlementsPanel';
 import TaxesPanel from '../../components/accounts/TaxesPanel';
+import DeskPanel from '../../components/requests/DeskPanel';
 
 const PANELS = {
   overview: OverviewPanel,
@@ -23,6 +24,7 @@ const PANELS = {
   close: ClosePanel,
   kpis: KpisPanel,
   settings: SettingsPanel,
+  asks: () => <DeskPanel desk="accounts" />,
 };
 
 export default function AccountsPage() {

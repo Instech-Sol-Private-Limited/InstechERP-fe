@@ -5,6 +5,7 @@ import { useTab } from '../../hooks/useTab';
 import { canSeeSalaries, runsHr } from '../../lib/roles';
 import ExpensesPanel from '../../components/ExpensesPanel';
 import AttendancePanel from '../../components/hr/AttendancePanel';
+import CorrectionsPanel from '../../components/hr/CorrectionsPanel';
 import DevicesPanel from '../../components/hr/DevicesPanel';
 import EmployeesPanel from '../../components/hr/EmployeesPanel';
 import HrKpisPanel from '../../components/hr/HrKpisPanel';
@@ -16,6 +17,7 @@ import PoliciesPanel from '../../components/hr/PoliciesPanel';
 import RecruitmentPanel from '../../components/hr/RecruitmentPanel';
 import RequestsPanel from '../../components/hr/RequestsPanel';
 import ShiftsPanel from '../../components/hr/ShiftsPanel';
+import DeskPanel from '../../components/requests/DeskPanel';
 
 const PANELS = {
   dashboard: OverviewPanel,
@@ -32,10 +34,12 @@ const PANELS = {
   offboarding: () => <JourneysPanel key="offboarding" kind="offboarding" />,
   policies: PoliciesPanel,
   kpis: HrKpisPanel,
+  corrections: CorrectionsPanel,
+  asks: () => <DeskPanel desk="hr" />,
 };
-const HR = ['recruitment', 'onboarding', 'offboarding', 'policies', 'kpis'];
+const HR = ['recruitment', 'onboarding', 'offboarding', 'policies', 'kpis', 'asks'];
 const TIME = ['attendance', 'leaves', 'shifts', 'devices'];
-const SALARY = ['payroll', 'requests'];
+const SALARY = ['payroll', 'requests', 'corrections'];
 
 export default function HRPage() {
   const { user } = useAuth();
