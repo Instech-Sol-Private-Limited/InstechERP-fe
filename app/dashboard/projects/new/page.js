@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { projectsAPI } from '../../../../lib/api';
 import { useAuth } from '../../../../contexts/AuthContext';
+import { canManageProjects } from '../../../../lib/roles';
 import toast from 'react-hot-toast';
 import { ArrowLeft, FolderPlus } from 'lucide-react';
 
@@ -11,6 +12,9 @@ export default function NewProjectPage() {
   const router = useRouter();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (user && !canManageProjects(user)) router.replace('/dashboard/projects');
+  }, [user, router]);
   const [managers, setManagers] = useState([]);
   const [form, setForm] = useState({
     name: '',

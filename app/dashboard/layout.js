@@ -23,14 +23,14 @@ import {
 import toast from 'react-hot-toast';
 
 const NAV = [
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['superadmin', 'admin'] },
-  { href: '/dashboard/projects', icon: FolderOpen, label: 'Projects', roles: ['superadmin', 'admin'] },
-  { href: '/dashboard/expenses', icon: Receipt, label: 'Finance', roles: ['superadmin', 'admin'] },
-  { href: '/hr', icon: WalletCards, label: 'HR', roles: ['superadmin', 'admin', 'hr'] },
+  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['superadmin', 'admin', 'accountant'] },
+  { href: '/dashboard/projects', icon: FolderOpen, label: 'Projects', roles: ['superadmin', 'admin', 'accountant'] },
+  { href: '/dashboard/expenses', icon: Receipt, label: 'Finance', roles: ['superadmin', 'admin', 'accountant'] },
+  { href: '/hr', icon: WalletCards, label: 'HR', roles: ['superadmin', 'admin', 'hr', 'accountant'] },
   { href: '/dashboard/pm', icon: Users, label: 'PM', roles: ['superadmin', 'admin', 'project_manager'] },
-  { href: '/dashboard/reports', icon: BarChart3, label: 'Reports', roles: ['superadmin', 'admin'] },
+  { href: '/dashboard/reports', icon: BarChart3, label: 'Reports', roles: ['superadmin', 'admin', 'accountant'] },
   { href: '/dashboard/superadmin', icon: ShieldCheck, label: 'Super Admin', roles: ['superadmin'] },
-  { href: '/dashboard/settings', icon: Settings, label: 'Settings', roles: ['superadmin', 'admin', 'project_manager'] },
+  { href: '/dashboard/settings', icon: Settings, label: 'Settings', roles: ['superadmin', 'admin', 'project_manager', 'accountant'] },
 ];
 function Brand({ collapsed = false }) {
   return (
@@ -55,7 +55,9 @@ function Sidebar({ collapsed, onClose }) {
   const { user, logout } = useAuth();
 
   const allowedNav = useMemo(
-    () => NAV.filter((item) => item.roles.includes(user?.role || 'admin')),
+    () => NAV.filter((item) => item.roles.includes(user?.role)).map((item) =>
+      item.href === '/hr' && user?.role === 'accountant' ? { ...item, label: 'Payroll' } : item
+    ),
     [user]
   );
 
@@ -151,6 +153,10 @@ export default function DashboardLayout({ children }) {
   const { user } = useAuth();
 
   useEffect(() => {
+    if (user?.role === 'employee') {
+      router.replace('/portal');
+    }
+
     if (user?.role === 'hr' && pathname !== '/hr') {
       router.push('/hr');
     }

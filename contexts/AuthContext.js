@@ -28,8 +28,9 @@ export function AuthProvider({ children }) {
       if (!token) return;
       const { data } = await authAPI.me();
       setUser(data.user);
-    } catch {
-      clearSession();
+    } catch (err) {
+      // Keep the session when the server is only unreachable or restarting.
+      if ([401, 403].includes(err.response?.status)) clearSession();
     } finally {
       setLoading(false);
     }

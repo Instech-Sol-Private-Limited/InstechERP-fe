@@ -22,6 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { paymentsAPI, projectsAPI } from "../../../../lib/api";
+import { useAuth } from "../../../../contexts/AuthContext";
+import { canManageProjects } from "../../../../lib/roles";
 import { displayMoney } from "../../../../lib/currency";
 import { useCurrencyView } from "../../../../hooks/useCurrencyView";
 import CurrencyViewToggle from "../../../../components/CurrencyViewToggle";
@@ -268,6 +270,8 @@ function AddPaymentForm({ project, onAdded }) {
 }
 
 export default function ProjectDetailPage() {
+  const { user } = useAuth();
+  const canManage = canManageProjects(user);
   const { id } = useParams();
   const router = useRouter();
   const [project, setProject] = useState(null);
@@ -472,7 +476,10 @@ export default function ProjectDetailPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {["overview", "delivery", "resources", "finance", "settings"].map(
+        {(canManage
+          ? ["overview", "delivery", "resources", "finance", "settings"]
+          : ["overview", "resources", "finance"]
+        ).map(
           (t) => (
             <button
               key={t}
@@ -694,6 +701,7 @@ export default function ProjectDetailPage() {
                     <input
                       type="checkbox"
                       checked={checked}
+                      disabled={!canManage}
                       onChange={(e) => {
                         const next = e.target.checked
                           ? [...pmIds, pm._id]
