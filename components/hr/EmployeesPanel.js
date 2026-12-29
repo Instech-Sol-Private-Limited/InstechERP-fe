@@ -19,7 +19,7 @@ import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHead
 
 const blank = {
   employeeName: '', contactNumber: '', email: '', cnic: '', designation: '', department: '', supervisor: '', manager: '', workLocation: '', dateOfJoining: '',
-  deviceUserId: '', bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', employmentType: 'full_time', notes: '',
+  deviceUserId: '', worksRemotely: false, bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', employmentType: 'full_time', notes: '',
 };
 
 export default function EmployeesPanel() {
@@ -130,6 +130,7 @@ export default function EmployeesPanel() {
                 { name: 'email', label: 'Email', type: 'email', optional: true },
                 { name: 'cnic', label: 'CNIC', optional: true },
                 { name: 'deviceUserId', label: 'Attendance device ID', optional: true, hint: 'The person ID on the fingerprint device' },
+                { name: 'worksRemotely', wide: true, render: (form, set) => <label className="flex items-center gap-2.5"><input type="checkbox" checked={!!form.worksRemotely} onChange={(e) => set({ worksRemotely: e.target.checked })} /> Works remotely, and can check in from the portal anywhere</label> },
               ],
             },
             {
