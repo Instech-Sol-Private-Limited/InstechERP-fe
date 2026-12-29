@@ -36,7 +36,7 @@ function AskForm({ review, data, onClose, onSave }) {
           !review._id && { name: 'task', label: 'Task', options: [['', 'No task'], ...data.tasks.filter((t) => !form.project || t.project === form.project).map((t) => [t._id, t.title])] },
           { name: 'title', label: 'What changes', required: true, wide: true, maxLength: 200 },
           { name: 'link', label: 'Link to the code', required: true, wide: true, maxLength: 500, placeholder: 'https://', hint: 'The pull request, the branch or the theme. Small changes are reviewed faster and better.' },
-          { name: 'reviewer', label: 'Who reviews it', required: true, wide: true, options: [['', 'Choose a person'], ...reviewers.map((r) => [r._id, `${r.name}, ${ROLE_LABELS[r.role]}`])] },
+          { name: 'reviewer', label: 'Who reviews it', required: true, wide: true, options: [['', 'Choose a person'], ...reviewers.map((r) => [r._id, `${r.name}, ${r.designation || ROLE_LABELS[r.role]}`])] },
           { name: 'about', label: 'What they should know', type: 'textarea', wide: true, optional: true, maxLength: 2000, placeholder: 'Why it is done this way, how you tested it, where to look closely' },
         ],
       }]}
@@ -99,14 +99,14 @@ export default function ReviewsPanel() {
   // "Ask for a code review" on a task opens the form straight away.
   useEffect(() => {
     if (!task || !data) return;
-    if (data.tasks.some((t) => t._id === task)) setEditing({ task });
+    if (data.canAsk && data.tasks.some((t) => t._id === task)) setEditing({ task });
     router.replace(devLink('reviews'), { scroll: false });
   }, [task, data, router]);
   if (failed) return <LoadError what="the code reviews" onRetry={load} />;
   if (!data) return <PageLoading />;
   // What waits for you comes first.
   const rows = data.reviews.filter((r) => (one ? r._id === one : FILTERS[show](r))).sort((a, b) => b.forMe - a.forMe || b.late - a.late);
-  const add = <button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Ask for a review</button>;
+  const add = data.canAsk && <button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Ask for a review</button>;
   return (
     <>
       {editing && <AskForm review={editing} data={data} onClose={() => setEditing(null)} onSave={(form) => run(() => (editing._id ? reviewsAPI.update(editing._id, form) : reviewsAPI.create(form)), editing._id ? 'Saved' : 'Asked')} />}

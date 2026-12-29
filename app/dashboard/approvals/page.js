@@ -65,7 +65,7 @@ export default function ApprovalsPage() {
         <LoadError what="requests" onRetry={load} />
       ) : (
         <div className="space-y-4">
-          {tab === 'waiting' && <DepartmentCard title="HR department" description="New positions, job offers and policies" rows={data?.hr} />}
+          {tab === 'waiting' && <DepartmentCard title="HR department" description="New positions, job offers, policies and logins" rows={data?.hr} />}
           {tab === 'waiting' && <DepartmentCard title="Accounts department" description="Bills, advances, final settlements and month-ends" rows={data?.accounts} />}
           {tab === 'waiting' && <DepartmentCard title="Project management" description="Scope changes that need your approval and a price" rows={data?.projects} />}
           {tab === 'waiting' && <DepartmentCard title="Development" description="Releases that are ready to go live" rows={data?.development} />}

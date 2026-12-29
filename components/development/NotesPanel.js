@@ -47,14 +47,14 @@ function ProjectNotes({ project }) {
   const [query, setQuery] = useState('');
   if (failed) return <LoadError what="the technical notes" onRetry={load} />;
   if (!data) return <PageLoading />;
-  const { sheet, notes } = data;
+  const { sheet, notes, canWrite } = data;
   const words = query.trim().toLowerCase();
   const rows = notes.filter((n) => `${n.title} ${n.body} ${labelOf(NOTE_KINDS, n.kind)}`.toLowerCase().includes(words));
   const filled = sheet && [...LINKS, ...TEXTS].some(([k]) => sheet[k]);
   const remove = async (n) => {
     if (await confirm({ title: 'Delete this note?', body: n.title })) run(() => techNotesAPI.delete(n._id), 'Deleted');
   };
-  const add = <button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add note</button>;
+  const add = canWrite && <button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add note</button>;
   return (
     <>
       {sheetOpen && <SheetForm sheet={sheet} manages={data.manages} onClose={() => setSheetOpen(false)} onSave={(form) => run(() => techNotesAPI.saveSheet(project, form), 'Saved')} />}
@@ -75,7 +75,7 @@ function ProjectNotes({ project }) {
       <div className="space-y-6">
         <ProjectPicker tab="notes" projects={data.projects} value={project} />
         <div className="grid items-start gap-6 lg:grid-cols-3">
-          <Card title="Technical sheet" action={<button type="button" onClick={() => setSheetOpen(true)} className="btn-secondary btn-sm">{filled ? 'Edit' : 'Fill in'}</button>}>
+          <Card title="Technical sheet" action={canWrite && <button type="button" onClick={() => setSheetOpen(true)} className="btn-secondary btn-sm">{filled ? 'Edit' : 'Fill in'}</button>}>
             {filled ? (
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-x-4 gap-y-1">{LINKS.filter(([k]) => sheet[k]).map(([k, label]) => <a key={k} href={sheet[k]} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1">{label} <ExternalLink size={14} strokeWidth={1.5} /></a>)}</div>
@@ -87,11 +87,11 @@ function ProjectNotes({ project }) {
           <div className="space-y-4 lg:col-span-2">
             {notes.length > 3 && <SearchInput value={query} onChange={setQuery} placeholder="Search notes" />}
             {rows.map((n) => (
-              <Card key={n._id} title={n.title} description={`${labelOf(NOTE_KINDS, n.kind)}, ${n.changedBy?.name || n.createdBy?.name || 'former colleague'}, ${shortDate(n.updatedAt)}`} action={<><IconButton icon={Pencil} label={`Edit ${n.title}`} onClick={() => setEditing(n)} />{n.canDelete && <IconButton icon={Trash2} label={`Delete ${n.title}`} disabled={busy} onClick={() => remove(n)} />}</>}>
+              <Card key={n._id} title={n.title} description={`${labelOf(NOTE_KINDS, n.kind)}, ${n.changedBy?.name || n.createdBy?.name || 'former colleague'}, ${shortDate(n.updatedAt)}`} action={canWrite && <><IconButton icon={Pencil} label={`Edit ${n.title}`} onClick={() => setEditing(n)} />{n.canDelete && <IconButton icon={Trash2} label={`Delete ${n.title}`} disabled={busy} onClick={() => remove(n)} />}</>}>
                 <p className="max-w-prose whitespace-pre-line break-words">{n.body}</p>
               </Card>
             ))}
-            {!rows.length && <Card flush><Empty title={notes.length ? 'No notes match' : 'No notes yet'}>{!notes.length && 'Write down a decision, a tricky setup or a problem you solved, while you still remember it.'}</Empty></Card>}
+            {!rows.length && <Card flush><Empty title={notes.length ? 'No notes match' : 'No notes yet'}>{!notes.length && canWrite && 'Write down a decision, a tricky setup or a problem you solved, while you still remember it.'}</Empty></Card>}
           </div>
         </div>
       </div>

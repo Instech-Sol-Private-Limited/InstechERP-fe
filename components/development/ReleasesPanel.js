@@ -52,7 +52,7 @@ function ReleaseView({ release: r, data, busy, run, onEdit }) {
   const { user } = useAuth();
   const router = useRouter();
   const confirm = useConfirm();
-  const { manages } = data;
+  const { manages, canPrepare } = data;
   const act = (call, message) => run(call, message);
   const ask = async (options, call, message) => {
     const answer = await confirm({ danger: false, ...options });
@@ -72,12 +72,12 @@ function ReleaseView({ release: r, data, busy, run, onEdit }) {
         description={[r.kind === 'hotfix' && 'Hotfix', r.preparedBy && `prepared by ${r.preparedBy.name}`, r.approvedBy && `approved by ${r.approvedBy.name}`, r.status === 'live' ? `live since ${formatMoment(r.liveAt)}` : r.plannedFor && `planned for ${dayText(r.plannedFor)}`].filter(Boolean).join(', ')}
         actions={
           <>
-            {r.status === 'draft' && <>{(mine || manages) && <button type="button" disabled={busy} onClick={remove} className="btn-quiet">Delete</button>}<button type="button" onClick={onEdit} className="btn-secondary">Edit</button><button type="button" disabled={busy || !ready} onClick={() => act(() => releasesAPI.send(r._id), 'Sent for approval')} className="btn-primary">Send for approval</button></>}
+            {canPrepare && r.status === 'draft' && <>{(mine || manages) && <button type="button" disabled={busy} onClick={remove} className="btn-quiet">Delete</button>}<button type="button" onClick={onEdit} className="btn-secondary">Edit</button><button type="button" disabled={busy || !ready} onClick={() => act(() => releasesAPI.send(r._id), 'Sent for approval')} className="btn-primary">Send for approval</button></>}
             {r.status === 'waiting' && (manages
               ? <><button type="button" disabled={busy} onClick={back} className="btn-secondary">Send back</button><button type="button" disabled={busy || !ready} onClick={() => ask({ title: 'Approve this release?', body: 'After this it can go live.', action: 'Approve' }, () => releasesAPI.decide(r._id, { ok: true }), 'Approved')} className="btn-primary">Approve</button></>
-              : mine && <button type="button" disabled={busy} onClick={() => act(() => releasesAPI.withdraw(r._id), 'Taken back')} className="btn-secondary">Take back</button>)}
-            {r.status === 'approved' && <>{manages && <button type="button" disabled={busy} onClick={back} className="btn-secondary">Stop it</button>}<button type="button" disabled={busy || !ready} onClick={() => ask({ title: 'Is it live?', body: 'You put it live and tested the main steps on the live site.', action: 'It is live' }, () => releasesAPI.live(r._id), 'Marked as live')} className="btn-primary">It is live</button></>}
-            {r.status === 'live' && !r.problem?.at && <button type="button" disabled={busy} onClick={() => ask({ title: 'What broke?', body: 'Everybody makes mistakes. Say it at once, so it can be solved at once.', action: 'Report', input: { label: 'What goes wrong', required: true } }, (what) => releasesAPI.problem(r._id, what), 'Reported')} className="btn-secondary">Something broke</button>}
+              : canPrepare && mine && <button type="button" disabled={busy} onClick={() => act(() => releasesAPI.withdraw(r._id), 'Taken back')} className="btn-secondary">Take back</button>)}
+            {canPrepare && r.status === 'approved' && <>{manages && <button type="button" disabled={busy} onClick={back} className="btn-secondary">Stop it</button>}<button type="button" disabled={busy || !ready} onClick={() => ask({ title: 'Is it live?', body: 'You put it live and tested the main steps on the live site.', action: 'It is live' }, () => releasesAPI.live(r._id), 'Marked as live')} className="btn-primary">It is live</button></>}
+            {canPrepare && r.status === 'live' && !r.problem?.at && <button type="button" disabled={busy} onClick={() => ask({ title: 'What broke?', body: 'Everybody makes mistakes. Say it at once, so it can be solved at once.', action: 'Report', input: { label: 'What goes wrong', required: true } }, (what) => releasesAPI.problem(r._id, what), 'Reported')} className="btn-secondary">Something broke</button>}
           </>
         }
       />
@@ -88,7 +88,7 @@ function ReleaseView({ release: r, data, busy, run, onEdit }) {
             <Card title={r.problem.solvedAt ? 'There was a problem' : 'There is a problem'}>
               <p className="whitespace-pre-line break-words">{r.problem.what}</p>
               <p className="mt-1 text-[13px] text-ink-3">Reported {formatMoment(r.problem.at)}{r.problem.solvedAt && `, solved ${formatMoment(r.problem.solvedAt)} by ${r.problem.fix === 'rollback' ? 'going back to the previous version' : 'a fix'}`}</p>
-              {!r.problem.solvedAt && <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => act(() => releasesAPI.solved(r._id, 'rollback'), 'Solved')} className="btn-secondary btn-sm">Solved, we went back</button><button type="button" disabled={busy} onClick={() => act(() => releasesAPI.solved(r._id, 'hotfix'), 'Solved')} className="btn-secondary btn-sm">Solved with a fix</button></div>}
+              {canPrepare && !r.problem.solvedAt && <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => act(() => releasesAPI.solved(r._id, 'rollback'), 'Solved')} className="btn-secondary btn-sm">Solved, we went back</button><button type="button" disabled={busy} onClick={() => act(() => releasesAPI.solved(r._id, 'hotfix'), 'Solved')} className="btn-secondary btn-sm">Solved with a fix</button></div>}
             </Card>
           )}
           {!ready && <Card title="Before it can go live"><ul className="list-disc space-y-1.5 pl-5">{r.blockers.map((b) => <li key={b}>{b}</li>)}</ul></Card>}
@@ -97,9 +97,9 @@ function ReleaseView({ release: r, data, busy, run, onEdit }) {
         </div>
         <div className="space-y-6">
           <Card title="Status"><Status release={r} /></Card>
-          <Card title="Checklist"><ul className="space-y-2.5">{r.checks.map((c) => <li key={c._id}><label className="flex items-start gap-2.5"><input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" disabled={busy || r.status !== 'draft'} checked={!!c.by} onChange={(e) => act(() => releasesAPI.check(r._id, c._id, e.target.checked))} /><span className="min-w-0">{c.title}{c.by && <span className="block text-[13px] text-ink-3">{c.by.name}</span>}</span></label></li>)}</ul></Card>
+          <Card title="Checklist"><ul className="space-y-2.5">{r.checks.map((c) => <li key={c._id}><label className="flex items-start gap-2.5"><input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" disabled={busy || !canPrepare || r.status !== 'draft'} checked={!!c.by} onChange={(e) => act(() => releasesAPI.check(r._id, c._id, e.target.checked))} /><span className="min-w-0">{c.title}{c.by && <span className="block text-[13px] text-ink-3">{c.by.name}</span>}</span></label></li>)}</ul></Card>
           <Card title="How to go back">{r.rollback ? <p className="whitespace-pre-line break-words">{r.rollback}</p> : <p className="text-warn">Not written down yet.</p>}</Card>
-          <Card title="Test runs">{r.runs.length ? <ul className="space-y-2">{r.runs.map((t) => <li key={t._id} className="flex items-center justify-between gap-3"><button type="button" onClick={() => router.push(`${devLink('testing', t._id)}&project=${r.project._id}`)} className="link min-w-0 break-words text-left">{t.title}</button><span className="shrink-0 text-[13px] text-ink-3">{t.finishedAt ? 'Finished' : 'Going on'}</span></li>)}</ul> : <p className="text-ink-3">None. Start one under Testing and choose this release.</p>}</Card>
+          <Card title="Test runs">{r.runs.length ? <ul className="space-y-2">{r.runs.map((t) => <li key={t._id} className="flex items-center justify-between gap-3"><button type="button" onClick={() => router.push(`${devLink('testing', t._id)}&project=${r.project._id}`)} className="link min-w-0 break-words text-left">{t.title}</button><span className="shrink-0 text-[13px] text-ink-3">{t.finishedAt ? 'Finished' : 'Going on'}</span></li>)}</ul> : <p className="text-ink-3">None yet. A test run under Testing can be linked to this release.</p>}</Card>
         </div>
       </div>
     </>
@@ -123,7 +123,7 @@ export default function ReleasesPanel() {
   const form = editing && <ReleaseForm release={editing} data={data} onClose={() => setEditing(null)} onSave={save} />;
   const release = id && data.releases.find((r) => r._id === id);
   if (release) return <>{form}<ReleaseView release={release} data={data} busy={busy} run={run} onEdit={() => setEditing(release)} /></>;
-  const add = <button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Prepare a release</button>;
+  const add = data.canPrepare && <button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Prepare a release</button>;
   return (
     <>
       {form}

@@ -7,6 +7,7 @@ import { LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
 import Brand from './Brand';
+import ChoosePassword from './ChoosePassword';
 import { approvalsAPI, tasksAPI } from '../lib/api';
 import { isPortalUser } from '../lib/roles';
 import CommandSearch from './CommandSearch';
@@ -20,7 +21,7 @@ const SEES_MONEY = ['superadmin', 'operations_manager', 'admin', 'hr', 'accounta
 // How much waits for this person, by menu item. Checked again on every page and after each answer.
 function useWaiting(user, pathname) {
   const [waiting, setWaiting] = useState({});
-  const signedIn = !!user;
+  const signedIn = !!user && !user.mustChangePassword;
   const approves = signedIn && !isPortalUser(user);
   useEffect(() => {
     if (!signedIn) return undefined;
@@ -99,7 +100,7 @@ function SidebarContent({ user, groups, activeHref, waiting, onNavigate, onSignO
         <Avatar name={user.name} dark />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-paper">{user.name}</p>
-          <p className="text-[13px] text-paper/60">{ROLE_LABELS[user.role]}</p>
+          <p className="truncate text-[13px] text-paper/60">{user.designation || ROLE_LABELS[user.role]}</p>
         </div>
         <button type="button" aria-label="Sign out" title="Sign out" onClick={onSignOut} className="flex h-9 w-9 items-center justify-center rounded-lg text-paper/60 transition-colors hover:bg-white/5 hover:text-paper focus-visible:ring-offset-ink">
           <LogOut size={16} strokeWidth={1.5} />
@@ -136,7 +137,7 @@ function BottomNav({ groups, activeHref }) {
 function Shell({ children }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading, logout, retry } = useAuth();
+  const { user, loading, logout, retry, updateUser } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const role = user?.role;
@@ -167,6 +168,7 @@ function Shell({ children }) {
     logout();
     router.push('/login');
   };
+  if (user?.mustChangePassword) return <ChoosePassword user={user} onDone={() => updateUser({ mustChangePassword: false })} onSignOut={signOut} />;
   const side = { user, groups, activeHref, waiting, onSignOut: signOut };
 
   return (

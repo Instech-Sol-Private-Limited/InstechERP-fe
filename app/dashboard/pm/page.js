@@ -17,7 +17,7 @@ import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHea
 const TABS = [['workspace', 'Projects'], ['resources', 'Assignments'], ['time', 'Time logs'], ['reports', 'Hours report']];
 const idOf = (value) => value?._id || value || '';
 const matches = (query, ...parts) => parts.join(' ').toLowerCase().includes(query.trim().toLowerCase());
-const blankAssignment = () => ({ project: '', employee: '', roleTitle: 'Developer', allocationPercent: 100, status: 'active', startDate: localToday(), endDate: '', notes: '' });
+const blankAssignment = () => ({ project: '', employee: '', roleTitle: '', allocationPercent: 100, status: 'active', startDate: localToday(), endDate: '', notes: '' });
 const blankLog = () => ({ project: '', employee: '', date: localToday(), hours: '', taskTitle: '', taskDetails: '', blockers: '', deliverableLink: '', sprint: '', status: 'pending' });
 const pick = (blank, row) => Object.fromEntries(Object.keys(blank).map((k) => [k, row[k] ?? '']));
 
@@ -134,7 +134,7 @@ export default function TeamAndTimePage() {
         fields: [
           { name: 'project', label: 'Project', options: projectOptions, required: true, wide: true },
           { name: 'employee', label: 'Person', options: peopleOptions('Choose a person'), required: true, wide: true },
-          { name: 'roleTitle', label: 'Role on the project' },
+          { name: 'roleTitle', label: 'Role on the project', optional: true, hint: 'Their designation, unless you write something else' },
           { name: 'allocationPercent', label: 'Share of their time, %', type: 'number', max: 100 },
           { name: 'startDate', label: 'From', type: 'date' },
           { name: 'endDate', label: 'Until', type: 'date', optional: true },

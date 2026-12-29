@@ -14,6 +14,7 @@ import { ASSIGNEES, EXIT_REASONS, nameIn } from '../../lib/hr';
 import { formatDay, localToday, plural, shortDate, toDateInput } from '../../lib/people';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
+import { useSignInDetails } from './SignInDetails';
 import { Badge, Blocks, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, PageLoading, Person, Tabs } from '../ui';
 import { DueBadge } from './MySteps';
 import { SettlementBadge } from '../accounts/SettlementsPanel';
@@ -344,6 +345,7 @@ export default function JourneysPanel({ kind }) {
   const params = useSearchParams();
   const { data, failed, busy, load, run } = useRecords(() => journeysAPI.list(kind));
   const [starting, setStarting] = useState(false);
+  const [signInDetails, showLogin] = useSignInDetails();
   const base = `/hr?tab=${kind}`;
   if (failed) return <LoadError what={kind} onRetry={load} />;
   if (!data) return <PageLoading />;
@@ -358,11 +360,13 @@ export default function JourneysPanel({ kind }) {
     const res = await journeysAPI.create({ kind, employee, date, ...(kind === 'offboarding' && { reason, noticeDate, details }) });
     toast.success(kind === 'onboarding' ? 'Onboarding started' : 'Offboarding started');
     await load();
-    router.push(`${base}&open=${res.data.data._id}`);
+    const { login, _id, employee: person } = res.data.data;
+    showLogin(person?.employeeName || 'New colleague', login?.state === 'exists' ? null : login, () => router.push(`${base}&open=${_id}`));
   };
   const add = <button type="button" onClick={() => setStarting(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> {TEXT[kind].start}</button>;
   return (
     <>
+      {signInDetails}
       {starting && <StartForm kind={kind} journeys={data} onClose={() => setStarting(false)} onSave={start} />}
       <PageHeader title={TEXT[kind].title} description={TEXT[kind].about} actions={add} />
       <Tabs className="mb-6" label={TEXT[kind].title} value={view} onChange={(id) => router.push(`${base}&view=${id}`, { scroll: false })} items={views} />

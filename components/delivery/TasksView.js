@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Plus } from 'lucide-react';
 import { deliveryAPI, projectTasksAPI } from '../../lib/api';
+import { WORK } from '../../lib/designations';
 import { TASK_KINDS, TASK_STATUSES, dayText, hoursText, isLate } from '../../lib/delivery';
 import { PRIORITIES, labelOf } from '../../lib/projects';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Card, Empty } from '../ui';
 
-const FIELDS = { title: '', details: '', kind: 'task', milestone: '', assignee: '', priority: 'medium', estimateHours: '', due: '', status: 'todo', blocked: '', link: '' };
+const FIELDS = { title: '', details: '', kind: 'task', work: '', milestone: '', assignee: '', priority: 'medium', estimateHours: '', due: '', status: 'todo', blocked: '', link: '' };
 const formOf = (t = {}) => ({ ...Object.fromEntries(Object.entries(FIELDS).map(([k, empty]) => [k, t[k] ?? empty])), assignee: t.assignee?._id || '' });
 
 function TaskForm({ task, data, onClose, onSave, onDelete }) {
@@ -18,9 +19,9 @@ function TaskForm({ task, data, onClose, onSave, onDelete }) {
     deliveryAPI.people().then((res) => setPeople(res.data.data)).catch(() => {});
   }, []);
   const team = new Set(data.team.map((p) => p._id));
-  const known = [...people.map((p) => ({ _id: p._id, name: p.employeeName, detail: p.designation })), ...(task.assignee && !people.some((p) => p._id === task.assignee._id) ? [{ _id: task.assignee._id, name: task.assignee.employeeName }] : [])];
-  // People on the project come first.
-  known.sort((a, b) => team.has(b._id) - team.has(a._id));
+  const known = [...people.map((p) => ({ _id: p._id, name: p.employeeName, detail: p.designation, work: p.work || [] })), ...(task.assignee && !people.some((p) => p._id === task.assignee._id) ? [{ _id: task.assignee._id, name: task.assignee.employeeName, work: [] }] : [])];
+  // People on the project come first, and among them whoever does this kind of work.
+  const inOrder = (work) => [...known].sort((a, b) => team.has(b._id) - team.has(a._id) || (work ? b.work.includes(work) - a.work.includes(work) : 0));
   return (
     <RecordForm
       title={task._id ? 'Edit task' : 'Add task'}
@@ -29,12 +30,13 @@ function TaskForm({ task, data, onClose, onSave, onDelete }) {
       initial={formOf(task)}
       onClose={onClose}
       onSave={onSave}
-      sections={[
+      sections={(form) => [
         {
           fields: [
             { name: 'title', label: 'What has to be done', required: true, wide: true, maxLength: 200 },
             { name: 'details', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 4000, placeholder: 'What it should do, and when it is finished' },
-            { name: 'assignee', label: 'Who does it', options: [['', 'Nobody yet'], ...known.map((p) => [p._id, `${p.name}${p.detail ? `, ${p.detail}` : ''}${team.has(p._id) ? '' : ' (not on this project)'}`])] },
+            { name: 'work', label: 'Kind of work', wide: true, options: [['', 'Any'], ...WORK], hint: 'People whose designation does this come first below' },
+            { name: 'assignee', label: 'Who does it', options: [['', 'Nobody yet'], ...inOrder(form.work).map((p) => [p._id, `${p.name}${p.detail ? `, ${p.detail}` : ''}${team.has(p._id) ? '' : ' (not on this project)'}`])] },
             { name: 'due', label: 'Due', type: 'date', optional: true },
             { name: 'estimateHours', label: 'Estimated hours', type: 'number', max: 1000, optional: true, hint: 'Ask whoever does it' },
             { name: 'priority', label: 'Priority', options: PRIORITIES },
@@ -61,7 +63,7 @@ function TaskCard({ task: t, today, busy, onOpen, onAccept, onReturn }) {
   return (
     <li className="card relative p-4 transition-colors hover:border-line-2">
       <button type="button" onClick={onOpen} className="stretch block w-full break-words text-left font-medium">{t.title}</button>
-      <p className="mt-0.5 text-[13px] text-ink-3">{t.assignee?.employeeName || 'Nobody yet'}{t.due && <>, <span className={late ? 'text-bad' : ''}>{late ? 'was due' : 'due'} {dayText(t.due)}</span></>}</p>
+      <p className="mt-0.5 text-[13px] text-ink-3">{t.work && `${labelOf(WORK, t.work)}, `}{t.assignee?.employeeName || (t.work ? 'nobody yet' : 'Nobody yet')}{t.due && <>, <span className={late ? 'text-bad' : ''}>{late ? 'was due' : 'due'} {dayText(t.due)}</span></>}</p>
       {(t.hours > 0 || t.estimateHours > 0) && <p className={`text-[13px] ${t.estimateHours && t.hours > t.estimateHours ? 'text-warn' : 'text-ink-3'}`}>{t.estimateHours ? `${hoursText(t.hours)} of ${hoursText(t.estimateHours)}` : hoursText(t.hours)}</p>}
       {t.blocked && <p className="mt-2 break-words rounded-lg bg-warn-tint px-3 py-2 text-[13px] text-warn">Waiting for: {t.blocked}</p>}
       {(t.kind !== 'task' || ['high', 'urgent'].includes(t.priority)) && (

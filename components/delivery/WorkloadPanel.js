@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { deliveryAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
+import { WORK } from '../../lib/designations';
 import { dayText, hoursText, projectLink } from '../../lib/delivery';
 import { plural } from '../../lib/people';
 import { Badge, Card, Empty, LoadError, PageHeader, PageLoading, Person, StatusBadge } from '../ui';
@@ -36,13 +37,16 @@ function Row({ person: p, today }) {
 
 export default function WorkloadPanel() {
   const { data, failed, load } = useRecords(deliveryAPI.workload);
+  const [work, setWork] = useState('');
   if (failed) return <LoadError what="the workload" onRetry={load} />;
   if (!data) return <PageLoading />;
-  const people = [...data.people].sort((a, b) => (b.load ?? -1) - (a.load ?? -1));
+  const kinds = WORK.filter(([id]) => data.people.some((p) => p.work?.includes(id)));
+  const people = data.people.filter((p) => !work || p.work?.includes(work)).sort((a, b) => (b.load ?? -1) - (a.load ?? -1));
   return (
     <>
       <PageHeader title="Workload" description={`Work that is planned from today until ${dayText(data.until)}, compared with the hours people are at work`} actions={<Link href="/dashboard/pm?tab=resources" className="btn-secondary">Assign people</Link>} />
       <Card flush>
+        {kinds.length > 1 && <div className="border-b border-line p-4"><select aria-label="Kind of work" value={work} onChange={(e) => setWork(e.target.value)} className="input w-auto"><option value="">All kinds of work</option>{kinds.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></div>}
         {people.length ? <ul className="divide-y divide-line">{people.map((p) => <Row key={p._id} person={p} today={data.from} />)}</ul> : <Empty title="Nobody here yet" action={<Link href="/dashboard/pm?tab=resources" className="btn-secondary">Assign people</Link>}>People show up once they are on a project or on a project manager’s team.</Empty>}
       </Card>
       <p className="mt-3 text-[13px] text-ink-3">Counts open tasks on every project that are due by then or have no date, minus the hours already logged on them. Leave is taken off.</p>

@@ -1,0 +1,66 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import toast from 'react-hot-toast';
+import { Copy } from 'lucide-react';
+import { ROLE_LABELS } from '../../lib/nav';
+import { shortDate } from '../../lib/people';
+import { useDialog } from '../useDialog';
+
+const TEXT = {
+  waiting: (l) => ['Waiting for approval', `The ${ROLE_LABELS[l.role]} role can see more than an employee, so the Operations Manager or the Super Admin has to approve it. They get the one-time password and hand it over.`],
+  no_email: () => ['No login yet', 'There is no email on the record. Choose Portal access next to their name to add one. The login is made then.'],
+  bad_email: (l) => ['No login yet', `${l.email} is not a complete email address. Choose Portal access next to their name to correct it.`],
+  email_taken: (l) => ['No login yet', `${l.email} already belongs to another account. Choose Portal access next to their name and use another email.`],
+  failed: () => ['No login yet', 'The login could not be made. Choose Portal access next to their name to try again.'],
+};
+
+function Dialog({ name, login: l, onClose }) {
+  const ref = useDialog(onClose);
+  const ready = l.state === 'ready';
+  const [title, body] = ready ? [`Sign-in details for ${name}`, 'Give these to them yourself; the ERP sends no email. The password is only shown now, and they choose their own when they sign in.'] : TEXT[l.state](l);
+  const address = `${window.location.origin}/login`;
+  const rows = ready && [['Address', address], ['Email', l.email], ['One-time password', l.password], ['Works until', shortDate(l.expiresAt)], ['Role', ROLE_LABELS[l.role]]];
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`Your Instech ERP login\nAddress: ${address}\nEmail: ${l.email}\nOne-time password: ${l.password}\nIt works until ${shortDate(l.expiresAt)}. You choose your own password when you sign in.`);
+      toast.success('Copied');
+    } catch {
+      toast.error('Could not copy. Select the text instead');
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-4 animate-fade sm:items-center">
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="w-full max-w-md rounded-xl bg-surface p-5 shadow-float animate-rise focus:outline-none">
+        <h2 className="text-base">{title}</h2>
+        <p className="mt-1 text-ink-2">{!ready && <>{name}: </>}{body}</p>
+        {rows && (
+          <dl className="mt-4 divide-y divide-line rounded-lg border border-line">
+            {rows.map(([label, value]) => <div key={label} className="flex gap-3 px-4 py-2"><dt className="w-36 shrink-0 text-ink-3">{label}</dt><dd className={`min-w-0 flex-1 break-all ${label === 'One-time password' ? 'font-mono font-medium' : 'font-medium'}`}>{value}</dd></div>)}
+          </dl>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          {ready && <button type="button" onClick={copy} className="btn-secondary"><Copy size={16} strokeWidth={1.5} /> Copy</button>}
+          <button type="button" data-autofocus onClick={onClose} className="btn-primary">Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// const [signInDetails, showLogin] = useSignInDetails();
+// showLogin(name, login, then) takes the `login` part of an answer from the server. `then` runs once it is closed.
+export function useSignInDetails() {
+  const [shown, setShown] = useState(null);
+  const show = useCallback((name, login, then) => {
+    if (login?.state === 'changed' && login.role) toast.success(`${name} now signs in as ${ROLE_LABELS[login.role]}`);
+    // Opens after the form it follows has closed, so the page gets its focus and scrolling back.
+    if (login?.state === 'ready' || TEXT[login?.state]) setTimeout(() => setShown({ name, login, then }));
+    else then?.();
+  }, []);
+  const close = () => {
+    setShown(null);
+    shown.then?.();
+  };
+  return [shown && <Dialog name={shown.name} login={shown.login} onClose={close} />, show];
+}

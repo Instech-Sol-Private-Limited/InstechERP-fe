@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Pencil } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import { developmentAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { dayText, isLate } from '../../lib/delivery';
@@ -19,6 +20,7 @@ const Update = ({ update }) => (
 );
 
 function Mine({ data, run }) {
+  const fixes = useAuth().user?.access?.bugs === 'full';
   const [writing, setWriting] = useState(false);
   const write = <button type="button" onClick={() => setWriting(true)} className={data.update ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}>{data.update ? <><Pencil size={14} strokeWidth={1.5} /> Edit</> : 'Write it'}</button>;
   return (
@@ -50,7 +52,7 @@ function Mine({ data, run }) {
                 </li>
               ))}
             </ul>
-          ) : <Empty title="No open tasks">Ask your project manager what comes next, or pick up a bug nobody is on.</Empty>}
+          ) : <Empty title="No open tasks">Ask your project manager what comes next{fixes && ', or pick up a bug nobody is on'}.</Empty>}
           {data.checking > 0 && <p className="border-t border-line px-5 py-3 text-[13px] text-ink-3">{plural(data.checking, 'task')} handed in, waiting for a check.</p>}
         </Card>
         <Card title="Daily update" className="lg:col-span-2" action={write}>
@@ -83,7 +85,7 @@ function Team({ data }) {
               </li>
             ))}
           </ul>
-        ) : <Empty title="No developers yet">Give someone a login with the Developer role, and put them in your team or on your project.</Empty>}
+        ) : <Empty title="Nobody here yet">Give someone a designation from the dev team, and put them in your team or on your project.</Empty>}
       </Card>
     </>
   );
