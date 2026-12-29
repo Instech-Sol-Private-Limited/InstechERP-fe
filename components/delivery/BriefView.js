@@ -55,6 +55,7 @@ export default function BriefView(props) {
   const [editing, setEditing] = useState(false);
   const { plan, project } = data;
   const empty = isEmptyBrief(plan.brief);
+  const missing = plan.materials.filter((m) => !m.doneOn);
   const agree = async () => {
     if (await confirm({ title: 'Has the client agreed to this brief?', body: 'The lists of what is included are then fixed. Anything new goes through a scope change.', action: 'Yes, they agreed', danger: false })) run(() => deliveryAPI.agreeBrief(id), 'The brief is agreed');
   };
@@ -71,7 +72,7 @@ export default function BriefView(props) {
             <p className="mb-6 text-ink-2">{[project.clientName && `For ${project.clientName}`, plan.agreedOn ? `Agreed on ${dayText(plan.agreedOn)}` : 'Please check and confirm'].filter(Boolean).join('. ')}</p>
             <Brief brief={plan.brief} printed />
             {plan.milestones.length > 0 && <section className="mt-5 break-inside-avoid"><h3 className="text-[13px] font-normal text-ink-3">Milestones</h3><ul className="mt-1 space-y-1">{plan.milestones.map((m) => <li key={m._id} className="flex justify-between gap-6 border-b border-line py-1"><span>{m.title}</span><span>{dayText(m.due)}</span></li>)}</ul></section>}
-            {plan.materials.length > 0 && <section className="mt-5 break-inside-avoid"><h3 className="text-[13px] font-normal text-ink-3">What we need from you</h3><ul className="mt-1 space-y-1">{plan.materials.map((m) => <li key={m._id} className="flex justify-between gap-6 border-b border-line py-1"><span>{m.title}</span><span>{dayText(m.due)}</span></li>)}</ul></section>}
+            {missing.length > 0 && <section className="mt-5 break-inside-avoid"><h3 className="text-[13px] font-normal text-ink-3">What we need from you</h3><ul className="mt-1 space-y-1">{missing.map((m) => <li key={m._id} className="flex justify-between gap-6 border-b border-line py-1"><span>{m.title}</span><span>{dayText(m.due)}</span></li>)}</ul></section>}
           </article>
         </Printable>
       )}
