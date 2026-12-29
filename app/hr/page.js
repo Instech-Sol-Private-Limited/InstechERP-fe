@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   FileCheck2,
+  KeyRound,
   Filter,
   LogOut,
   Pencil,
@@ -42,6 +43,9 @@ import { useAuth } from "../../contexts/AuthContext";
 import { displayMoney } from "../../lib/currency";
 import { useCurrencyView } from "../../hooks/useCurrencyView";
 import CurrencyViewToggle from "../../components/CurrencyViewToggle";
+import AttendancePanel from "../../components/hr/AttendancePanel";
+import LeavesPanel from "../../components/hr/LeavesPanel";
+import PortalAccessForm from "../../components/hr/PortalAccessForm";
 
 const monthNow = new Date().toISOString().slice(0, 7);
 const today = new Date().toISOString().slice(0, 10);
@@ -143,6 +147,8 @@ function Tabs({ tab, setTab }) {
   const items = [
     ["dashboard", "Dashboard"],
     ["employees", "Employees"],
+    ["attendance", "Attendance"],
+    ["leaves", "Leaves"],
     ["payroll", "Payroll"],
     ["expenses", "Expenses"],
     ["requests", "Salary Requests"],
@@ -194,6 +200,7 @@ export default function HRPortalPage() {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [editingPayroll, setEditingPayroll] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
+  const [accessFor, setAccessFor] = useState(null);
   const [requestNote, setRequestNote] = useState("");
   const [exchangeRate, setExchangeRate] = useState(280);
   const money = (amount, currency = "PKR") =>
@@ -235,8 +242,11 @@ export default function HRPortalPage() {
     }
   };
   useEffect(() => {
-    load();
-  }, []);
+    if (!user) return;
+    if (user.role === "employee") router.replace("/portal");
+    else if (user.role === "project_manager") router.replace("/dashboard/pm");
+    else load();
+  }, [user?.role]);
 
   const payrollTotal = payrolls.reduce(
     (s, p) => s + Number(p.netSalaryPKR ?? p.netSalary ?? 0),
@@ -404,7 +414,7 @@ export default function HRPortalPage() {
           </div>
         </div>
         <nav className="mt-6 space-y-2">
-          {["dashboard", "employees", "payroll", "expenses", "requests"].map(
+          {["dashboard", "employees", "attendance", "leaves", "payroll", "expenses", "requests"].map(
             (id) => (
               <button
                 key={id}
@@ -474,8 +484,12 @@ export default function HRPortalPage() {
                 Salary, employee records and HR expenses in one flow.
               </p>
             </div>
-            {/* <Tabs tab={tab} setTab={setTab} /> */}
           </section>
+
+          {/* The sidebar is hidden on small screens */}
+          <div className="lg:hidden">
+            <Tabs tab={tab} setTab={setTab} />
+          </div>
 
           <div className="bg-erp-panel card p-4 md:p-5 flex flex-col xl:flex-row gap-3 xl:items-end xl:justify-between">
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
@@ -779,7 +793,19 @@ export default function HRPortalPage() {
                       {editingEmployee ? "Update Employee" : "Save Employee"}
                     </button>
                   </form>
-                  <div className="xl:col-span-2 card overflow-hidden bg-erp-panel border border-slate-300">
+                  <div className="xl:col-span-2 space-y-4 min-w-0">
+                  {accessFor && (
+                    <PortalAccessForm
+                      key={accessFor._id}
+                      employee={accessFor}
+                      onClose={() => setAccessFor(null)}
+                      onSaved={() => {
+                        setAccessFor(null);
+                        load();
+                      }}
+                    />
+                  )}
+                  <div className="card overflow-x-auto bg-erp-panel border border-slate-300">
                     <table className="w-full text-sm ">
                       <thead>
                         <tr>
@@ -822,7 +848,15 @@ export default function HRPortalPage() {
                             <td className="td text-right font-semibold">
                               {money(emp.basicSalary, "PKR")}
                             </td>
-                            <td className="td text-right">
+                            <td className="td text-right whitespace-nowrap">
+                              <button
+                                onClick={() => setAccessFor(emp)}
+                                title={emp.portalAccount ? `Portal access: ${emp.portalAccount.status}` : "Give portal access"}
+                                aria-label={`Portal access for ${emp.employeeName}`}
+                                className={`btn-ghost mr-2 px-3 ${emp.portalAccount?.status === "active" ? "text-emerald-700" : ""}`}
+                              >
+                                <KeyRound size={14} />
+                              </button>
                               <button
                                 onClick={() => editEmployee(emp)}
                                 className="btn-ghost mr-2 px-3"
@@ -843,8 +877,12 @@ export default function HRPortalPage() {
                       </tbody>
                     </table>
                   </div>
+                  </div>
                 </div>
               )}
+
+              {tab === "attendance" && <AttendancePanel month={filters.month} />}
+              {tab === "leaves" && <LeavesPanel />}
 
               {tab === "payroll" && (
                 <div className="grid xl:grid-cols-3 gap-6">

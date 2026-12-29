@@ -151,6 +151,10 @@ export default function DashboardLayout({ children }) {
   const { user } = useAuth();
 
   useEffect(() => {
+    if (user?.role === 'employee') {
+      router.replace('/portal');
+    }
+
     if (user?.role === 'hr' && pathname !== '/hr') {
       router.push('/hr');
     }

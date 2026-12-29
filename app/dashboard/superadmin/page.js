@@ -72,6 +72,7 @@ const roleLabels = {
   admin: "Admin",
   hr: "HR",
   project_manager: "Project Manager",
+  employee: "Employee",
 };
 
 function roleTone(role) {
@@ -189,6 +190,8 @@ export default function SuperAdminPage() {
   const edit = (u) => {
     if (u.role === "superadmin")
       return toast("Super Admin account is protected.");
+    if (u.role === "employee")
+      return toast("Employee logins are managed on the HR page.");
     setEditingId(u._id);
     setForm({
       name: u.name || "",

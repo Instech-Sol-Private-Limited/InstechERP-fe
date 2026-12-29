@@ -33,7 +33,7 @@ export default function LoginPage() {
     try {
       const loggedInUser = await login(form.email, form.password);
       toast.success('Welcome Back!');
-      router.push(safeRedirect(params.get('redirect')) || (loggedInUser?.role === 'hr' ? '/hr' : loggedInUser?.role === 'project_manager' ? '/dashboard/pm' : '/dashboard')); 
+      router.push(loggedInUser?.role === 'employee' ? '/portal' : safeRedirect(params.get('redirect')) || (loggedInUser?.role === 'hr' ? '/hr' : loggedInUser?.role === 'project_manager' ? '/dashboard/pm' : '/dashboard')); 
     } catch (err) {
       toast.error(err.response?.data?.message || 'Login failed. Check your credentials.');
     } finally {
