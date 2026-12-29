@@ -69,3 +69,12 @@
   /* Makes a whole row or card follow the link inside it. */
   .stretch::after { content: ''; @apply absolute inset-0; }
 }
+
+/* <Printable> is only for paper. */
+.print-sheet { display: none; }
+@media print {
+  @page { margin: 16mm; }
+  html, body { background: #fff; }
+  body:has(> .print-sheet) > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; }
+}

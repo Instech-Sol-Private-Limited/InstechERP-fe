@@ -12,9 +12,12 @@ import { errorText, formatMonth, localToday, sentence, shortDate, thisMonth, toD
 import { useConfirm } from './Confirm';
 import MonthPicker from './MonthPicker';
 import RecordForm from './RecordForm';
-import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, SearchInput, Segmented, StatusBadge } from './ui';
+import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, SearchInput, Segmented, StatusBadge } from './ui';
 
 const CATEGORIES = ['software', 'office', 'salary', 'marketing', 'internet', 'equipment', 'tax', 'travel', 'utilities', 'rent', 'maintenance', 'other'];
+// Made by, or approved through, the Accounts department, which is also where they change.
+const ORIGIN = { staff_loan: 'Advance or loan', settlement: 'Final settlement', tax_deposit: 'Tax deposit' };
+const viaAccounts = (e) => !!e.origin || ['waiting', 'rejected', 'approved'].includes(e.approval?.status);
 const blank = () => ({ title: '', category: 'office', amount: '', currency: 'PKR', date: localToday(), paidBy: '', paymentMethod: 'Bank Transfer', vendor: '', status: 'paid', note: '' });
 
 // The one place to add, find and correct expenses. `children` sits between the title and the list.
@@ -144,14 +147,14 @@ export default function ExpensesPanel({ description, onChanged, children }) {
                   label="Expenses"
                   rows={shown}
                   columns={[
-                    { label: 'Expense', cell: (e) => <span className="block min-w-0"><span className="block font-medium">{e.title}</span><span className="text-[13px] text-ink-3">{e.vendor || 'No supplier'}</span></span> },
+                    { label: 'Expense', cell: (e) => <span className="block min-w-0"><span className="block font-medium">{e.title}</span><span className="text-[13px] text-ink-3">{ORIGIN[e.origin] || e.vendor || 'No supplier'}</span></span> },
                     { label: 'Category', cell: (e) => sentence(e.category) },
                     { label: 'Date', cell: (e) => <span className="whitespace-nowrap">{shortDate(e.date)}</span> },
                     { label: 'Paid by', cell: (e) => <span>{e.paidBy || '—'}{e.paymentMethod && <span className="block text-[13px] text-ink-3">{e.paymentMethod}</span>}</span> },
-                    { label: 'Status', cell: (e) => <StatusBadge status={e.status} /> },
+                    { label: 'Status', cell: (e) => (e.approval?.status === 'waiting' ? <Badge tone="warn" dot>Waiting for approval</Badge> : <StatusBadge status={e.status} />) },
                     { label: 'Amount', right: true, cell: (e) => <span className="font-medium text-ink">{money.show(e.amount, e.currency || 'PKR')}</span> },
                   ]}
-                  actions={(e) => (
+                  actions={(e) => !viaAccounts(e) && (
                     <>
                       <IconButton icon={Pencil} label={`Edit ${e.title}`} onClick={() => setEditing({ ...blank(), ...e, date: toDateInput(e.date) || localToday() })} />
                       <IconButton icon={Trash2} label={`Delete ${e.title}`} onClick={() => remove(e)} />

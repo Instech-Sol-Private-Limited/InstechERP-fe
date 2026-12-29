@@ -38,7 +38,7 @@ const ABOUT = {
   bd_manager: 'Leads the BDs: their attendance, KPIs, reviews, and first approval of leave and expenses',
   hr: 'Employees, attendance, leave, expenses and salaries',
   project_manager: 'Leads the dev team: projects, time logs, KPIs, reviews and first approvals. No prices or salaries',
-  accountant: 'Payroll, expenses, payments and reports. Views projects and employees',
+  accountant: 'The Accounts department: payroll, invoices, bills, tax and reports. Views projects and employees',
   admin: 'Everything except salaries and accounts',
   employee: 'Only their own attendance, leave, expense requests and work',
   developer: 'Same portal as an employee, for the dev team',
@@ -166,7 +166,7 @@ export default function AccountsPage() {
 
   return (
     <>
-      <PageHeader title="Accounts" description={users ? `${plural(users.length, 'account')}, ${users.filter((u) => u.status === 'active').length} can sign in` : 'Who can sign in, and what they can use'} actions={<button type="button" onClick={() => setEditing(blank)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add account</button>} />
+      <PageHeader title="User accounts" description={users ? `${plural(users.length, 'account')}, ${users.filter((u) => u.status === 'active').length} can sign in` : 'Who can sign in, and what they can use'} actions={<button type="button" onClick={() => setEditing(blank)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add account</button>} />
       {editing && <RecordForm title={editing._id ? `Edit ${editing.name}` : 'Add account'} submitLabel={editing._id ? 'Save changes' : 'Create account'} initial={editing} derive={derive} sections={sections} onSave={save} onClose={() => setEditing(null)} />}
       {failed ? (
         <LoadError what="accounts" onRetry={load} />

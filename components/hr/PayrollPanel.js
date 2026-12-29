@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Calculator, Pencil, Plus, Printer, Send, Trash2 } from 'lucide-react';
 import { employeesAPI, payrollRunsAPI, payrollsAPI } from '../../lib/api';
 import { useMoney } from '../../hooks/useMoney';
 import { useAddParam } from '../../hooks/useTab';
@@ -11,15 +11,17 @@ import { errorText, formatMonth, plural, thisMonth, toDateInput } from '../../li
 import { useConfirm } from '../Confirm';
 import MonthPicker from '../MonthPicker';
 import RecordForm from '../RecordForm';
+import Payslip from './Payslip';
+import PrepareSalaries from './PrepareSalaries';
 import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, Person, SearchInput, Stat, StatusBadge, Stats } from '../ui';
 
 const DAYS = ['workingDays', 'presentDays', 'paidLeaves', 'unpaidLeaves', 'absentDays', 'lateDays'];
 const EARNINGS = ['baseSalary', 'allowance', 'bonus', 'overtime'];
-const CUTS = ['deductions', 'advance', 'loanDeduction', 'tax'];
+const CUTS = ['deductions', 'advance', 'loanDeduction', 'tax', 'eobi'];
 const blank = (month) => ({
   employee: '', employeeName: '', role: '', department: '', month,
   workingDays: 26, presentDays: 26, paidLeaves: 0, unpaidLeaves: 0, absentDays: 0, lateDays: 0,
-  baseSalary: '', allowance: 0, bonus: 0, overtime: 0, deductions: 0, advance: 0, loanDeduction: 0, tax: 0,
+  baseSalary: '', allowance: 0, bonus: 0, overtime: 0, deductions: 0, advance: 0, loanDeduction: 0, tax: 0, eobi: 0, eobiEmployer: 0,
   currency: 'PKR', status: 'pending', paidDate: '', paymentMethod: 'Bank Transfer', note: '',
 });
 const sum = (form, keys) => keys.reduce((s, k) => s + Number(form[k] || 0), 0);
@@ -37,6 +39,8 @@ export default function PayrollPanel() {
   const [status, setStatus] = useState('');
   const [editing, setEditing] = useState(null);
   const [sending, setSending] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [printing, setPrinting] = useState(null);
   const money = useMoney(data?.rate);
   useAddParam(() => setEditing(blank(month)));
 
@@ -52,7 +56,7 @@ export default function PayrollPanel() {
     try {
       const [rows, runs, people] = await Promise.all([payrollsAPI.list({ month }), payrollRunsAPI.list({ month }), employeesAPI.list()]);
       if (wanted.current !== month) return;
-      setData({ rows: rows.data.data || [], run: runs.data.data?.[0], rate: rows.data.currencySettings?.usdToPkrRate });
+      setData({ rows: rows.data.data || [], run: runs.data.data?.[0], rate: rows.data.currencySettings?.usdToPkrRate, company: rows.data.company });
       setEmployees(people.data.data || []);
     } catch {
       setFailed(true);
@@ -69,11 +73,12 @@ export default function PayrollPanel() {
   const missing = employees.filter((e) => e.status === 'active' && !onSheet.has(e._id));
   const unpaid = rows.filter((p) => p.status !== 'paid');
   const run = data?.run;
+  const signedOff = ['approved', 'paid'].includes(run?.status);
   const canSend = rows.length > 0 && (!run || ['draft', 'rejected', 'amendment_requested'].includes(run.status));
 
   const save = async (form) => {
     const payload = Object.fromEntries(Object.keys(blank(month)).map((k) => [k, form[k] ?? '']));
-    [...DAYS, ...EARNINGS, ...CUTS].forEach((k) => { payload[k] = Number(form[k] || 0); });
+    [...DAYS, ...EARNINGS, ...CUTS, 'eobiEmployer'].forEach((k) => { payload[k] = Number(form[k] || 0); });
     payload.employee = form.employee || null;
     payload.paidDate = form.paidDate || null;
     if (form._id) await payrollsAPI.update(form._id, payload);
@@ -117,7 +122,8 @@ export default function PayrollPanel() {
       setSending(false);
     }
   };
-  const add = <button type="button" onClick={() => setEditing(blank(month))} className={rows.length ? 'btn-secondary' : 'btn-primary'}><Plus size={16} strokeWidth={1.5} /> Add salary</button>;
+  const add = <button type="button" onClick={() => setEditing(blank(month))} className="btn-secondary"><Plus size={16} strokeWidth={1.5} /> Add salary</button>;
+  const prepare = <button type="button" onClick={() => setPreparing(true)} className={rows.length ? 'btn-secondary' : 'btn-primary'}><Calculator size={16} strokeWidth={1.5} /> Prepare salaries</button>;
 
   return (
     <>
@@ -128,10 +134,13 @@ export default function PayrollPanel() {
           <>
             <MonthPicker value={month} onChange={setMonth} />
             {add}
+            {!!missing.length && !signedOff && prepare}
             {canSend && <button type="button" disabled={sending} onClick={send} className="btn-primary"><Send size={16} strokeWidth={1.5} /> {sending ? 'Sending…' : 'Send for approval'}</button>}
           </>
         }
       />
+      {preparing && <PrepareSalaries month={month} onClose={() => setPreparing(false)} onDone={load} />}
+      {printing && <Payslip salary={printing} company={data?.company} onDone={() => setPrinting(null)} />}
       {editing && (
         <RecordForm
           title={editing._id ? `Edit ${editing.employeeName}'s salary` : 'Add salary'}
@@ -158,7 +167,7 @@ export default function PayrollPanel() {
             },
             { title: 'Attendance, in days', fields: [number('workingDays', 'Working days'), number('presentDays', 'Present'), number('paidLeaves', 'Paid leave'), number('unpaidLeaves', 'Unpaid leave'), number('absentDays', 'Absent'), number('lateDays', 'Late')] },
             { title: 'Earnings', fields: [number('baseSalary', 'Base salary', { required: true }), number('allowance', 'Allowance'), number('bonus', 'Bonus'), number('overtime', 'Overtime')] },
-            { title: 'Taken off', fields: [number('deductions', 'Deductions', { hint: 'Absence is not taken off by itself' }), number('advance', 'Advance'), number('loanDeduction', 'Loan'), number('tax', 'Tax')] },
+            { title: 'Taken off', fields: [number('deductions', 'Deductions', { hint: 'Such as unpaid days. Prepare salaries works them out for you' }), number('advance', 'Advance'), number('loanDeduction', 'Loan'), number('tax', 'Income tax'), number('eobi', 'EOBI'), number('eobiEmployer', 'EOBI paid by the company', { hint: 'Not taken off the salary' })] },
             {
               title: 'Payment',
               fields: [
@@ -210,11 +219,12 @@ export default function PayrollPanel() {
                 ]}
                 actions={(p) => (
                   <>
+                    <IconButton icon={Printer} label={`Print ${p.employeeName}'s payslip`} onClick={() => setPrinting(p)} />
                     <IconButton icon={Pencil} label={`Edit ${p.employeeName}'s salary`} onClick={() => setEditing({ ...blank(month), ...p, employee: p.employee?._id || p.employee || '', paidDate: toDateInput(p.paidDate) })} />
                     <IconButton icon={Trash2} label={`Delete ${p.employeeName}'s salary`} onClick={() => remove(p)} />
                   </>
                 )}
-                empty={rows.length ? <Empty title="Nobody matches" /> : <Empty title={`No salaries for ${formatMonth(month)}`} action={add}>Add each person, then send the sheet for approval.</Empty>}
+                empty={rows.length ? <Empty title="Nobody matches" /> : <Empty title={`No salaries for ${formatMonth(month)}`} action={missing.length ? prepare : add}>Let the ERP work out everyone&apos;s salary, check it, then send the sheet for approval.</Empty>}
               />
             )}
           </Card>
