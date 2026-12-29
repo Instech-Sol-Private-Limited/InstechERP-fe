@@ -1,6 +1,8 @@
 'use client';
 
+import { useAuth } from '../../contexts/AuthContext';
 import { useTab } from '../../hooks/useTab';
+import { opensArea } from '../../lib/designations';
 import BugsPanel from '../../components/development/BugsPanel';
 import KpisPanel from '../../components/development/KpisPanel';
 import NotesPanel from '../../components/development/NotesPanel';
@@ -13,7 +15,8 @@ import TodayPanel from '../../components/development/TodayPanel';
 const PANELS = { today: TodayPanel, reviews: ReviewsPanel, bugs: BugsPanel, testing: TestingPanel, releases: ReleasesPanel, notes: NotesPanel, skills: SkillsPanel, kpis: KpisPanel };
 
 export default function DevelopmentPage() {
-  const [tab] = useTab(Object.keys(PANELS), 'today');
+  const { user } = useAuth();
+  const [tab] = useTab(Object.keys(PANELS).filter((area) => opensArea(user, area)), 'today');
   const Panel = PANELS[tab];
   return <Panel />;
 }

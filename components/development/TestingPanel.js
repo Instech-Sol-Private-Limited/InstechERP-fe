@@ -99,7 +99,7 @@ function RunView({ id, project }) {
       {reporting && (
         <BugForm
           bug={{ project: r.project, title: reporting.title.slice(0, 160), steps: reporting.steps, expected: reporting.expected, actual: reporting.note, where: r.where, foundBy: 'testing' }}
-          data={{ manages: false, projects: [r.project], people: [] }}
+          data={{ manages: false, canFix: false, projects: [r.project], people: [] }}
           onClose={() => setReporting(null)}
           onSave={(form) => run(() => bugsAPI.create({ ...form, project: r.project._id, run: id, result: reporting._id }), 'Bug reported')}
         />
@@ -108,7 +108,7 @@ function RunView({ id, project }) {
         back={{ href: `${devLink('testing')}&project=${project}`, label: 'Testing' }}
         title={r.title}
         description={[r.project.name, r.where, r.release && `for release ${r.release.version}`, `started ${shortDate(r.createdAt)}${r.createdBy ? ` by ${r.createdBy.name}` : ''}`].filter(Boolean).join(', ')}
-        actions={<>{r.canDelete && <button type="button" disabled={busy} onClick={remove} className="btn-quiet">Delete</button>}{r.finishedAt ? <Badge tone="good" dot>Finished {shortDate(r.finishedAt)}</Badge> : <button type="button" disabled={busy || left > 0} onClick={finish} className="btn-primary">{left ? `${left} left to test` : 'Finish'}</button>}</>}
+        actions={<>{r.canDelete && <button type="button" disabled={busy} onClick={remove} className="btn-quiet">Delete</button>}{r.finishedAt ? <Badge tone="good" dot>Finished {shortDate(r.finishedAt)}</Badge> : r.canTest && <button type="button" disabled={busy || left > 0} onClick={finish} className="btn-primary">{left ? `${left} left to test` : 'Finish'}</button>}</>}
       />
       <div className="space-y-6">
         <Stats><Stat label="Tested" value={<Blocks value={Math.round(((r.results.length - left) / r.results.length) * 100)} label="Tested" />} /><Stat label="Works" value={count('pass')} /><Stat label="Fails" value={count('fail')} tone={count('fail') ? 'bad' : undefined} /><Stat label="Cannot be tested" value={count('blocked')} /></Stats>
@@ -122,9 +122,9 @@ function RunView({ id, project }) {
                     {t.steps && <p className="whitespace-pre-line break-words text-ink-2">{t.steps}</p>}
                     {t.expected && <p className="break-words text-ink-3">{t.expected}</p>}
                     {t.note && <p className={`mt-2 max-w-2xl break-words rounded-lg px-3 py-2 ${t.result === 'fail' ? 'bg-bad-tint text-bad' : 'bg-warn-tint text-warn'}`}>{t.note}</p>}
-                    {t.bug ? <button type="button" onClick={() => router.push(devLink('bugs', t.bug._id))} className="link mt-1 text-[13px]">{t.bug.status === 'done' ? 'Bug fixed' : 'Open the bug'}</button> : t.result === 'fail' && <button type="button" onClick={() => setReporting(t)} className="btn-secondary btn-sm mt-2">Report the bug</button>}
+                    {t.bug ? <button type="button" onClick={() => router.push(devLink('bugs', t.bug._id))} className="link mt-1 text-[13px]">{t.bug.status === 'done' ? 'Bug fixed' : 'Open the bug'}</button> : t.result === 'fail' && r.canReport && <button type="button" onClick={() => setReporting(t)} className="btn-secondary btn-sm mt-2">Report the bug</button>}
                   </div>
-                  {r.finishedAt || t.bug ? <Badge tone={RESULT_TONES[t.result]} dot>{RESULTS[t.result]}</Badge> : (
+                  {r.finishedAt || t.bug || !r.canTest ? <Badge tone={RESULT_TONES[t.result]} dot>{RESULTS[t.result]}</Badge> : (
                     <div role="group" aria-label={`Result of ${t.title}`} className="flex flex-wrap gap-1.5">
                       {['pass', 'fail', 'blocked'].map((k) => <button key={k} type="button" disabled={busy} aria-pressed={t.result === k} onClick={() => mark(t, t.result === k ? 'open' : k)} className={t.result === k ? `btn btn-sm ${{ pass: 'bg-brand-tint text-brand', fail: 'bg-bad-tint text-bad', blocked: 'bg-warn-tint text-warn' }[k]}` : 'btn-secondary btn-sm'}>{RESULTS[k]}</button>)}
                     </div>
@@ -147,7 +147,7 @@ function ProjectTests({ project }) {
   const [starting, setStarting] = useState(false);
   if (failed) return <LoadError what="the tests" onRetry={load} />;
   if (!data) return <PageLoading />;
-  const { cases, runs, kinds } = data;
+  const { cases, runs, kinds, canTest } = data;
   const remove = async (t) => {
     if (await confirm({ title: 'Delete this test?', body: `${t.title}. Earlier test runs keep it.` })) run(() => testingAPI.deleteCase(t._id), 'Deleted');
   };
@@ -159,7 +159,7 @@ function ProjectTests({ project }) {
     <>
       {editing && <CaseForm test={editing} areas={[...new Set(cases.map((c) => c.area).filter(Boolean))]} onClose={() => setEditing(null)} onSave={(form) => run(() => (editing._id ? testingAPI.updateCase(editing._id, form) : testingAPI.createCase({ ...form, project })), 'Saved')} />}
       {starting && <RunForm data={data} onClose={() => setStarting(false)} onSave={start} />}
-      <PageHeader title="Testing" description="Keep a list of tests for each project, and go through it before every release" actions={cases.length > 0 && <button type="button" onClick={() => setStarting(true)} className="btn-primary">Start a test run</button>} />
+      <PageHeader title="Testing" description="Keep a list of tests for each project, and go through it before every release" actions={canTest && cases.length > 0 && <button type="button" onClick={() => setStarting(true)} className="btn-primary">Start a test run</button>} />
       <div className="space-y-6">
         <ProjectPicker tab="testing" projects={data.projects} value={project} />
         {runs.length > 0 && (
@@ -174,7 +174,7 @@ function ProjectTests({ project }) {
             </ul>
           </Card>
         )}
-        <Card title={cases.length ? `Tests, ${cases.length}` : 'Tests'} action={cases.length > 0 && <button type="button" onClick={() => setEditing({})} className="btn-secondary btn-sm"><Plus size={14} strokeWidth={1.5} /> Add test</button>} flush>
+        <Card title={cases.length ? `Tests, ${cases.length}` : 'Tests'} action={canTest && cases.length > 0 && <button type="button" onClick={() => setEditing({})} className="btn-secondary btn-sm"><Plus size={14} strokeWidth={1.5} /> Add test</button>} flush>
           {cases.length ? byArea(cases).map(([area, tests]) => (
             <section key={area} className="border-t border-line">
               <h3 className="px-5 pb-1 pt-4 text-[13px] font-normal text-ink-3">{area}</h3>
@@ -182,14 +182,14 @@ function ProjectTests({ project }) {
                 {tests.map((t) => (
                   <li key={t._id} className="flex items-start justify-between gap-4 px-5 py-3">
                     <div className="min-w-0"><p className="break-words font-medium">{t.title}</p>{t.expected && <p className="break-words text-ink-3">{t.expected}</p>}</div>
-                    <div className="-my-1.5 flex shrink-0"><IconButton icon={Pencil} label={`Edit ${t.title}`} onClick={() => setEditing(t)} /><IconButton icon={Trash2} label={`Delete ${t.title}`} disabled={busy} onClick={() => remove(t)} /></div>
+                    {canTest && <div className="-my-1.5 flex shrink-0"><IconButton icon={Pencil} label={`Edit ${t.title}`} onClick={() => setEditing(t)} /><IconButton icon={Trash2} label={`Delete ${t.title}`} disabled={busy} onClick={() => remove(t)} /></div>}
                   </li>
                 ))}
               </ul>
             </section>
           )) : (
-            <Empty title="No tests yet" action={<div className="flex flex-wrap justify-center gap-2">{kinds.map((k) => <button key={k.key} type="button" disabled={busy} onClick={() => run(() => testingAPI.startCases(project, k.key), 'Tests added')} className="btn-secondary btn-sm">{k.label}, {k.count} tests</button>)}<button type="button" onClick={() => setEditing({})} className="btn-quiet btn-sm">Write my own</button></div>}>
-              Start with a ready list, then change it to fit the project.
+            <Empty title="No tests yet" action={canTest && <div className="flex flex-wrap justify-center gap-2">{kinds.map((k) => <button key={k.key} type="button" disabled={busy} onClick={() => run(() => testingAPI.startCases(project, k.key), 'Tests added')} className="btn-secondary btn-sm">{k.label}, {k.count} tests</button>)}<button type="button" onClick={() => setEditing({})} className="btn-quiet btn-sm">Write my own</button></div>}>
+              {canTest ? 'Start with a ready list, then change it to fit the project.' : 'Whoever tests this project writes them here.'}
             </Empty>
           )}
         </Card>

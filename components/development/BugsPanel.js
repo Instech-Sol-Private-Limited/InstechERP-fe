@@ -28,7 +28,8 @@ export function BugForm({ bug, data, onClose, onSave }) {
       onClose={onClose}
       onSave={({ priority, ...form }) => onSave({ ...form, ...(priority && { priority }) })}
       sections={(form) => {
-        const known = team(form.project);
+        // Whoever fixes bugs according to their designation comes first.
+        const known = team(form.project).sort((a, b) => b.fixes - a.fixes);
         const others = people.filter((p) => !known.includes(p));
         return [
           {
@@ -47,11 +48,11 @@ export function BugForm({ bug, data, onClose, onSave }) {
           manages ? {
             title: 'Plan',
             fields: [
-              { name: 'assignee', label: 'Who fixes it', options: [['', 'Nobody yet'], ...known.map((p) => [p._id, p.employeeName]), ...others.map((p) => [p._id, `${p.employeeName} (not on this project)`])] },
+              { name: 'assignee', label: 'Who fixes it', options: [['', 'Nobody yet'], ...known.map((p) => [p._id, `${p.employeeName}${p.designation ? `, ${p.designation}` : ''}`]), ...others.map((p) => [p._id, `${p.employeeName} (not on this project)`])] },
               { name: 'due', label: 'By when', type: 'date', optional: true },
               { name: 'priority', label: 'Priority', wide: true, options: [...(bug._id ? [] : [['', 'By how bad it is']]), ...PRIORITIES], hint: 'How bad a bug is, and how soon it is fixed, are not always the same' },
             ],
-          } : !bug._id && { fields: [{ name: 'take', wide: true, render: (f, set) => <label className="flex items-center gap-2.5"><input type="checkbox" className="h-4 w-4" checked={f.take} onChange={(e) => set({ take: e.target.checked })} /> I will fix it myself</label> }] },
+          } : !bug._id && data.canFix && { fields: [{ name: 'take', wide: true, render: (f, set) => <label className="flex items-center gap-2.5"><input type="checkbox" className="h-4 w-4" checked={f.take} onChange={(e) => set({ take: e.target.checked })} /> I will fix it myself</label> }] },
         ].filter(Boolean);
       }}
     />
@@ -153,7 +154,7 @@ export default function BugsPanel() {
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
           <SearchInput value={query} onChange={setQuery} placeholder="Search bugs" />
           {data.projects.length > 1 && <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="input w-auto max-w-full"><option value="">All projects</option>{data.projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>}
-          <div className="max-w-full overflow-x-auto"><Segmented label="Which bugs" items={data.manages ? SHOW.filter(([k]) => k !== 'mine') : SHOW} value={show} onChange={setShow} /></div>
+          <div className="max-w-full overflow-x-auto"><Segmented label="Which bugs" items={data.manages ? SHOW.filter(([k]) => k !== 'mine') : data.canFix ? SHOW : SHOW.filter(([k]) => k !== 'mine' || data.bugs.some((b) => b.mine))} value={show} onChange={setShow} /></div>
         </div>
         <DataTable
           label="Bugs"

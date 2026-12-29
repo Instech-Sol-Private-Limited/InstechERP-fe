@@ -6,11 +6,11 @@ import { ROLE_LABELS } from '../../../lib/nav';
 import { canSeeSalaries, runsHr } from '../../../lib/roles';
 import { localToday } from '../../../lib/people';
 
-const blankOpening = { title: '', department: '', manager: '', positions: 1, employmentType: 'full_time', location: '', reason: 'new_role', why: '', description: '', criteria: 'Technical skills\nProblem solving\nCommunication\nOwnership', neededBy: '', salaryMin: '', salaryMax: '' };
+const blankOpening = { title: '', designation: '', department: '', manager: '', positions: 1, employmentType: 'full_time', location: '', reason: 'new_role', why: '', description: '', criteria: 'Technical skills\nProblem solving\nCommunication\nOwnership', neededBy: '', salaryMin: '', salaryMax: '' };
 
 export function OpeningForm({ opening, options, user, onClose, onSave }) {
   const isHr = runsHr(user);
-  const initial = { ...blankOpening, ...opening, manager: opening.manager?._id || opening.manager || '', criteria: opening.criteria ? opening.criteria.join('\n') : blankOpening.criteria, salaryMin: opening.salaryMin ?? '', salaryMax: opening.salaryMax ?? '' };
+  const initial = { ...blankOpening, ...opening, manager: opening.manager?._id || opening.manager || '', designation: opening.designation?._id || opening.designation || '', criteria: opening.criteria ? opening.criteria.join('\n') : blankOpening.criteria, salaryMin: opening.salaryMin ?? '', salaryMax: opening.salaryMax ?? '' };
   const save = (form) => {
     const data = Object.fromEntries(Object.keys(blankOpening).map((k) => [k, form[k]]));
     data.criteria = form.criteria.split('\n').map((c) => c.trim()).filter(Boolean);
@@ -29,10 +29,15 @@ export function OpeningForm({ opening, options, user, onClose, onSave }) {
       initial={initial}
       onClose={onClose}
       onSave={save}
+      derive={(patch, form) => {
+        const d = options.designations.find((x) => x._id === patch.designation);
+        return d ? { title: form.title || d.name, department: d.department || form.department } : null;
+      }}
       sections={[
         {
           title: 'The job',
           fields: [
+            { name: 'designation', label: 'Designation', wide: true, options: [['', 'Choose later'], ...options.designations.map((d) => [d._id, d.name])], hint: 'Whoever is hired gets the login that belongs to it' },
             { name: 'title', label: 'Job title', required: true, wide: true, maxLength: 90, placeholder: 'React developer' },
             { name: 'department', label: 'Department', list: 'hiring-departments', required: true, maxLength: 80 },
             isHr && { name: 'manager', label: 'Manager', options: [['', 'Choose later'], ...options.managers.map((m) => [m._id, `${m.name}, ${ROLE_LABELS[m.role]}`])] },

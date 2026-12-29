@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Copy, Download, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Copy, Download, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { attendanceDevicesAPI, deviceEventsUrl, employeesAPI } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { hasFullAccess } from '../../lib/roles';
 import { errorText, formatMoment } from '../../lib/people';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
-import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader } from '../ui';
+import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader } from '../ui';
 
 function Setup({ device, onClose }) {
   const address = deviceEventsUrl(device.key);
@@ -73,9 +75,10 @@ function StoredRecords() {
 
 export default function DevicesPanel() {
   const confirm = useConfirm();
+  const canSetUp = hasFullAccess(useAuth().user); // HR only matches people to the devices
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [setup, setSetup] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -106,7 +109,13 @@ export default function DevicesPanel() {
       setSaving(false);
     }
   };
-  const create = async (form) => {
+  const save = async (form) => {
+    if (editing._id) {
+      await attendanceDevicesAPI.update(editing._id, form);
+      toast.success('Device saved');
+      load();
+      return;
+    }
     const res = await attendanceDevicesAPI.create(form);
     toast.success('Device added');
     setSetup(res.data.data);
@@ -120,12 +129,25 @@ export default function DevicesPanel() {
   const remove = async (d) => {
     if (await confirm({ title: `Remove ${d.name}?`, body: 'Its new punches no longer reach the ERP. Attendance already recorded stays.', action: 'Remove' })) run(() => attendanceDevicesAPI.delete(d._id), 'Device removed');
   };
-  const add = <button type="button" onClick={() => setAdding(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add device</button>;
+  const add = canSetUp && <button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add device</button>;
 
   return (
     <>
       <PageHeader title="Attendance devices" description="Hikvision devices that send punches to the ERP. They keep working with Hik-Connect as before" actions={add} />
-      {adding && <RecordForm title="Add device" submitLabel="Add device" initial={{ name: '' }} sections={[{ fields: [{ name: 'name', label: 'Device name', required: true, maxLength: 60, wide: true, placeholder: 'Main entrance', hint: 'You get the address to enter on the device next' }] }]} onSave={create} onClose={() => setAdding(false)} />}
+      {editing && (
+        <RecordForm
+          title={editing._id ? `Edit ${editing.name}` : 'Add device'}
+          submitLabel={editing._id ? 'Save changes' : 'Add device'}
+          initial={{ name: editing.name || '', location: editing.location || '', active: editing.active !== false }}
+          sections={[{ fields: [
+            { name: 'name', label: 'Device name', required: true, maxLength: 60, wide: true, placeholder: 'Main entrance', hint: editing._id ? undefined : 'You get the address to enter on the device next' },
+            { name: 'location', label: 'Where it is', optional: true, maxLength: 120, wide: true, placeholder: 'Ground floor, next to the reception' },
+            editing._id && { name: 'active', wide: true, render: (form, set) => <label className="flex items-start gap-2.5"><input type="checkbox" className="mt-0.5" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /><span>Use this device<span className="block text-[13px] text-ink-3">When it is off, the ERP refuses its punches</span></span></label> },
+          ] }]}
+          onSave={save}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {failed ? (
         <LoadError what="attendance devices" onRetry={load} />
       ) : (
@@ -135,26 +157,28 @@ export default function DevicesPanel() {
             {!data ? (
               <Loading />
             ) : !data.devices.length ? (
-              <Empty title="No devices yet" action={add}>Until you add one, employees check in from their portal.</Empty>
+              <Empty title="No devices yet" action={add}>Until there is one, employees check in from their portal.{!canSetUp && ' The Operations Manager or the Super Admin adds devices.'}</Empty>
             ) : (
               <ul className="divide-y divide-line">
                 {data.devices.map((d) => (
                   <li key={d._id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                     <div>
-                      <p className="font-medium">{d.name}</p>
+                      <p className="flex flex-wrap items-center gap-2"><span className="font-medium">{d.name}</span>{d.active === false && <Badge tone="warn">Turned off</Badge>}</p>
+                      {d.location && <p className="text-ink-2">{d.location}</p>}
                       <p className="text-ink-2">{d.lastSeenAt ? `Last heard from ${formatMoment(d.lastSeenAt)}` : 'Not connected yet'}</p>
                       <p className="text-[13px] text-ink-3">{d.lastPunchAt ? `Last punch ${formatMoment(d.lastPunchAt)}` : 'No punches yet'}{d.syncedUntil && `. Stored records fetched ${formatMoment(d.syncedUntil)}`}</p>
                     </div>
-                    <div className="flex items-center gap-1">
+                    {canSetUp && <div className="flex items-center gap-1">
                       <button type="button" disabled={saving} onClick={() => replaceKey(d)} className="btn-quiet btn-sm"><KeyRound size={16} strokeWidth={1.5} /> New address</button>
+                      <IconButton icon={Pencil} label={`Edit ${d.name}`} disabled={saving} onClick={() => setEditing(d)} />
                       <IconButton icon={Trash2} label={`Remove ${d.name}`} disabled={saving} onClick={() => remove(d)} />
-                    </div>
+                    </div>}
                   </li>
                 ))}
               </ul>
             )}
           </Card>
-          {!!data?.devices.length && <StoredRecords />}
+          {canSetUp && !!data?.devices.length && <StoredRecords />}
           {!!data?.people.length && (
             <Card title="People to match" description="They punched but are not linked to an employee. Earlier punches are added once you choose who they are" flush>
               <DataTable

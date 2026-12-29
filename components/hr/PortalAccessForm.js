@@ -6,30 +6,34 @@ import { ROLE_LABELS } from '../../lib/nav';
 import { PORTAL_ROLES } from '../../lib/roles';
 import RecordForm from '../RecordForm';
 
-export default function PortalAccessForm({ employee, onClose, onSaved }) {
+// The password is made by the server and shown once, so nobody has to think one up.
+export default function PortalAccessForm({ employee, onClose, onSaved, onLogin }) {
   const account = employee.portalAccount;
   // People in a team usually have that team's role.
   const suggested = { project_manager: 'developer', bd_manager: 'bd' }[employee.manager?.role] || 'employee';
-  const save = async ({ email, password, status, role }) => {
-    await employeesAPI.portalAccount(employee._id, { email, role, ...(password && { password }), ...(account && { status }) });
-    toast.success(account ? 'Portal access updated' : 'Portal login created');
+  const fixed = !!employee.designationRef;
+  const save = async ({ email, status, role, newPassword }) => {
+    const res = await employeesAPI.portalAccount(employee._id, { email, ...(!fixed && { role }), ...(account && { status, newPassword }) });
+    const login = res.data.data;
+    if (login.state === 'changed') toast.success('Portal access updated');
+    else onLogin(employee.employeeName, login);
     onSaved();
   };
   return (
     <RecordForm
       title={`Portal access for ${employee.employeeName}`}
-      description="They sign in to see their own attendance, leave and work"
+      description={fixed ? `Signs in as ${employee.designation}` : 'They sign in to see their own attendance, leave and work'}
       submitLabel={account ? 'Save changes' : 'Create login'}
-      initial={{ email: account?.email || employee.email || '', password: '', status: account?.status || 'active', role: account?.role || suggested }}
+      initial={{ email: account?.email || employee.email || '', newPassword: false, status: account?.status || 'active', role: account?.role || suggested }}
       onClose={onClose}
       onSave={save}
       sections={[
         {
           fields: [
-            { name: 'role', label: 'Role', options: PORTAL_ROLES.map((r) => [r, ROLE_LABELS[r]]), wide: true },
-            { name: 'email', label: 'Sign-in email', type: 'email', required: true, wide: true },
-            { name: 'password', label: account ? 'New password' : 'Temporary password', optional: !!account, required: !account, minLength: 6, autoComplete: 'off', wide: true, hint: 'At least 6 characters. Share it with them yourself; it is not emailed' },
+            !fixed && { name: 'role', label: 'Role', options: PORTAL_ROLES.map((r) => [r, ROLE_LABELS[r]]), wide: true, hint: 'Choose a designation on their record to set this for them' },
+            { name: 'email', label: 'Sign-in email', type: 'email', required: true, wide: true, hint: account ? undefined : 'You get a one-time password to give them' },
             account && { name: 'status', label: 'Access', options: [['active', 'Can sign in'], ['disabled', 'Turned off']], wide: true },
+            account && { name: 'newPassword', wide: true, render: (form, set) => <label className="flex items-start gap-2.5"><input type="checkbox" className="mt-0.5" checked={form.newPassword} onChange={(e) => set({ newPassword: e.target.checked })} /><span>Make a new one-time password<span className="block text-[13px] text-ink-3">For somebody who forgot theirs, or whose first one ran out. The old one stops working</span></span></label> },
           ],
         },
       ]}
