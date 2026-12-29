@@ -65,7 +65,7 @@ function StoredRecords() {
       <ol className="max-w-2xl list-decimal space-y-2 pl-5 text-ink-2">
         <li>Use a computer on the same network as the device, with Node.js 18 or newer.</li>
         <li>In the folder with the program, run <Code>node attendance-sync.mjs</Code></li>
-        <li>Enter the device&apos;s IP address, its admin user name and password, and the full address you got when you added the device here. The password only goes to the device.</li>
+        <li>Enter the full address you got when you added the device here, then the device&apos;s IP address, its admin user name and its password. The password only goes to the device.</li>
         <li>To keep fetching while that computer is on, run <Code>node attendance-sync.mjs --every 15</Code>. This also works for a device without HTTP Listening.</li>
       </ol>
       <p className="mt-4 text-[13px] text-ink-3">If you no longer have the full address, choose New address on the device above. Then update HTTP Listening on the device too, if you use it.</p>
