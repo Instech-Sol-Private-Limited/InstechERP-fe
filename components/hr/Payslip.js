@@ -3,10 +3,8 @@
 import { useEffect } from 'react';
 import { formatMoney } from '../../lib/currency';
 import { formatMonth, shortDate } from '../../lib/people';
+import { EARNED, TAKEN, correctionLines } from '../../lib/payslip';
 import Printable, { printAs } from '../Printable';
-
-const EARNED = [['baseSalary', 'Base salary'], ['allowance', 'Allowance'], ['bonus', 'Bonus'], ['overtime', 'Overtime']];
-const TAKEN = [['deductions', 'Unpaid days and other deductions'], ['tax', 'Income tax'], ['eobi', 'EOBI'], ['advance', 'Advance'], ['loanDeduction', 'Loan']];
 
 // Opens the print window for one salary, then closes itself.
 export default function Payslip({ salary: p, company = {}, onDone }) {
@@ -37,6 +35,7 @@ export default function Payslip({ salary: p, company = {}, onDone }) {
         </dl>
         <div className="mt-8 grid grid-cols-2 gap-12">{part('Earned', EARNED)}{part('Taken off', TAKEN)}</div>
         <div className="mt-4 flex justify-between border-t-2 border-ink pt-3 text-base font-medium"><span>Net salary</span><span>{money(p.netSalary)}</span></div>
+        {correctionLines(p).map((t) => <p key={t} className="mt-3 text-ink-3">{t}</p>)}
         {p.eobiEmployer > 0 && <p className="mt-3 text-ink-3">The company also paid {money(p.eobiEmployer)} to EOBI for you.</p>}
       </article>
     </Printable>

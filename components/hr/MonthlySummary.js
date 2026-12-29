@@ -17,6 +17,7 @@ const COLUMNS = [
   ['absentDays', 'Absent'],
   ['noRecordDays', 'No record'],
   ['missingCheckOuts', 'No check-out'],
+  ['correctedDays', 'Corrected'],
 ];
 const hours = (minutes) => (minutes === null ? '' : (minutes / 60).toFixed(2));
 

@@ -8,7 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
 import Brand from './Brand';
 import ChoosePassword from './ChoosePassword';
-import { approvalsAPI, mailAPI, tasksAPI } from '../lib/api';
+import { approvalsAPI, mailAPI, requestsAPI, tasksAPI } from '../lib/api';
 import { isPortalUser } from '../lib/roles';
 import CommandSearch from './CommandSearch';
 import CurrencyViewToggle from './CurrencyViewToggle';
@@ -29,13 +29,17 @@ function useWaiting(user, pathname) {
     const tasks = () => tasksAPI.count().then((res) => set('/tasks', res.data.data.open)).catch(() => {});
     const approvals = () => approves && approvalsAPI.count().then((res) => set('/dashboard/approvals', res.data.data.waiting)).catch(() => {});
     const mail = () => mailAPI.count().then((res) => set('/email', res.data.data.unread)).catch(() => {});
+    const requests = () => requestsAPI.count().then(({ data: { data: n } }) => { set('/portal?tab=requests', n.mine); set('/hr?tab=asks', n.hr); set('/accounts?tab=asks', n.accounts); }).catch(() => {});
     tasks();
     approvals();
+    requests();
     mail();
+    window.addEventListener('requests-changed', requests);
     window.addEventListener('tasks-changed', tasks);
     window.addEventListener('approvals-changed', approvals);
     window.addEventListener('mail-changed', mail);
     return () => {
+      window.removeEventListener('requests-changed', requests);
       window.removeEventListener('tasks-changed', tasks);
       window.removeEventListener('approvals-changed', approvals);
       window.removeEventListener('mail-changed', mail);
@@ -126,12 +130,13 @@ function MobileMenu({ onClose, ...props }) {
 }
 
 // Employees mostly use a phone, so the first five sections stay within reach of a thumb. The menu has them all.
-function BottomNav({ groups, activeHref }) {
+function BottomNav({ groups, activeHref, waiting }) {
   return (
     <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       {groups.flatMap((g) => g.items).slice(0, 5).map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} aria-current={href === activeHref ? 'page' : undefined} className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${href === activeHref ? 'font-medium text-brand' : 'text-ink-3'}`}>
+        <Link key={href} href={href} aria-current={href === activeHref ? 'page' : undefined} className={`relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${href === activeHref ? 'font-medium text-brand' : 'text-ink-3'}`}>
           <Icon size={18} strokeWidth={1.5} /> {label}
+          {waiting[href] > 0 && <span className="absolute left-1/2 top-1.5 ml-1.5 rounded-md bg-brand px-1 text-[11px] font-medium leading-4 text-white">{waiting[href]}<span className="sr-only"> waiting</span></span>}
         </Link>
       ))}
     </nav>
@@ -204,7 +209,7 @@ function Shell({ children }) {
           {allowed ? children : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
         </main>
       </div>
-      {isEmployee && <BottomNav groups={groups} activeHref={activeHref} />}
+      {isEmployee && <BottomNav groups={groups} activeHref={activeHref} waiting={waiting} />}
     </div>
   );
 }
