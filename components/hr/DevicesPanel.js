@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Copy, Download, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { attendanceDevicesAPI, deviceEventsUrl, employeesAPI } from '../../lib/api';
 import { errorText, formatMoment } from '../../lib/people';
 import { useConfirm } from '../Confirm';
@@ -10,13 +10,15 @@ import RecordForm from '../RecordForm';
 import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader } from '../ui';
 
 function Setup({ device, onClose }) {
-  const url = new URL(deviceEventsUrl(device.key));
+  const address = deviceEventsUrl(device.key);
+  const url = new URL(address);
   const secure = url.protocol === 'https:';
   const values = [
     ['Server address', url.hostname],
     ['URL', url.pathname],
     ['Port', url.port || (secure ? '443' : '80')],
     ['Protocol', secure ? 'HTTPS' : 'HTTP'],
+    ['Full address', address],
   ];
   const copy = async (text) => {
     try {
@@ -27,7 +29,7 @@ function Setup({ device, onClose }) {
     }
   };
   return (
-    <Card title={`Connect ${device.name}`} description="The URL is only shown now. Anyone who has it can send punches, so keep it private">
+    <Card title={`Connect ${device.name}`} description="The address is only shown now. Anyone who has it can send punches, so keep it private. The full address is for fetching stored records, below">
       <ol className="max-w-2xl list-decimal space-y-2 pl-5 text-ink-2">
         <li>On the same network as the device, open its IP address in a browser and sign in as its admin.</li>
         <li>Go to Configuration, Network, Network Service, HTTP(S), and find HTTP Listening.</li>
@@ -44,6 +46,27 @@ function Setup({ device, onClose }) {
         ))}
       </dl>
       <div className="mt-5"><button type="button" onClick={onClose} className="btn-primary">Done</button></div>
+    </Card>
+  );
+}
+
+const Code = ({ children }) => <code className="break-all rounded bg-ink/5 px-1.5 py-0.5 text-[13px] text-ink">{children}</code>;
+
+// The server cannot reach a device inside the office, so a small program there brings the records over.
+function StoredRecords() {
+  return (
+    <Card
+      title="Fetch the records stored on a device"
+      description="Brings in earlier attendance, and any scans the ERP missed. They then show in timesheets and monthly summaries"
+      action={<a href="/attendance-sync.mjs" download className="btn-secondary"><Download size={16} strokeWidth={1.5} /> Download sync program</a>}
+    >
+      <ol className="max-w-2xl list-decimal space-y-2 pl-5 text-ink-2">
+        <li>Use a computer on the same network as the device, with Node.js 18 or newer.</li>
+        <li>In the folder with the program, run <Code>node attendance-sync.mjs</Code></li>
+        <li>Enter the device&apos;s IP address, its admin user name and password, and the full address you got when you added the device here. The password only goes to the device.</li>
+        <li>To keep fetching while that computer is on, run <Code>node attendance-sync.mjs --every 15</Code>. This also works for a device without HTTP Listening.</li>
+      </ol>
+      <p className="mt-4 text-[13px] text-ink-3">If you no longer have the full address, choose New address on the device above. Then update HTTP Listening on the device too, if you use it.</p>
     </Card>
   );
 }
@@ -120,7 +143,7 @@ export default function DevicesPanel() {
                     <div>
                       <p className="font-medium">{d.name}</p>
                       <p className="text-ink-2">{d.lastSeenAt ? `Last heard from ${formatMoment(d.lastSeenAt)}` : 'Not connected yet'}</p>
-                      <p className="text-[13px] text-ink-3">{d.lastPunchAt ? `Last punch ${formatMoment(d.lastPunchAt)}` : 'No punches yet'}</p>
+                      <p className="text-[13px] text-ink-3">{d.lastPunchAt ? `Last punch ${formatMoment(d.lastPunchAt)}` : 'No punches yet'}{d.syncedUntil && `. Stored records fetched ${formatMoment(d.syncedUntil)}`}</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <button type="button" disabled={saving} onClick={() => replaceKey(d)} className="btn-quiet btn-sm"><KeyRound size={16} strokeWidth={1.5} /> New address</button>
@@ -131,6 +154,7 @@ export default function DevicesPanel() {
               </ul>
             )}
           </Card>
+          {!!data?.devices.length && <StoredRecords />}
           {!!data?.people.length && (
             <Card title="People to match" description="They punched but are not linked to an employee. Earlier punches are added once you choose who they are" flush>
               <DataTable

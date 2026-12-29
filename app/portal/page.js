@@ -5,6 +5,7 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { LogIn, LogOut, Plus } from 'lucide-react';
 import { policiesAPI, portalAPI } from '../../lib/api';
+import { currentPosition } from '../../lib/location';
 import { useTab } from '../../hooks/useTab';
 import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, plural, shiftDays, shiftHours, thisMonth } from '../../lib/people';
 import { useConfirm } from '../../components/Confirm';
@@ -26,11 +27,11 @@ function TodayCard({ overview, onChange }) {
   const act = async (call, message) => {
     setBusy(true);
     try {
-      await call();
+      await call(overview.needsLocation ? await currentPosition() : undefined);
       toast.success(message);
       await onChange();
     } catch (err) {
-      toast.error(errorText(err, 'Could not update attendance'));
+      toast.error(errorText(err, err.response ? 'Could not update attendance' : err.message));
     } finally {
       setBusy(false);
     }
@@ -55,6 +56,7 @@ function TodayCard({ overview, onChange }) {
         {canOut && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkOut, 'Checked out')} className="btn h-12 w-full bg-paper px-6 text-base text-ink hover:bg-white focus-visible:ring-offset-ink sm:w-auto"><LogOut size={18} strokeWidth={1.5} /> Check out</button>}
       </div>
       {row?.status === 'late' && row.lateMinutes > 0 && <p className="mt-4 text-paper/70">You checked in {formatMinutes(row.lateMinutes)} after your shift started.</p>}
+      {overview.needsLocation && (canIn || canOut) && <p className="mt-4 text-[13px] text-paper/70">You need to be at the office. Your browser asks for your location, which is checked and not saved.</p>}
       {overview.usesDevice && <p className="mt-4 text-[13px] text-paper/70">Your times come from the attendance device. Checked out shows your latest scan.</p>}
     </section>
   );

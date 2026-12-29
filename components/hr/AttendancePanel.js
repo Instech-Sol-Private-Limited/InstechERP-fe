@@ -5,7 +5,10 @@ import toast from 'react-hot-toast';
 import { attendanceAPI, employeesAPI } from '../../lib/api';
 import { ATTENDANCE_STATUSES, errorText, formatDay, formatTime, localToday } from '../../lib/people';
 import { Card, DataTable, Empty, LoadError, Loading, PageHeader, Person, SearchInput, Tabs } from '../ui';
+import { useAuth } from '../../contexts/AuthContext';
+import { runsHr } from '../../lib/roles';
 import MonthlySummary from './MonthlySummary';
+import OfficeLocation from './OfficeLocation';
 
 function Day() {
   const [date, setDate] = useState(localToday());
@@ -82,12 +85,15 @@ function Day() {
 }
 
 export default function AttendancePanel() {
+  const { user } = useAuth();
   const [view, setView] = useState('day');
   return (
     <>
       <PageHeader title="Attendance" description="Times come from the attendance device or the employee portal. You can mark or correct anyone" />
-      <Tabs className="mb-6" label="Attendance views" value={view} onChange={setView} items={[['day', 'By day'], ['month', 'By month']]} />
-      {view === 'day' ? <Day /> : <MonthlySummary />}
+      <Tabs className="mb-6" label="Attendance views" value={view} onChange={setView} items={[['day', 'By day'], ['month', 'By month'], ['office', 'Office location']]} />
+      {view === 'day' && <Day />}
+      {view === 'month' && <MonthlySummary />}
+      {view === 'office' && <OfficeLocation canEdit={runsHr(user)} />}
     </>
   );
 }
