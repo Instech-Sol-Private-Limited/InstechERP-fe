@@ -1,0 +1,170 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { expensesAPI } from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
+import { useAddParam } from '../hooks/useTab';
+import { useMoney } from '../hooks/useMoney';
+import { canSeeSalaries } from '../lib/roles';
+import { errorText, formatMonth, localToday, sentence, shortDate, thisMonth, toDateInput } from '../lib/people';
+import { useConfirm } from './Confirm';
+import MonthPicker from './MonthPicker';
+import RecordForm from './RecordForm';
+import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, SearchInput, Segmented, StatusBadge } from './ui';
+
+const CATEGORIES = ['software', 'office', 'salary', 'marketing', 'internet', 'equipment', 'tax', 'travel', 'utilities', 'rent', 'maintenance', 'other'];
+const blank = () => ({ title: '', category: 'office', amount: '', currency: 'PKR', date: localToday(), paidBy: '', paymentMethod: 'Bank Transfer', vendor: '', status: 'paid', note: '' });
+
+// The one place to add, find and correct expenses. `children` sits between the title and the list.
+export default function ExpensesPanel({ description, onChanged, children }) {
+  const { user } = useAuth();
+  const confirm = useConfirm();
+  const categories = CATEGORIES.filter((c) => canSeeSalaries(user) || c !== 'salary');
+  const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [rate, setRate] = useState();
+  const [month, setMonth] = useState(thisMonth());
+  const [period, setPeriod] = useState('month');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [status, setStatus] = useState('');
+  const [editing, setEditing] = useState(null);
+  const money = useMoney(rate);
+  useAddParam(() => setEditing(blank()));
+
+  const wanted = useRef();
+  const load = useCallback(async () => {
+    const key = period === 'month' ? month : 'all';
+    wanted.current = key;
+    setFailed(false);
+    try {
+      const { data } = await expensesAPI.list({ month: period === 'month' ? month : undefined, limit: 1000 });
+      if (wanted.current !== key) return;
+      setRate(data.currencySettings?.usdToPkrRate);
+      setRows(data.data || []);
+    } catch {
+      setFailed(true);
+    }
+  }, [month, period]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const shown = useMemo(
+    () => (rows || []).filter((e) => (!category || e.category === category) && (!status || e.status === status) && `${e.title} ${e.vendor} ${e.note || ''} ${e.paidBy}`.toLowerCase().includes(query.trim().toLowerCase())),
+    [rows, category, status, query],
+  );
+  const total = shown.reduce((s, e) => s + Number(e.amountPKR ?? e.amount ?? 0), 0);
+  const changed = () => {
+    load();
+    onChanged?.();
+  };
+
+  const save = async (form) => {
+    const data = Object.fromEntries(Object.keys(blank()).map((k) => [k, form[k] ?? '']));
+    if (form._id) await expensesAPI.update(form._id, data);
+    else await expensesAPI.create(data);
+    toast.success(form._id ? 'Expense updated' : 'Expense added');
+    changed();
+  };
+  const remove = async (e) => {
+    if (!(await confirm({ title: `Delete ${e.title}?`, body: `This removes ${money.text(e.amount, e.currency)} from your records.` }))) return;
+    try {
+      await expensesAPI.delete(e._id);
+      toast.success('Expense deleted');
+      changed();
+    } catch (err) {
+      toast.error(errorText(err, 'Could not delete the expense'));
+    }
+  };
+  const add = <button type="button" onClick={() => setEditing(blank())} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add expense</button>;
+
+  return (
+    <>
+      <PageHeader title="Expenses" description={description} actions={add} />
+      {editing && (
+        <RecordForm
+          title={editing._id ? 'Edit expense' : 'Add expense'}
+          submitLabel={editing._id ? 'Save changes' : 'Add expense'}
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onSave={save}
+          sections={[
+            {
+              fields: [
+                { name: 'title', label: 'What was it for', required: true, wide: true, maxLength: 120, placeholder: 'Office rent' },
+                { name: 'amount', label: 'Amount', type: 'number', required: true },
+                { name: 'currency', label: 'Currency', options: [['PKR', 'PKR'], ['USD', 'USD']] },
+                { name: 'category', label: 'Category', options: categories.map((c) => [c, sentence(c)]) },
+                { name: 'date', label: 'Date', type: 'date', required: true },
+                { name: 'status', label: 'Status', options: [['paid', 'Paid'], ['pending', 'Pending']] },
+                { name: 'paymentMethod', label: 'Payment method' },
+              ],
+            },
+            {
+              title: 'Details',
+              fields: [
+                { name: 'vendor', label: 'Paid to', optional: true, placeholder: 'Shop or supplier' },
+                { name: 'paidBy', label: 'Paid by', optional: true, placeholder: 'Who paid' },
+                { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 300 },
+              ],
+            },
+          ]}
+        />
+      )}
+      <div className="space-y-6">
+        {children}
+        {failed ? (
+          <LoadError what="expenses" onRetry={load} />
+        ) : (
+          <Card flush>
+            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+              <SearchInput value={query} onChange={setQuery} placeholder="Search expenses" className="sm:w-56" />
+              <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="input w-auto flex-1 sm:flex-none">
+                <option value="">All categories</option>
+                {categories.map((c) => <option key={c} value={c}>{sentence(c)}</option>)}
+              </select>
+              <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="input w-auto flex-1 sm:flex-none">
+                <option value="">Paid and pending</option>
+                <option value="paid">Paid</option>
+                <option value="pending">Pending</option>
+              </select>
+              <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+                <Segmented label="Period" value={period} onChange={setPeriod} items={[['month', 'Month'], ['all', 'All time']]} />
+                {period === 'month' && <MonthPicker value={month} onChange={setMonth} />}
+              </div>
+            </div>
+            {!rows ? (
+              <Loading />
+            ) : (
+              <>
+                <DataTable
+                  label="Expenses"
+                  rows={shown}
+                  columns={[
+                    { label: 'Expense', cell: (e) => <span className="block min-w-0"><span className="block font-medium">{e.title}</span><span className="text-[13px] text-ink-3">{e.vendor || 'No supplier'}</span></span> },
+                    { label: 'Category', cell: (e) => sentence(e.category) },
+                    { label: 'Date', cell: (e) => <span className="whitespace-nowrap">{shortDate(e.date)}</span> },
+                    { label: 'Paid by', cell: (e) => <span>{e.paidBy || '—'}{e.paymentMethod && <span className="block text-[13px] text-ink-3">{e.paymentMethod}</span>}</span> },
+                    { label: 'Status', cell: (e) => <StatusBadge status={e.status} /> },
+                    { label: 'Amount', right: true, cell: (e) => <span className="font-medium text-ink">{money.show(e.amount, e.currency || 'PKR')}</span> },
+                  ]}
+                  actions={(e) => (
+                    <>
+                      <IconButton icon={Pencil} label={`Edit ${e.title}`} onClick={() => setEditing({ ...blank(), ...e, date: toDateInput(e.date) || localToday() })} />
+                      <IconButton icon={Trash2} label={`Delete ${e.title}`} onClick={() => remove(e)} />
+                    </>
+                  )}
+                  empty={<Empty title={rows.length ? 'No expenses match' : `No expenses ${period === 'month' ? `in ${formatMonth(month)}` : 'yet'}`} action={!rows.length && add}>{rows.length ? 'Try another word, category or status.' : 'Add rent, software, bills and anything else you pay for.'}</Empty>}
+                />
+                {!!shown.length && <div className="flex items-start justify-between border-t border-line bg-canvas px-4 py-3"><span className="text-ink-2">Total of {shown.length}</span><span className="text-right font-medium">{money.show(total, 'PKR')}</span></div>}
+              </>
+            )}
+          </Card>
+        )}
+      </div>
+    </>
+  );
+}

@@ -1,271 +1,151 @@
-"use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { format } from "date-fns";
-import toast from "react-hot-toast";
-import {
-  ArrowLeft,
-  Briefcase,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  DollarSign,
-  Edit3,
-  ExternalLink,
-  Plus,
-  Save,
-  ShieldCheck,
-  Trash2,
-  UserCheck,
-  Users,
-  X,
-} from "lucide-react";
-import { paymentsAPI, projectsAPI } from "../../../../lib/api";
-import { useAuth } from "../../../../contexts/AuthContext";
-import { canManageProjects } from "../../../../lib/roles";
-import { displayMoney } from "../../../../lib/currency";
-import { useCurrencyView } from "../../../../hooks/useCurrencyView";
-import CurrencyViewToggle from "../../../../components/CurrencyViewToggle";
+'use client';
 
-const statusTone = {
-  active: "bg-emerald-50 text-emerald-700 border-emerald-100",
-  completed: "bg-slate-50 text-slate-600 border-slate-200",
-  paused: "bg-amber-50 text-amber-700 border-amber-100",
-  cancelled: "bg-red-50 text-red-700 border-red-100",
-};
-const healthTone = {
-  on_track: "bg-emerald-50 text-emerald-700 border-emerald-100",
-  at_risk: "bg-amber-50 text-amber-700 border-amber-100",
-  blocked: "bg-red-50 text-red-700 border-red-100",
-  needs_attention: "bg-blue-50 text-blue-700 border-blue-100",
-};
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { paymentsAPI, projectsAPI } from '../../../../lib/api';
+import { useAuth } from '../../../../contexts/AuthContext';
+import { useMoney } from '../../../../hooks/useMoney';
+import { useTab } from '../../../../hooks/useTab';
+import { canManageProjects } from '../../../../lib/roles';
+import { errorText, localToday, plural, shortDate, toDateInput } from '../../../../lib/people';
+import { CURRENCIES, HEALTH, PLATFORMS, PRIORITIES, PROJECT_STATUSES, STAGES, isOverdue, labelOf } from '../../../../lib/projects';
+import { useConfirm } from '../../../../components/Confirm';
+import ManagerPicker from '../../../../components/ManagerPicker';
+import RecordForm, { Field, FieldGrid } from '../../../../components/RecordForm';
+import { Badge, BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, Stat, StatusBadge, Stats, Tabs } from '../../../../components/ui';
 
-function dateText(value) {
-  if (!value) return "Not set";
-  return format(new Date(value), "MMM d, yyyy");
-}
-function toDateInput(value) {
-  if (!value) return "";
-  return new Date(value).toISOString().slice(0, 10);
-}
-function Field({ label, children }) {
-  return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Stat({ icon: Icon, label, value, sub }) {
-  return (
-    <div className="bg-erp-panel card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="text-2xl font-bold text-slate-950 mt-2">{value}</p>
-          {sub && <p className="text-xs text-slate-500 mt-1">{sub}</p>}
-        </div>
-        <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-slate-700">
-          <Icon size={20} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AddPaymentForm({ project, onAdded }) {
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
-    hours: "",
-    amount: "",
-    currency: project.currency || "USD",
-    feeAmount: "",
-    taxAmount: "",
-    status: "received",
-    paymentMethod: "",
-    note: "",
-  });
-  const handle = (e) =>
-    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
-  const calcAmount = () => {
-    if (project.type === "hourly" && form.hours && project.hourlyRate)
-      setForm((f) => ({
-        ...f,
-        amount: (parseFloat(f.hours) * project.hourlyRate).toFixed(2),
-      }));
+function PaymentForm({ project, onClose, onSaved }) {
+  const hourly = project.type === 'hourly';
+  const save = async (form) => {
+    await paymentsAPI.create({
+      projectId: project._id,
+      amount: parseFloat(form.amount),
+      currency: form.currency,
+      feeAmount: form.feeAmount ? parseFloat(form.feeAmount) : undefined,
+      taxAmount: form.taxAmount ? parseFloat(form.taxAmount) : undefined,
+      status: form.status,
+      paymentMethod: form.paymentMethod,
+      date: form.date,
+      note: form.note,
+      ...(hourly && form.hours && { hours: parseFloat(form.hours) }),
+    });
+    toast.success('Payment added');
+    onSaved();
   };
-  const submit = async (e) => {
+  return (
+    <RecordForm
+      title="Add payment"
+      description={project.name}
+      submitLabel="Save payment"
+      onClose={onClose}
+      onSave={save}
+      initial={{ date: localToday(), hours: '', amount: '', currency: project.currency || 'USD', feeAmount: '', taxAmount: '', status: 'received', paymentMethod: '', note: '' }}
+      // Hours times the rate gives the amount; it can still be typed over.
+      derive={(patch) => (hourly && patch.hours && project.hourlyRate ? { amount: (parseFloat(patch.hours) * project.hourlyRate).toFixed(2) } : {})}
+      sections={(form) => [
+        {
+          fields: [
+            hourly && { name: 'hours', label: 'Billable hours', type: 'number', required: true, hint: `Fills in the amount at ${project.hourlyRate} ${project.currency} an hour` },
+            { name: 'amount', label: `Amount (${form.currency})`, type: 'number', required: true },
+            { name: 'currency', label: 'Currency', options: CURRENCIES },
+            { name: 'date', label: 'Date', type: 'date', required: true },
+            { name: 'status', label: 'Status', options: [['received', 'Received'], ['pending', 'Pending']] },
+            { name: 'paymentMethod', label: 'Paid through', optional: true, placeholder: 'Wise, Payoneer, bank' },
+          ],
+        },
+        {
+          title: 'Fee and tax',
+          fields: [
+            { name: 'feeAmount', label: `Platform fee (${form.currency})`, type: 'number', optional: true, hint: `Leave empty to use ${project.serviceFeePercent || 0}%` },
+            { name: 'taxAmount', label: `Tax (${form.currency})`, type: 'number', optional: true, hint: `Leave empty to use ${project.taxPercent || 0}%` },
+            { name: 'note', label: 'Note', wide: true, optional: true, maxLength: 300, placeholder: 'Milestone, week or invoice number' },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
+function DeliveryControls({ project, onSave, saving }) {
+  const [percent, setPercent] = useState(project.completionPercent || 0);
+  useEffect(() => setPercent(project.completionPercent || 0), [project.completionPercent]);
+  const commit = () => Number(percent) !== (project.completionPercent || 0) && onSave({ completionPercent: Number(percent) });
+  const select = (key, label, options, fallback) => (
+    <Field label={label}>
+      <select className="input" disabled={saving} value={project[key] || fallback} onChange={(e) => onSave({ [key]: e.target.value })}>
+        {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </Field>
+  );
+  return (
+    <Card title="Delivery" description="Changes save as you make them">
+      <div className="space-y-4">
+        <label className="block">
+          <span className="mb-2 flex justify-between text-[13px] text-ink-2"><span>Progress</span><span className="font-medium text-ink">{percent}%</span></span>
+          <input type="range" min="0" max="100" disabled={saving} value={percent} onChange={(e) => setPercent(e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} className="w-full" />
+        </label>
+        {select('deliveryStage', 'Stage', STAGES, 'development')}
+        {select('healthStatus', 'Health', HEALTH, 'on_track')}
+        {select('status', 'Status', PROJECT_STATUSES, 'active')}
+      </div>
+    </Card>
+  );
+}
+
+const SETTINGS = ['name', 'clientName', 'deadline', 'priority', 'description', 'currency', 'hourlyRate', 'fixedAmount', 'serviceFeePercent', 'taxPercent'];
+function ProjectSettings({ project, onSave, saving }) {
+  const [form, setForm] = useState(() => ({ ...Object.fromEntries(SETTINGS.map((k) => [k, project[k] ?? ''])), deadline: toDateInput(project.deadline) }));
+  const submit = (e) => {
     e.preventDefault();
-    setLoading(true);
-    try {
-      const payload = {
-        projectId: project._id,
-        amount: parseFloat(form.amount),
-        currency: form.currency,
-        feeAmount: form.feeAmount ? parseFloat(form.feeAmount) : undefined,
-        taxAmount: form.taxAmount ? parseFloat(form.taxAmount) : undefined,
-        status: form.status,
-        paymentMethod: form.paymentMethod,
-        date: form.date,
-        note: form.note,
-      };
-      if (project.type === "hourly" && form.hours)
-        payload.hours = parseFloat(form.hours);
-      await paymentsAPI.create(payload);
-      toast.success("Payment logged");
-      setOpen(false);
-      setForm({
-        date: new Date().toISOString().slice(0, 10),
-        hours: "",
-        amount: "",
-        currency: project.currency || "USD",
-        feeAmount: "",
-        taxAmount: "",
-        status: "received",
-        paymentMethod: "",
-        note: "",
-      });
-      onAdded();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to add payment.");
-    } finally {
-      setLoading(false);
-    }
+    const numbers = Object.fromEntries(['hourlyRate', 'fixedAmount', 'serviceFeePercent', 'taxPercent'].map((k) => [k, Number(form[k] || 0)]));
+    onSave({ ...form, ...numbers, deadline: form.deadline || null });
   };
-  if (!open)
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className="btn-primary inline-flex items-center gap-2"
-      >
-        <Plus size={15} /> Log Payment
-      </button>
-    );
+  const price = project.type === 'hourly' ? { name: 'hourlyRate', label: `Hourly rate (${form.currency})` } : { name: 'fixedAmount', label: `Fixed amount (${form.currency})` };
   return (
-    <form onSubmit={submit} className="card p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-semibold text-slate-950">Log payment</h3>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="btn-ghost px-3 py-2"
-        >
-          <X size={15} />
-        </button>
-      </div>
-      <div className="grid md:grid-cols-3 gap-4">
-        <Field label="Date">
-          <input
-            type="date"
-            name="date"
-            required
-            value={form.date}
-            onChange={handle}
-            className="input-base"
-          />
-        </Field>
-        {project.type === "hourly" && (
-          <Field label="Billable hours">
-            <input
-              type="number"
-              name="hours"
-              value={form.hours}
-              onChange={handle}
-              onBlur={calcAmount}
-              min="0"
-              step="0.25"
-              required
-              className="input-base"
-            />
-          </Field>
-        )}
-        <Field label="Payment Currency">
-          <select
-            name="currency"
-            value={form.currency}
-            onChange={handle}
-            className="input-base"
-          >
-            <option value="USD">USD</option>
-            <option value="PKR">PKR</option>
-          </select>
-        </Field>
-        <Field label={`Amount (${form.currency})`}>
-          <input
-            type="number"
-            name="amount"
-            value={form.amount}
-            onChange={handle}
-            min="0"
-            step="0.01"
-            required
-            className="input-base"
-          />
-        </Field>
-        <Field label={`Fee (${form.currency})`}>
-          <input
-            type="number"
-            name="feeAmount"
-            value={form.feeAmount}
-            onChange={handle}
-            min="0"
-            step="0.01"
-            className="input-base"
-            placeholder={`Default ${project.serviceFeePercent || 0}%`}
-          />
-        </Field>
-        <Field label={`Tax (${form.currency})`}>
-          <input
-            type="number"
-            name="taxAmount"
-            value={form.taxAmount}
-            onChange={handle}
-            min="0"
-            step="0.01"
-            className="input-base"
-            placeholder={`Default ${project.taxPercent || 0}%`}
-          />
-        </Field>
-        <Field label="Status">
-          <select
-            name="status"
-            value={form.status}
-            onChange={handle}
-            className="input-base"
-          >
-            <option value="received">Received</option>
-            <option value="pending">Pending</option>
-          </select>
-        </Field>
-        <Field label="Method">
-          <input
-            name="paymentMethod"
-            value={form.paymentMethod}
-            onChange={handle}
-            className="input-base"
-            placeholder="Wise, Payoneer, Bank"
-          />
-        </Field>
-      </div>
-      <Field label="Note">
-        <input
-          name="note"
-          value={form.note}
-          onChange={handle}
-          className="input-base"
-          placeholder="Milestone, week number or invoice reference"
+    <form onSubmit={submit} className="max-w-3xl">
+      <Card title="Project settings">
+        <FieldGrid
+          form={form}
+          set={(patch) => setForm((f) => ({ ...f, ...patch }))}
+          fields={[
+            { name: 'name', label: 'Project name', required: true, maxLength: 100 },
+            { name: 'clientName', label: 'Client name' },
+            { ...price, type: 'number' },
+            { name: 'currency', label: 'Currency', options: CURRENCIES },
+            { name: 'serviceFeePercent', label: 'Platform fee, %', type: 'number', max: 100 },
+            { name: 'taxPercent', label: 'Tax, %', type: 'number', max: 100 },
+            { name: 'deadline', label: 'Deadline', type: 'date' },
+            { name: 'priority', label: 'Priority', options: PRIORITIES },
+            { name: 'description', label: 'Description', type: 'textarea', wide: true, maxLength: 1000 },
+          ]}
         />
-      </Field>
-      <button disabled={loading} className="btn-primary w-full">
-        {loading ? "Saving..." : "Save Payment"}
-      </button>
+        <div className="mt-5 flex justify-end"><button disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save changes'}</button></div>
+      </Card>
     </form>
+  );
+}
+
+function WorkLog({ logs }) {
+  if (!logs.length) return <Empty title="No work logged yet">Project managers add time and task updates under Time logs. They show up here.</Empty>;
+  return (
+    <ul className="divide-y divide-line border-t border-line">
+      {logs.map((log) => (
+        <li key={log._id} className="px-5 py-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="font-medium">{log.taskTitle}</p>
+              <p className="text-[13px] text-ink-3">{log.employee?.employeeName || log.loggedBy?.name || 'Unassigned'}, {shortDate(log.date)}, {log.hours || 0} h</p>
+            </div>
+            <StatusBadge status={log.status} />
+          </div>
+          {log.taskDetails && <p className="mt-2 max-w-2xl text-ink-2">{log.taskDetails}</p>}
+          {log.blockers && <p className="mt-2 rounded-lg bg-warn-tint px-3 py-2 text-warn">Blocked by: {log.blockers}</p>}
+          {log.deliverableLink && <a href={log.deliverableLink} target="_blank" rel="noreferrer" className="link mt-2 inline-flex items-center gap-1.5">Open deliverable <ExternalLink size={14} strokeWidth={1.5} /></a>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -274,750 +154,165 @@ export default function ProjectDetailPage() {
   const canManage = canManageProjects(user);
   const { id } = useParams();
   const router = useRouter();
+  const confirm = useConfirm();
   const [project, setProject] = useState(null);
   const [payments, setPayments] = useState([]);
   const [managers, setManagers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("overview");
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const rate = project?.exchangeRate || 280;
-  const currency = project?.currency || "USD";
-  const { currencyView } = useCurrencyView();
+  const [adding, setAdding] = useState(false);
+  const [allLogs, setAllLogs] = useState(false);
+  const tabs = [['overview', 'Overview'], ['resources', 'Team'], ['finance', 'Payments'], canManage && ['settings', 'Settings']].filter(Boolean);
+  const [tab, setTab] = useTab(tabs.map(([t]) => t), 'overview');
+  const money = useMoney(project?.exchangeRate);
 
   const load = useCallback(async () => {
+    setFailed(false);
     try {
-      const [pr, pm, mgr] = await Promise.all([
+      const [pr, pay, mgr] = await Promise.all([
         projectsAPI.get(id),
         paymentsAPI.forProject(id),
         projectsAPI.projectManagers().catch(() => ({ data: { data: [] } })),
       ]);
       setProject(pr.data.data);
-      setPayments(pm.data.data || []);
+      setPayments(pay.data.data || []);
       setManagers(mgr.data.data || []);
     } catch (err) {
-      toast.error("Project not found.");
-      router.push("/dashboard/projects");
-    } finally {
-      setLoading(false);
+      if ([400, 404].includes(err.response?.status)) {
+        toast.error('That project no longer exists');
+        router.replace('/dashboard/projects');
+      } else setFailed(true);
     }
   }, [id, router]);
   useEffect(() => {
     load();
   }, [load]);
 
-  const updateProject = async (updates) => {
+  const update = async (updates) => {
     setSaving(true);
     try {
-      const { data } = await projectsAPI.update(id, updates);
-      setProject((p) => ({ ...p, ...data.data }));
-      toast.success("Project updated");
+      await projectsAPI.update(id, updates);
+      toast.success('Saved');
       await load();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Update failed");
+      toast.error(errorText(err, 'Could not save the change'));
     } finally {
       setSaving(false);
     }
   };
-
-  const removePayment = async (paymentId) => {
-    if (!confirm("Delete this payment entry?")) return;
+  const removePayment = async (p) => {
+    if (!(await confirm({ title: 'Delete this payment?', body: `${money.text(p.amount, p.currency)} from ${shortDate(p.date)} will be removed from the project's earnings.` }))) return;
     try {
-      await paymentsAPI.delete(paymentId);
-      toast.success("Payment deleted");
+      await paymentsAPI.delete(p._id);
+      toast.success('Payment deleted');
       load();
-    } catch {
-      toast.error("Failed to delete payment.");
+    } catch (err) {
+      toast.error(errorText(err, 'Could not delete the payment'));
     }
   };
 
-  const taskHoursByResource = useMemo(() => {
+  const hours = useMemo(() => {
     const map = {};
     (project?.timeLogs || []).forEach((l) => {
-      const key = l.employee?.employeeName || l.loggedBy?.name || "Unassigned";
+      const key = l.employee?.employeeName || l.loggedBy?.name || 'Unassigned';
       map[key] = (map[key] || 0) + (Number(l.hours) || 0);
     });
-    return Object.entries(map).map(([name, hours]) => ({ name, hours }));
+    return Object.entries(map).map(([label, value]) => ({ label, value }));
   }, [project]);
 
-  if (loading)
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-2 border-slate-200 border-t-slate-950 rounded-full animate-spin" />
-      </div>
-    );
-  if (!project) return null;
+  if (failed) return <LoadError what="this project" onRetry={load} />;
+  if (!project) return <PageLoading />;
 
-  const progress =
-    project.type === "fixed" && project.fixedAmount > 0
-      ? Math.min((project.totalEarned / project.fixedAmount) * 100, 100)
-      : null;
-  const pmIds = (project.projectManagers || []).map((pm) => pm._id || pm);
+  const currency = project.currency || 'USD';
+  const logs = project.timeLogs || [];
+  const team = project.assignments || [];
+  const pmIds = (project.projectManagers || []).map((m) => m._id || m);
+  const overdue = isOverdue(project);
+  const cell = (p, key) => money.show(p[key] || 0, p.currency || currency);
 
   return (
-    <div className="space-y-7">
-      <Link
-        href="/dashboard/projects"
-        className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-950 text-sm transition-colors"
-      >
-        <ArrowLeft size={15} /> Back to Projects
-      </Link>
+    <>
+      <PageHeader
+        back={{ href: '/dashboard/projects', label: 'Projects' }}
+        title={project.name}
+        description={[project.clientName || 'No client', labelOf(PLATFORMS, project.platform), project.type === 'hourly' ? `${money.text(project.hourlyRate, currency)} an hour` : `${money.text(project.fixedAmount, currency)} fixed`].join(', ')}
+        actions={
+          <>
+            {overdue && <Badge tone="bad" dot>Overdue</Badge>}
+            <StatusBadge status={project.status} />
+            <StatusBadge status={project.healthStatus || 'on_track'} />
+            <button type="button" onClick={() => setAdding(true)} className="btn-primary ml-2"><Plus size={16} strokeWidth={1.5} /> Add payment</button>
+          </>
+        }
+      />
+      {adding && <PaymentForm project={project} onClose={() => setAdding(false)} onSaved={load} />}
+      <div className="space-y-6">
+        <Stats>
+          <Stat label="Net earned" value={money.show(project.netEarned || project.totalEarned, currency)} note={`${money.short(project.totalEarned, currency)} before fees`} />
+          <Stat label="Progress" value={<Blocks value={project.completionPercent} />} note={labelOf(STAGES, project.deliveryStage || 'development')} />
+          <Stat label="Hours worked" value={(project.operationalHours || 0).toFixed(1)} note={`${(project.totalHours || 0).toFixed(1)} billed to the client`} />
+          <Stat label="Deadline" value={project.deadline ? shortDate(project.deadline) : 'Not set'} tone={overdue ? 'bad' : undefined} note={`${labelOf(PRIORITIES, project.priority || 'medium')} priority`} />
+        </Stats>
+        <Tabs items={tabs} value={tab} onChange={setTab} label="Project sections" />
 
-      <section className="bg-erp-panel hero-card p-6 md:p-8">
-        <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-6">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-              <span
-                className={`badge capitalize ${statusTone[project.status]}`}
-              >
-                {project.status}
-              </span>
-              <span
-                className={`badge capitalize ${healthTone[project.healthStatus] || healthTone.on_track}`}
-              >
-                {String(project.healthStatus || "on_track").replace("_", " ")}
-              </span>
-              <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                {String(project.deliveryStage || "development").replace(
-                  "_",
-                  " ",
-                )}
-              </span>
+        {tab === 'overview' && (
+          <div className="grid items-start gap-6 xl:grid-cols-3">
+            <div className="space-y-6 xl:col-span-2">
+              {project.description && <Card title="About"><p className="max-w-2xl whitespace-pre-line text-ink-2">{project.description}</p></Card>}
+              <Card title="Work log" description={logs.length ? plural(logs.length, 'update') : undefined} flush>
+                <WorkLog logs={allLogs ? logs : logs.slice(0, 8)} />
+                {logs.length > 8 && !allLogs && <div className="border-t border-line p-3 text-center"><button type="button" onClick={() => setAllLogs(true)} className="btn-quiet btn-sm">Show all {logs.length}</button></div>}
+              </Card>
             </div>
-            <h1 className="page-title truncate">{project.name}</h1>
-            {project.description && (
-              <p className="page-subtitle">{project.description}</p>
-            )}
-            <div className="flex flex-wrap gap-2 mt-5 text-sm text-slate-500">
-              <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                {project.platform}
-              </span>
-              <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                {project.type}
-              </span>
-              <span className="badge bg-slate-50 text-slate-600 border-slate-200">
-                <CalendarDays size={12} /> {dateText(project.deadline)}
-              </span>
+            <div className="space-y-6">
+              {canManage && <DeliveryControls project={project} onSave={update} saving={saving} />}
+              <Card title="Hours by person"><BarList rows={hours} format={(v) => `${v.toFixed(1)} h`} empty="No hours logged yet" /></Card>
             </div>
           </div>
-          <div className="xl:w-[360px] space-y-3">
-            {/* <CurrencyViewToggle /> */}
-            <div className="card p-4 bg-slate-50/70">
-              <div className="flex items-center justify-between text-sm mb-2">
-                <span className="font-semibold text-slate-950">
-                  Delivery progress
-                </span>
-                <span className="font-mono font-bold">
-                  {project.completionPercent || 0}%
-                </span>
-              </div>
-              <div className="h-2.5 rounded-full bg-white border border-slate-200 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-slate-950"
-                  style={{
-                    width: `${Math.min(project.completionPercent || 0, 100)}%`,
-                  }}
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-                <div>
-                  <p className="font-bold text-slate-950">
-                    {(project.operationalHours || 0).toFixed(1)}
-                  </p>
-                  <p className="text-[11px] text-slate-500">PM hours</p>
-                </div>
-                <div>
-                  <p className="font-bold text-slate-950">
-                    {project.assignments?.length || 0}
-                  </p>
-                  <p className="text-[11px] text-slate-500">resources</p>
-                </div>
-                <div>
-                  <p className="font-bold text-slate-950">
-                    {project.taskUpdateCount || project.timeLogs?.length || 0}
-                  </p>
-                  <p className="text-[11px] text-slate-500">updates</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid md:grid-cols-4 gap-4">
-        <Stat
-          icon={DollarSign}
-          label="Net earned"
-          value={displayMoney(
-            project.netEarned || project.totalEarned,
-            currency,
-            rate,
-            currencyView,
-          )}
-          sub={`Gross ${displayMoney(project.totalEarned, currency, rate, currencyView)}`}
-        />
-        <Stat
-          icon={Clock}
-          label="Billable hours"
-          value={`${(project.totalHours || 0).toFixed(1)}h`}
-          sub="From payment logs"
-        />
-        <Stat
-          icon={Users}
-          label="Resources"
-          value={project.assignments?.length || 0}
-          sub="Active and historical"
-        />
-        <Stat
-          icon={CheckCircle2}
-          label="Task updates"
-          value={project.timeLogs?.length || 0}
-          sub="PM reporting entries"
-        />
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {(canManage
-          ? ["overview", "delivery", "resources", "finance", "settings"]
-          : ["overview", "resources", "finance"]
-        ).map(
-          (t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`module-tab ${tab === t ? "module-tab-active" : "module-tab-idle bg-erp-panel"} capitalize`}
-            >
-              {t}
-            </button>
-          ),
         )}
+
+        {tab === 'resources' && (
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            <Card title="Project managers" description={canManage ? 'Tick who runs this project' : undefined}>
+              <ManagerPicker managers={canManage ? managers : project.projectManagers || []} value={pmIds} disabled={!canManage || saving} onChange={(projectManagers) => update({ projectManagers })} />
+            </Card>
+            <Card title="People on this project" flush>
+              <DataTable
+                label="People on this project"
+                rows={team}
+                columns={[
+                  { label: 'Person', cell: (a) => <Person name={a.employee?.employeeName || 'Former employee'} detail={a.roleTitle} /> },
+                  { label: 'Share of time', cell: (a) => `${a.allocationPercent || 0}%` },
+                  { label: 'Status', cell: (a) => <StatusBadge status={a.status} /> },
+                ]}
+                empty={<Empty title="Nobody assigned yet">Assign people under Team and time.</Empty>}
+              />
+            </Card>
+          </div>
+        )}
+
+        {tab === 'finance' && (
+          <Card title="Payments" description={payments.length ? plural(payments.length, 'payment') : undefined} flush>
+            <DataTable
+              label="Payments"
+              rows={payments}
+              columns={[
+                { label: 'Date', cell: (p) => <span><span className="whitespace-nowrap font-medium">{shortDate(p.date)}</span>{(p.note || p.paymentMethod) && <span className="block text-[13px] text-ink-3">{p.note || p.paymentMethod}</span>}</span> },
+                { label: 'Hours', right: true, cell: (p) => (p.hours ? `${p.hours} h` : '—') },
+                { label: 'Amount', right: true, cell: (p) => cell(p, 'amount') },
+                { label: 'Fee', right: true, cell: (p) => cell(p, 'feeAmount') },
+                { label: 'Tax', right: true, cell: (p) => cell(p, 'taxAmount') },
+                { label: 'You keep', right: true, cell: (p) => <span className="font-medium text-ink">{cell(p, 'netAmount')}</span> },
+                { label: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
+              ]}
+              actions={(p) => <IconButton icon={Trash2} label="Delete payment" onClick={() => removePayment(p)} />}
+              empty={<Empty title="No payments yet" action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary">Add the first payment</button>}>Fees and tax are worked out for you.</Empty>}
+            />
+          </Card>
+        )}
+
+        {tab === 'settings' && <ProjectSettings project={project} onSave={update} saving={saving} />}
       </div>
-
-      {tab === "overview" && (
-        <div className="grid xl:grid-cols-3 gap-6">
-          <div className="bg-erp-panel  card p-6 xl:col-span-2">
-            <h2 className="text-lg font-bold text-slate-950">Task Timeline</h2>
-            <div className="mt-6 space-y-4">
-              {(project.timeLogs || []).slice(0, 8).map((log) => (
-                <div key={log._id} className="flex gap-4">
-                  <div className="timeline-dot">
-                    <Clock size={15} />
-                  </div>
-                  <div className="flex-1 rounded-2xl border border-slate-200 p-4 bg-white">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-slate-950">
-                          {log.taskTitle}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-1">
-                          {dateText(log.date)} ·{" "}
-                          {log.employee?.employeeName ||
-                            log.loggedBy?.name ||
-                            "Unassigned"}{" "}
-                          · {(log.hours || 0).toFixed(2)}h
-                        </p>
-                      </div>
-                      <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                        {log.status}
-                      </span>
-                    </div>
-                    {log.taskDetails && (
-                      <p className="text-sm text-slate-600 mt-3 leading-6">
-                        {log.taskDetails}
-                      </p>
-                    )}
-                    {log.blockers && (
-                      <p className="text-sm text-amber-700 bg-amber-50 border border-amber-100 rounded-2xl p-3 mt-3">
-                        Blocker: {log.blockers}
-                      </p>
-                    )}
-                    {log.deliverableLink && (
-                      <a
-                        href={log.deliverableLink}
-                        target="_blank"
-                        className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 mt-3"
-                      >
-                        Open deliverable <ExternalLink size={13} />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {!project.timeLogs?.length && (
-                <div className="text-center py-12 text-sm text-slate-500">
-                  No PM task updates yet. Logs added from PM Workspace will
-                  appear here.
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="space-y-6">
-            <div className="bg-erp-panel card p-6">
-              <h2 className="text-lg font-semibold text-slate-950 mb-4">
-                Project managers
-              </h2>
-              <div className="space-y-3">
-                {(project.projectManagers || []).map((pm) => (
-                  <div
-                    key={pm._id || pm}
-                    className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3"
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center text-sm font-bold">
-                      {pm.name?.[0] || "P"}
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-950">
-                        {pm.name || "Project Manager"}
-                      </p>
-                      <p className="text-xs text-slate-500">{pm.email}</p>
-                    </div>
-                  </div>
-                ))}
-                {!project.projectManagers?.length && (
-                  <p className="text-sm text-slate-500">
-                    No project manager assigned.
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="bg-erp-panel card p-6">
-              <h2 className="text-lg font-semibold text-slate-950 mb-4">
-                Workload by resource
-              </h2>
-              <div className="space-y-3">
-                {taskHoursByResource.map((row) => (
-                  <div key={row.name}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-slate-600">{row.name}</span>
-                      <span className="font-mono font-semibold">
-                        {row.hours.toFixed(1)}h
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className="h-full bg-slate-950 rounded-full"
-                        style={{
-                          width: `${Math.min((row.hours / Math.max(project.operationalHours || 1, 1)) * 100, 100)}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-                {!taskHoursByResource.length && (
-                  <p className="text-sm text-slate-500">
-                    No resource hours yet.
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "delivery" && (
-        <div className="bg-erp-panel card p-6">
-          <h2 className="text-lg font-semibold text-slate-950 mb-5">
-            Delivery controls
-          </h2>
-          <div className="grid md:grid-cols-4 gap-4">
-            <Field label="Stage">
-              <select
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.deliveryStage || "development"}
-                onChange={(e) =>
-                  updateProject({ deliveryStage: e.target.value })
-                }
-              >
-                <option value="discovery">Discovery</option>
-                <option value="planning">Planning</option>
-                <option value="development">Development</option>
-                <option value="qa">QA</option>
-                <option value="review">Review</option>
-                <option value="delivered">Delivered</option>
-                <option value="support">Support</option>
-              </select>
-            </Field>
-            <Field label="Health">
-              <select
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.healthStatus || "on_track"}
-                onChange={(e) =>
-                  updateProject({ healthStatus: e.target.value })
-                }
-              >
-                <option value="on_track">On track</option>
-                <option value="needs_attention">Needs attention</option>
-                <option value="at_risk">At risk</option>
-                <option value="blocked">Blocked</option>
-              </select>
-            </Field>
-            <Field label="Completion %">
-              <input
-                className="input-base bg-erp-panel border border-slate-300"
-                type="number"
-                min="0"
-                max="100"
-                value={project.completionPercent || 0}
-                onChange={(e) =>
-                  setProject({ ...project, completionPercent: e.target.value })
-                }
-                onBlur={(e) =>
-                  updateProject({ completionPercent: Number(e.target.value) })
-                }
-              />
-            </Field>
-            <Field label="Status">
-              <select
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.status}
-                onChange={(e) => updateProject({ status: e.target.value })}
-              >
-                <option value="active">Active</option>
-                <option value="paused">Paused</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </Field>
-          </div>
-          <p className="text-xs text-slate-500 mt-4">
-            {saving ? "Saving changes..." : "Changes are saved immediately."}
-          </p>
-        </div>
-      )}
-
-      {tab === "resources" && (
-        <div className="grid lg:grid-cols-2 gap-6">
-          <div className="bg-erp-panel card p-6">
-            <h2 className="text-lg font-semibold text-slate-950 mb-5">
-              Assigned project managers
-            </h2>
-            <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
-              {managers.map((pm) => {
-                const checked = pmIds.includes(pm._id);
-                return (
-                  <label
-                    key={pm._id}
-                    className={`flex items-center gap-3 rounded-2xl border p-3 cursor-pointer transition-all ${checked ? "border-slate-950 bg-slate-50" : "border-slate-200 hover:bg-slate-50"}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!canManage}
-                      onChange={(e) => {
-                        const next = e.target.checked
-                          ? [...pmIds, pm._id]
-                          : pmIds.filter((id) => id !== pm._id);
-                        updateProject({ projectManagers: next });
-                      }}
-                    />
-                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-700">
-                      {pm.name?.[0]}
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-950">
-                        {pm.name}
-                      </p>
-                      <p className="text-xs text-slate-500">{pm.email}</p>
-                    </div>
-                  </label>
-                );
-              })}
-              {!managers.length && (
-                <p className="text-sm text-slate-500">
-                  Create Project Manager users from Super Admin first.
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="bg-erp-panel card p-6">
-            <h2 className="text-lg font-semibold text-slate-950 mb-5">
-              Resource allocations
-            </h2>
-            <div className="space-y-3">
-              {(project.assignments || []).map((a) => (
-                <div
-                  key={a._id}
-                  className="rounded-2xl border border-slate-200 p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-slate-950">
-                        {a.employee?.employeeName || "Resource"}
-                      </p>
-                      <p className="text-sm text-slate-500">
-                        {a.roleTitle} · {a.allocationPercent || 0}% allocation
-                      </p>
-                    </div>
-                    <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                      {a.status}
-                    </span>
-                  </div>
-                  {a.notes && (
-                    <p className="text-sm text-slate-600 mt-3">{a.notes}</p>
-                  )}
-                </div>
-              ))}
-              {!project.assignments?.length && (
-                <p className="text-sm text-slate-500">
-                  No resources assigned yet. PMs can assign resources from PM
-                  Workspace.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "finance" && (
-        <div className="space-y-6">
-          <AddPaymentForm project={project} onAdded={load} />
-          <div className="bg-erp-panel card overflow-hidden">
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-950">
-                  Payment ledger
-                </h2>
-              </div>
-              <ShieldCheck className="text-slate-400" />
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    <th className="th">Date</th>
-                    <th className="th">Hours</th>
-                    <th className="th">Gross</th>
-                    <th className="th">Fee</th>
-                    <th className="th">Tax</th>
-                    <th className="th">Net</th>
-                    <th className="th">Status</th>
-                    <th className="th text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {payments.map((p) => (
-                    <tr key={p._id} className="border-t border-slate-100">
-                      <td className="td whitespace-nowrap">
-                        {dateText(p.date)}
-                      </td>
-                      <td className="td font-mono">
-                        {p.hours ? `${p.hours}h` : "—"}
-                      </td>
-                      <td className="td font-mono font-semibold">
-                        {displayMoney(
-                          p.amount,
-                          p.currency || currency,
-                          rate,
-                          currencyView,
-                        )}
-                      </td>
-                      <td className="td font-mono text-slate-500">
-                        {displayMoney(
-                          p.feeAmount,
-                          p.currency || currency,
-                          rate,
-                          currencyView,
-                        )}
-                      </td>
-                      <td className="td font-mono text-slate-500">
-                        {displayMoney(
-                          p.taxAmount || 0,
-                          p.currency || currency,
-                          rate,
-                          currencyView,
-                        )}
-                      </td>
-                      <td className="td font-mono font-semibold text-slate-950">
-                        {displayMoney(
-                          p.netAmount,
-                          p.currency || currency,
-                          rate,
-                          currencyView,
-                        )}
-                      </td>
-                      <td className="td">
-                        <span
-                          className={`badge ${p.status === "received" ? "bg-emerald-50 text-emerald-700 border-emerald-100" : "bg-amber-50 text-amber-700 border-amber-100"}`}
-                        >
-                          {p.status}
-                        </span>
-                      </td>
-                      <td className="td text-right">
-                        <button
-                          onClick={() => removePayment(p._id)}
-                          className="btn-danger px-2 py-1"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!payments.length && (
-                <div className="py-12 text-center text-sm text-slate-500">
-                  No payments logged yet.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "settings" && (
-        <div className="bg-erp-panel card p-6">
-          <h2 className="text-lg font-semibold text-slate-950 mb-5">
-            Project settings
-          </h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Project name">
-              <input
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.name}
-                onChange={(e) =>
-                  setProject({ ...project, name: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Client name">
-              <input
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.clientName || ""}
-                onChange={(e) =>
-                  setProject({ ...project, clientName: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Project Currency">
-              <select
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.currency || "USD"}
-                onChange={(e) =>
-                  setProject({ ...project, currency: e.target.value })
-                }
-              >
-                <option value="USD">USD — Upwork/Fiverr</option>
-                <option value="PKR">PKR — Pakistani Clients</option>
-              </select>
-            </Field>
-            <Field label="Deadline">
-              <input
-                type="date"
-                className="input-base bg-erp-panel border border-slate-300"
-                value={toDateInput(project.deadline)}
-                onChange={(e) =>
-                  setProject({ ...project, deadline: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Priority">
-              <select
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.priority || "medium"}
-                onChange={(e) =>
-                  setProject({ ...project, priority: e.target.value })
-                }
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </Field>
-            <Field label="Project Type">
-              <select
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.type || "hourly"}
-                onChange={(e) =>
-                  setProject({ ...project, type: e.target.value })
-                }
-              >
-                <option value="hourly">Hourly</option>
-                <option value="fixed">Fixed Price</option>
-              </select>
-            </Field>
-            <Field label={`Hourly Rate (${project.currency || "USD"})`}>
-              <input
-                type="number"
-                step="0.01"
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.hourlyRate || ""}
-                onChange={(e) =>
-                  setProject({ ...project, hourlyRate: e.target.value })
-                }
-              />
-            </Field>
-            <Field label={`Fixed Amount (${project.currency || "USD"})`}>
-              <input
-                type="number"
-                step="0.01"
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.fixedAmount || ""}
-                onChange={(e) =>
-                  setProject({ ...project, fixedAmount: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Platform Fee %">
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.serviceFeePercent || 0}
-                onChange={(e) =>
-                  setProject({ ...project, serviceFeePercent: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Tax %">
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                className="input-base bg-erp-panel border border-slate-300"
-                value={project.taxPercent || 0}
-                onChange={(e) =>
-                  setProject({ ...project, taxPercent: e.target.value })
-                }
-              />
-            </Field>
-            <div className="md:col-span-2">
-              <Field label="Description">
-                <textarea
-                  className="input-base min-h-[120px] bg-erp-panel border border-slate-300"
-                  value={project.description || ""}
-                  onChange={(e) =>
-                    setProject({ ...project, description: e.target.value })
-                  }
-                />
-              </Field>
-            </div>
-          </div>
-          <button
-            onClick={() =>
-              updateProject({
-                name: project.name,
-                clientName: project.clientName,
-                deadline: project.deadline,
-                priority: project.priority,
-                description: project.description,
-                currency: project.currency,
-                type: project.type,
-                hourlyRate: Number(project.hourlyRate || 0),
-                fixedAmount: Number(project.fixedAmount || 0),
-                serviceFeePercent: Number(project.serviceFeePercent || 0),
-                taxPercent: Number(project.taxPercent || 0),
-              })
-            }
-            disabled={saving}
-            className="btn-primary mt-5 inline-flex items-center gap-2"
-          >
-            <Save size={15} /> Save Settings
-          </button>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

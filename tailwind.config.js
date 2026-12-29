@@ -1,64 +1,39 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./app/**/*.{js,jsx,ts,tsx}', './components/**/*.{js,jsx,ts,tsx}'],
+  content: ['./app/**/*.{js,jsx,ts,tsx}', './components/**/*.{js,jsx,ts,tsx}', './lib/**/*.js'],
   theme: {
     extend: {
       fontFamily: {
-        display: ['var(--font-display)', 'serif'],
-        body: ['var(--font-body)', 'sans-serif'],
-        mono: ['var(--font-mono)', 'monospace'],
+        display: ['var(--font-display)', 'Georgia', 'serif'],
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
+      // The Instech website's ink, paper and green. Colours are named for their job,
+      // so a page never picks its own shade.
       colors: {
-        ink: {
-          50: '#f8fafc',
-          100: '#e2e8f0',
-          200: '#cbd5e1',
-          300: '#94a3b8',
-          400: '#64748b',
-          500: '#475569',
-          600: '#334155',
-          700: '#1e293b',
-          800: '#172033',
-          900: '#0f172a',
-          950: '#070b16',
-        },
-        brand: {
-          100: '#e0f2fe',
-          200: '#bae6fd',
-          300: '#7dd3fc',
-          400: '#38bdf8',
-          500: '#0ea5e9',
-          600: '#0284c7',
-          950: '#082f49',
-        },
-        success: {
-          50: '#ecfdf5',
-          100: '#d1fae5',
-          500: '#10b981',
-          700: '#047857',
-        },
-        warning: {
-          50: '#fffbeb',
-          100: '#fef3c7',
-          500: '#f59e0b',
-          700: '#b45309',
-        },
-        danger: {
-          50: '#fef2f2',
-          100: '#fee2e2',
-          500: '#ef4444',
-          700: '#b91c1c',
-        }
+        canvas: '#F7F6F3',
+        surface: '#FFFFFF',
+        ink: { DEFAULT: '#15171B', 2: '#454950', 3: '#666B73' },
+        paper: '#F2EFE9',
+        line: { DEFAULT: '#E7E4DD', 2: '#D3CFC5' },
+        brand: { DEFAULT: '#11734F', dark: '#0D5A3E', bright: '#1FA97A', light: '#5FD3A6', tint: '#E6F2EC' },
+        warn: { DEFAULT: '#855408', tint: '#FBF0DA' },
+        bad: { DEFAULT: '#A33325', tint: '#FBEAE6' },
+        info: { DEFAULT: '#3B548B', tint: '#E9EDF6' },
+      },
+      boxShadow: {
+        card: '0 1px 2px rgba(21,23,27,.04)',
+        float: '0 12px 40px rgba(21,23,27,.16)',
+      },
+      transitionTimingFunction: { out: 'cubic-bezier(.2,.7,.2,1)' },
+      keyframes: {
+        rise: { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } },
+        drawer: { from: { transform: 'translateX(24px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },
+        fade: { from: { opacity: '0' }, to: { opacity: '1' } },
       },
       animation: {
-        'fade-in': 'fadeIn 0.4s ease-out',
-        'slide-up': 'slideUp 0.4s ease-out',
-        'slide-in': 'slideIn 0.3s ease-out',
-      },
-      keyframes: {
-        fadeIn: { from: { opacity: '0' }, to: { opacity: '1' } },
-        slideUp: { from: { opacity: '0', transform: 'translateY(16px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
-        slideIn: { from: { opacity: '0', transform: 'translateX(-16px)' }, to: { opacity: '1', transform: 'translateX(0)' } },
+        rise: 'rise .24s cubic-bezier(.2,.7,.2,1)',
+        drawer: 'drawer .22s cubic-bezier(.2,.7,.2,1)',
+        fade: 'fade .16s ease-out',
       },
     },
   },

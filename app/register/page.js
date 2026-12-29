@@ -1,123 +1,63 @@
 'use client';
+
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import AuthScreen from '../../components/AuthScreen';
+import PasswordInput from '../../components/PasswordInput';
+import { Field } from '../../components/RecordForm';
 import { useAuth } from '../../contexts/AuthContext';
-import toast from 'react-hot-toast';
-import { Eye, EyeOff, Briefcase } from 'lucide-react';
+import { errorText } from '../../lib/people';
 
 const CURRENCIES = [
-  { value: 'USD', label: 'USD — US Dollar' },
-  { value: 'EUR', label: 'EUR — Euro' },
-  { value: 'GBP', label: 'GBP — British Pound' },
-  { value: 'PKR', label: 'PKR — Pakistani Rupee' },
-  { value: 'INR', label: 'INR — Indian Rupee' },
-  { value: 'CAD', label: 'CAD — Canadian Dollar' },
-  { value: 'AUD', label: 'AUD — Australian Dollar' },
+  ['USD', 'US Dollar (USD)'],
+  ['EUR', 'Euro (EUR)'],
+  ['GBP', 'British Pound (GBP)'],
+  ['PKR', 'Pakistani Rupee (PKR)'],
+  ['INR', 'Indian Rupee (INR)'],
+  ['CAD', 'Canadian Dollar (CAD)'],
+  ['AUD', 'Australian Dollar (AUD)'],
 ];
 
 export default function RegisterPage() {
   const router = useRouter();
   const { register } = useAuth();
   const [form, setForm] = useState({ name: '', email: '', password: '', currency: 'USD' });
-  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  const handle = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const set = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
   const submit = async (e) => {
     e.preventDefault();
-    if (form.password.length < 6) {
-      toast.error('Password must be at least 6 characters.');
-      return;
-    }
     setLoading(true);
+    setError('');
     try {
       await register(form.name, form.email, form.password, form.currency);
-      toast.success('Account created! Welcome aboard 🎉');
       router.push('/dashboard');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Registration failed. Please try again.');
-    } finally {
+      setError(errorText(err, 'Could not create the account. Try again in a moment.'));
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-erp-bg flex items-center justify-center p-4 noise">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-500/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-slate-100/50 rounded-full blur-3xl" />
-      </div>
-
-      <div className="w-full max-w-md relative z-10 animate-slide-up">
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4">
-            <Briefcase className="w-7 h-7 text-blue-600" />
-          </div>
-          <h1 className="font-display text-3xl font-bold text-slate-950">Instech ERP</h1>
-          <p className="text-slate-500 mt-1 text-sm">Create the first Super Admin account</p>
-        </div>
-
-        <div className="card p-8">
-          <form onSubmit={submit} className="space-y-5">
-            <div>
-              <label className="label">Full Name</label>
-              <input type="text" name="name" value={form.name} onChange={handle} placeholder="Your name" required className="input-base" />
-            </div>
-
-            <div>
-              <label className="label">Email Address</label>
-              <input type="email" name="email" value={form.email} onChange={handle} placeholder="you@example.com" required className="input-base" />
-            </div>
-
-            <div>
-              <label className="label">Password</label>
-              <div className="relative">
-                <input
-                  type={showPw ? 'text' : 'password'}
-                  name="password"
-                  value={form.password}
-                  onChange={handle}
-                  placeholder="Min. 6 characters"
-                  required
-                  className="input-base pr-11"
-                />
-                <button type="button" onClick={() => setShowPw((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 transition-colors">
-                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="label">Preferred Currency</label>
-              <select name="currency" value={form.currency} onChange={handle} className="input-base">
-                {CURRENCIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <button type="submit" disabled={loading} className="btn-primary w-full mt-2">
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  Creating account…
-                </span>
-              ) : (
-                'Create Account'
-              )}
-            </button>
-          </form>
-
-          <p className="text-center text-slate-500 text-sm mt-6">
-            Already have an account?{' '}
-            <Link href="/login" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
-              Sign in
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+    <AuthScreen
+      title="Create the owner account"
+      description="This is the first account. It becomes the Super Admin and adds everyone else."
+      footer={<>Already have an account? <Link href="/login" className="link">Sign in</Link></>}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Full name"><input name="name" value={form.name} onChange={set} required autoFocus autoComplete="name" className="input" /></Field>
+        <Field label="Email"><input type="email" name="email" value={form.email} onChange={set} required autoComplete="email" className="input" /></Field>
+        <Field label="Password" hint="At least 6 characters"><PasswordInput name="password" value={form.password} onChange={set} required minLength={6} autoComplete="new-password" /></Field>
+        <Field label="Preferred currency">
+          <select name="currency" value={form.currency} onChange={set} className="input">
+            {CURRENCIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </Field>
+        {error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-bad">{error}</p>}
+        <button disabled={loading} className="btn-primary w-full">{loading ? 'Creating…' : 'Create account'}</button>
+      </form>
+    </AuthScreen>
   );
 }

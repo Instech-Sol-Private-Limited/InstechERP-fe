@@ -1,47 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { LogIn, LogOut, Send } from 'lucide-react';
-import { authAPI, portalAPI } from '../../lib/api';
-import { useAuth } from '../../contexts/AuthContext';
-import StatusBadge from '../../components/StatusBadge';
+import { LogIn, LogOut, Plus } from 'lucide-react';
+import { portalAPI } from '../../lib/api';
+import { useTab } from '../../hooks/useTab';
+import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, plural, sentence, shiftDays, shiftHours, thisMonth } from '../../lib/people';
+import { useConfirm } from '../../components/Confirm';
+import MonthPicker from '../../components/MonthPicker';
+import PasswordForm from '../../components/PasswordForm';
+import RecordForm from '../../components/RecordForm';
 import TimesheetTable from '../../components/TimesheetTable';
-import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, localToday, shiftDays, shiftHours } from '../../lib/people';
-
-const TABS = [
-  ['overview', 'Overview'],
-  ['attendance', 'Timesheet'],
-  ['leaves', 'Leaves'],
-  ['work', 'My work'],
-  ['account', 'Account'],
-];
-const PANEL = 'bg-erp-panel border border-slate-300 card';
-const INPUT = 'input-base bg-erp-panel border border-slate-300';
-
-function Panel({ title, action, children }) {
-  return (
-    <section className={`${PANEL} p-5 md:p-6`}>
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-        <h2 className="text-lg font-bold text-slate-950">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const Empty = ({ children }) => <p className="text-sm text-slate-500 py-6 text-center">{children}</p>;
-
-function Figure({ label, value }) {
-  return (
-    <div className={`${PANEL} p-5`}>
-      <p className="text-2xl font-bold text-slate-950">{value}</p>
-      <p className="text-sm text-slate-500">{label}</p>
-    </div>
-  );
-}
+import { Blocks, Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
 function TodayCard({ overview, onChange }) {
   const [busy, setBusy] = useState(false);
@@ -58,35 +29,28 @@ function TodayCard({ overview, onChange }) {
       setBusy(false);
     }
   };
+  const canIn = !row && !overview.usesDevice;
+  const canOut = row?.checkIn && !row.checkOut && !overview.usesDevice;
   return (
-    <Panel title="Today" action={row && <StatusBadge status={row.status} />}>
-      <p className="text-sm text-slate-500">{formatDay(overview.today)}</p>
-      {overview.shift && <p className="text-sm text-slate-500">{overview.shift.name} shift: {shiftHours(overview.shift)}, {shiftDays(overview.shift)}</p>}
-      {row?.status === 'late' && row.lateMinutes > 0 && <p className="text-sm text-amber-700">Checked in {row.lateMinutes} minutes after the start of your shift.</p>}
-      <div className="flex flex-wrap items-end justify-between gap-4 mt-4">
-        <dl className="flex gap-8 text-sm">
-          <div>
-            <dt className="text-slate-500">Checked in</dt>
-            <dd className="text-xl font-bold text-slate-950">{formatTime(row?.checkIn)}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Checked out</dt>
-            <dd className="text-xl font-bold text-slate-950">{formatTime(row?.checkOut)}</dd>
-          </div>
-        </dl>
-        {!row && !overview.usesDevice && (
-          <button disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn-primary flex items-center gap-2">
-            <LogIn size={16} /> Check in
-          </button>
-        )}
-        {row?.checkIn && !row.checkOut && !overview.usesDevice && (
-          <button disabled={busy} onClick={() => act(portalAPI.checkOut, 'Checked out')} className="btn-primary flex items-center gap-2">
-            <LogOut size={16} /> Check out
-          </button>
-        )}
+    <section className="rounded-xl bg-ink p-5 text-paper md:p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg text-paper">{formatDay(overview.today)}</h2>
+          {overview.shift && <p className="mt-0.5 text-paper/70">{overview.shift.name} shift, {shiftHours(overview.shift)}, {shiftDays(overview.shift)}</p>}
+        </div>
+        {row && <StatusBadge status={row.status} />}
       </div>
-      {overview.usesDevice && <p className="text-xs text-slate-500 mt-4">Your times come from the attendance device. Checked out shows your latest scan.</p>}
-    </Panel>
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
+        <dl className="flex gap-10">
+          <div><dt className="text-[13px] text-paper/70">Checked in</dt><dd className="mt-1 text-2xl font-medium">{formatTime(row?.checkIn)}</dd></div>
+          <div><dt className="text-[13px] text-paper/70">Checked out</dt><dd className="mt-1 text-2xl font-medium">{formatTime(row?.checkOut)}</dd></div>
+        </dl>
+        {canIn && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn h-12 w-full bg-brand-light px-6 text-base text-ink hover:bg-paper focus-visible:ring-offset-ink sm:w-auto"><LogIn size={18} strokeWidth={1.5} /> Check in</button>}
+        {canOut && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkOut, 'Checked out')} className="btn h-12 w-full bg-paper px-6 text-base text-ink hover:bg-white focus-visible:ring-offset-ink sm:w-auto"><LogOut size={18} strokeWidth={1.5} /> Check out</button>}
+      </div>
+      {row?.status === 'late' && row.lateMinutes > 0 && <p className="mt-4 text-paper/70">You checked in {formatMinutes(row.lateMinutes)} after your shift started.</p>}
+      {overview.usesDevice && <p className="mt-4 text-[13px] text-paper/70">Your times come from the attendance device. Checked out shows your latest scan.</p>}
+    </section>
   );
 }
 
@@ -99,327 +63,233 @@ function Overview({ overview, reload }) {
     ['Work location', p.workLocation],
     ['Joined', p.dateOfJoining && formatDay(p.dateOfJoining)],
     ['Email', p.email],
-    ['Contact', p.contactNumber],
+    ['Phone', p.contactNumber],
   ];
   return (
     <div className="space-y-6">
       <TodayCard overview={overview} onChange={reload} />
-      <div className="grid sm:grid-cols-3 gap-4">
-        <Figure label="Approved leave days this year" value={overview.leaveDaysThisYear} />
-        <Figure label="Leave requests waiting" value={overview.pendingLeaves} />
-        <Figure label="Active assignments" value={overview.activeAssignments} />
-      </div>
-      <Panel title="My details">
-        <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-          {details.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-slate-500">{label}</dt>
-              <dd className="font-semibold text-slate-950 break-words">{value || '—'}</dd>
-            </div>
-          ))}
+      <Stats columns={3}>
+        <Stat label="Leave taken this year" value={plural(overview.leaveDaysThisYear || 0, 'day')} href="/portal?tab=leaves" />
+        <Stat label="Leave waiting for HR" value={overview.pendingLeaves} href="/portal?tab=leaves" />
+        <Stat label="Projects you are on" value={overview.activeAssignments} href="/portal?tab=work" className="col-span-2 lg:col-span-1" />
+      </Stats>
+      <Card title="My details" description="Ask HR if something here is wrong">
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[13px] text-ink-3">{label}</dt><dd className="break-words font-medium">{value || '—'}</dd></div>)}
         </dl>
-        <p className="text-xs text-slate-500 mt-4">Contact HR if something here is wrong.</p>
-      </Panel>
+      </Card>
     </div>
   );
 }
 
-function Attendance() {
-  const [month, setMonth] = useState(localToday().slice(0, 7));
+function Timesheet() {
+  const [month, setMonth] = useState(thisMonth());
   const [sheet, setSheet] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!month) return undefined;
     let current = true;
     setSheet(null);
     setFailed(false);
     portalAPI
       .timesheet({ month })
       .then((res) => current && setSheet(res.data.data))
-      .catch((err) => {
-        if (!current) return;
-        setFailed(true);
-        toast.error(errorText(err, 'Could not load your timesheet'));
-      });
+      .catch(() => current && setFailed(true));
     return () => {
       current = false;
     };
-  }, [month]);
+  }, [month, attempt]);
   const s = sheet?.summary;
+  const problems = s && [s.absentDays > 0 && `${plural(s.absentDays, 'day')} absent`, s.noRecordDays > 0 && `${plural(s.noRecordDays, 'working day')} with no record`, s.missingCheckOuts > 0 && `${plural(s.missingCheckOuts, 'day')} without a check-out`].filter(Boolean);
   return (
     <div className="space-y-6">
-      {s && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Figure label={s.expectedMinutes === null ? 'Hours worked' : `Hours worked, of ${formatMinutes(s.expectedMinutes)} so far`} value={formatMinutes(s.workedMinutes)} />
-          <Figure label="Days worked" value={s.workedDays} />
-          <Figure label="Days late" value={s.lateDays} />
-          <Figure label="Days on leave" value={s.leaveDays} />
-          {s.absentDays > 0 && <Figure label="Days absent" value={s.absentDays} />}
-          {s.noRecordDays > 0 && <Figure label="Working days with no record" value={s.noRecordDays} />}
-          {s.missingCheckOuts > 0 && <Figure label="Days without a check-out" value={s.missingCheckOuts} />}
-        </div>
+      <MonthPicker value={month} onChange={setMonth} max={thisMonth()} />
+      {failed ? (
+        <LoadError what="your timesheet" onRetry={() => setAttempt((n) => n + 1)} />
+      ) : !sheet ? (
+        <Card flush><Loading /></Card>
+      ) : (
+        <>
+          <Stats>
+            <Stat label="Hours worked" value={formatMinutes(s.workedMinutes)} note={s.expectedMinutes === null ? undefined : `of ${formatMinutes(s.expectedMinutes)} so far`} />
+            <Stat label="Days worked" value={s.workedDays} />
+            <Stat label="Days late" value={s.lateDays} />
+            <Stat label="Days on leave" value={s.leaveDays} />
+          </Stats>
+          {!!problems.length && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">{problems.join(', ')}. Ask HR to correct anything that is wrong.</p>}
+          <Card flush><TimesheetTable days={sheet.days} /></Card>
+        </>
       )}
-      <Panel title="Timesheet" action={<input type="month" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${INPUT} w-auto`} />}>
-        {sheet ? <TimesheetTable days={sheet.days} /> : <Empty>{failed ? 'Your timesheet could not be loaded.' : 'Loading…'}</Empty>}
-        {(s?.noRecordDays > 0 || s?.missingCheckOuts > 0) && <p className="text-xs text-slate-500 mt-4">Ask HR to correct a day that is missing a record or a check-out.</p>}
-      </Panel>
     </div>
   );
 }
 
-const emptyLeave = { type: 'annual', startDate: '', endDate: '', reason: '' };
-
-function Leaves({ onChange }) {
+function Leaves({ onChange, asking, setAsking }) {
+  const confirm = useConfirm();
   const [rows, setRows] = useState(null);
-  const [form, setForm] = useState(emptyLeave);
-  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
+    setFailed(false);
     try {
       setRows((await portalAPI.leaves()).data.data);
-    } catch (err) {
-      setRows([]);
-      toast.error(errorText(err, 'Could not load leave requests'));
+    } catch {
+      setFailed(true);
     }
   }, []);
   useEffect(() => {
     load();
   }, [load]);
 
-  const submit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      await portalAPI.requestLeave({ ...form, endDate: form.endDate || form.startDate });
-      toast.success('Leave request sent to HR');
-      setForm(emptyLeave);
-      load();
-      onChange();
-    } catch (err) {
-      toast.error(errorText(err, 'Could not send request'));
-    } finally {
-      setSaving(false);
-    }
+  const send = async (form) => {
+    await portalAPI.requestLeave({ ...form, endDate: form.endDate || form.startDate });
+    toast.success('Leave request sent to HR');
+    load();
+    onChange();
   };
-  const cancel = async (id) => {
-    if (!confirm('Cancel this leave request?')) return;
+  const cancel = async (l) => {
+    if (!(await confirm({ title: 'Cancel this leave request?', body: formatRange(l.startDate, l.endDate), action: 'Cancel request' }))) return;
     try {
-      await portalAPI.cancelLeave(id);
+      await portalAPI.cancelLeave(l._id);
       toast.success('Request cancelled');
       load();
       onChange();
     } catch (err) {
-      toast.error(errorText(err, 'Could not cancel request'));
+      toast.error(errorText(err, 'Could not cancel the request'));
     }
   };
-
   return (
-    <div className="grid lg:grid-cols-3 gap-6 items-start">
-      <Panel title="Request leave">
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="label" htmlFor="leave-type">Type</label>
-            <select id="leave-type" className={INPUT} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-              {LEAVE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="leave-start">First day</label>
-            <input id="leave-start" type="date" required className={INPUT} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
-          </div>
-          <div>
-            <label className="label" htmlFor="leave-end">Last day</label>
-            <input id="leave-end" type="date" min={form.startDate} className={INPUT} value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
-            <p className="text-xs text-slate-500 mt-1">Leave empty for a single day.</p>
-          </div>
-          <div>
-            <label className="label" htmlFor="leave-reason">Reason</label>
-            <textarea id="leave-reason" maxLength={500} className={`${INPUT} min-h-[80px]`} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-          </div>
-          <button disabled={saving} className="btn-primary w-full flex items-center justify-center gap-2"><Send size={16} /> Send to HR</button>
-        </form>
-      </Panel>
-      <div className="lg:col-span-2">
-        <Panel title="My requests">
+    <>
+      {asking && (
+        <RecordForm
+          title="Request leave"
+          description="HR answers your request here"
+          submitLabel="Send to HR"
+          initial={{ type: 'annual', startDate: '', endDate: '', reason: '' }}
+          onClose={() => setAsking(false)}
+          onSave={send}
+          sections={(form) => [
+            {
+              fields: [
+                { name: 'type', label: 'Type', options: LEAVE_TYPES, wide: true },
+                { name: 'startDate', label: 'First day', type: 'date', required: true },
+                { name: 'endDate', label: 'Last day', type: 'date', min: form.startDate, optional: true, hint: 'Leave empty for a single day' },
+                { name: 'reason', label: 'Reason', type: 'textarea', wide: true, optional: true, maxLength: 500 },
+              ],
+            },
+          ]}
+        />
+      )}
+      {failed ? (
+        <LoadError what="your leave" onRetry={load} />
+      ) : (
+        <Card flush>
           {!rows ? (
-            <Empty>Loading…</Empty>
+            <Loading />
           ) : !rows.length ? (
-            <Empty>You have not requested any leave yet.</Empty>
+            <Empty title="No leave requested yet" action={<button type="button" onClick={() => setAsking(true)} className="btn-secondary">Request leave</button>} />
           ) : (
-            <ul className="divide-y divide-slate-200">
+            <ul className="divide-y divide-line">
               {rows.map((l) => (
-                <li key={l._id} className="py-4 flex items-start justify-between gap-4">
-                  <div className="text-sm min-w-0">
-                    <p className="font-semibold text-slate-950">{leaveLabel(l.type)}, {l.days} {l.days === 1 ? 'day' : 'days'}</p>
-                    <p className="text-slate-600">{formatRange(l.startDate, l.endDate)}</p>
-                    {l.reason && <p className="text-slate-500 mt-1 break-words">{l.reason}</p>}
-                    {l.reviewComment && <p className="text-slate-700 mt-1 break-words">HR: {l.reviewComment}</p>}
+                <li key={l._id} className="flex items-start justify-between gap-4 px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="font-medium">{leaveLabel(l.type)}, {plural(l.days, 'day')}</p>
+                    <p className="text-ink-2">{formatRange(l.startDate, l.endDate)}</p>
+                    {l.reason && <p className="mt-1 break-words text-ink-3">{l.reason}</p>}
+                    {l.reviewComment && <p className="mt-1 break-words">HR: {l.reviewComment}</p>}
                   </div>
-                  <div className="flex flex-col items-end gap-2">
+                  <div className="flex shrink-0 flex-col items-end gap-2">
                     <StatusBadge status={l.status} />
-                    {l.status === 'pending' && <button onClick={() => cancel(l._id)} className="btn-ghost py-1 px-3 text-xs">Cancel</button>}
+                    {l.status === 'pending' && <button type="button" onClick={() => cancel(l)} className="btn-quiet btn-sm">Cancel</button>}
                   </div>
                 </li>
               ))}
             </ul>
           )}
-        </Panel>
-      </div>
-    </div>
+        </Card>
+      )}
+    </>
   );
 }
 
 function Work() {
   const [data, setData] = useState(null);
-  useEffect(() => {
-    portalAPI
-      .work()
-      .then((res) => setData(res.data.data))
-      .catch((err) => {
-        setData({ assignments: [], logs: [] });
-        toast.error(errorText(err, 'Could not load your work'));
-      });
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    portalAPI.work().then((res) => setData(res.data.data)).catch(() => setFailed(true));
   }, []);
-  if (!data) return <Panel title="Assigned projects"><Empty>Loading…</Empty></Panel>;
+  useEffect(() => {
+    load();
+  }, [load]);
+  if (failed) return <LoadError what="your work" onRetry={load} />;
+  if (!data) return <PageLoading />;
   return (
     <div className="space-y-6">
-      <Panel title="Assigned projects">
-        {!data.assignments.length ? (
-          <Empty>You are not assigned to a project yet.</Empty>
-        ) : (
-          <div className="grid md:grid-cols-2 gap-4">
-            {data.assignments.map((a) => (
-              <div key={a._id} className="border border-slate-200 rounded-2xl p-4 text-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-semibold text-slate-950">{a.project.name}</p>
-                  <StatusBadge status={a.status} />
-                </div>
-                <p className="text-slate-600 mt-1">{a.roleTitle}, {a.allocationPercent}% of your time</p>
-                <p className="text-slate-500 mt-2">Deadline: {a.project.deadline ? formatDay(a.project.deadline) : 'none set'}</p>
-                <p className="text-slate-500 capitalize">Stage: {String(a.project.deliveryStage || '').replaceAll('_', ' ')}, {a.project.completionPercent || 0}% done</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </Panel>
-      <Panel title="Recent tasks">
-        {!data.logs.length ? (
-          <Empty>No tasks have been logged for you yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-slate-200">
+      {data.assignments.length ? (
+        <ul className="grid gap-4 md:grid-cols-2">
+          {data.assignments.map((a) => (
+            <li key={a._id} className="card p-5">
+              <div className="flex items-start justify-between gap-3"><h2 className="text-base">{a.project.name}</h2><StatusBadge status={a.status} /></div>
+              <p className="text-ink-2">{a.roleTitle}, {a.allocationPercent}% of your time</p>
+              <Blocks value={a.project.completionPercent} className="mt-4" />
+              <p className="mt-3 text-[13px] text-ink-3">{sentence(a.project.deliveryStage) || 'No stage set'}, {a.project.deadline ? `due ${formatDay(a.project.deadline)}` : 'no deadline'}</p>
+            </li>
+          ))}
+        </ul>
+      ) : <Card flush><Empty title="No projects yet">You will see a project here once you are assigned to it.</Empty></Card>}
+      <Card title="Recent tasks" flush>
+        {data.logs.length ? (
+          <ul className="divide-y divide-line border-t border-line">
             {data.logs.map((l) => (
-              <li key={l._id} className="py-3 flex items-start justify-between gap-4 text-sm">
+              <li key={l._id} className="flex items-start justify-between gap-4 px-5 py-4">
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-950 break-words">{l.taskTitle}</p>
-                  <p className="text-slate-500">{l.project?.name || 'Project'}, {formatDay(l.date)}, {l.hours} h</p>
-                  {l.taskDetails && <p className="text-slate-600 mt-1 break-words">{l.taskDetails}</p>}
+                  <p className="break-words font-medium">{l.taskTitle}</p>
+                  <p className="text-[13px] text-ink-3">{l.project?.name || 'Project'}, {formatDay(l.date)}, {l.hours} h</p>
+                  {l.taskDetails && <p className="mt-1 break-words text-ink-2">{l.taskDetails}</p>}
                 </div>
                 <StatusBadge status={l.status} />
               </li>
             ))}
           </ul>
-        )}
-      </Panel>
+        ) : <Empty title="No tasks logged for you yet" />}
+      </Card>
     </div>
   );
 }
 
-const emptyPassword = { currentPassword: '', newPassword: '', repeat: '' };
-
-function Account() {
-  const [form, setForm] = useState(emptyPassword);
-  const [saving, setSaving] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    if (form.newPassword !== form.repeat) {
-      toast.error('The new passwords do not match.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await authAPI.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
-      toast.success('Password changed');
-      setForm(emptyPassword);
-    } catch (err) {
-      toast.error(errorText(err, 'Could not change password'));
-    } finally {
-      setSaving(false);
-    }
-  };
-  const field = (id, label, autoComplete) => (
-    <div>
-      <label className="label" htmlFor={id}>{label}</label>
-      <input id={id} type="password" required minLength={id === 'currentPassword' ? undefined : 6} autoComplete={autoComplete} className={INPUT} value={form[id]} onChange={(e) => setForm({ ...form, [id]: e.target.value })} />
-    </div>
-  );
-  return (
-    <div className="max-w-md">
-      <Panel title="Change password">
-        <form onSubmit={submit} className="space-y-4">
-          {field('currentPassword', 'Current password', 'current-password')}
-          {field('newPassword', 'New password', 'new-password')}
-          {field('repeat', 'Repeat new password', 'new-password')}
-          <button disabled={saving} className="btn-primary w-full">Change password</button>
-        </form>
-      </Panel>
-    </div>
-  );
-}
+const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', work: 'My work', account: 'Account' };
 
 export default function EmployeePortalPage() {
-  const { user, loading: authLoading, logout } = useAuth();
-  const router = useRouter();
-  const [tab, setTab] = useState('overview');
+  const [tab] = useTab(Object.keys(TITLES), 'overview');
   const [overview, setOverview] = useState(null);
   const [failed, setFailed] = useState(false);
-  const isEmployee = user?.role === 'employee';
-
+  const [asking, setAsking] = useState(false);
   const load = useCallback(async () => {
     setFailed(false);
     try {
       setOverview((await portalAPI.overview()).data.data);
-    } catch (err) {
+    } catch {
       setFailed(true);
-      toast.error(errorText(err, 'Could not load your portal'));
     }
   }, []);
   useEffect(() => {
-    if (isEmployee) load();
-    else if (!authLoading && user) router.replace('/dashboard');
-    else if (!authLoading) router.replace('/login');
-  }, [isEmployee, authLoading, user, router, load]);
+    load();
+  }, [load]);
 
+  if (failed && !overview) return <LoadError what="your portal" onRetry={load} />;
+  if (!overview) return <PageLoading />;
+  const actions = {
+    overview: <Link href="/portal?tab=leaves" onClick={() => setAsking(true)} className="btn-secondary">Request leave</Link>,
+    leaves: <button type="button" onClick={() => setAsking(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request leave</button>,
+  }[tab];
   return (
-    <div className="min-h-screen bg-erp-bg">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-erp-bg">
-        <div className="max-w-5xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-bold text-erp-ink">Instech ERP</p>
-            <p className="text-xs text-slate-500 truncate">{user?.name}</p>
-          </div>
-          <button onClick={() => { logout(); router.push('/login'); }} className="btn-ghost flex items-center gap-2"><LogOut size={15} /> Logout</button>
-        </div>
-      </header>
-      <main className="max-w-5xl mx-auto px-4 md:px-8 py-8 space-y-6">
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">My portal</h1>
-        <nav className="flex flex-wrap gap-2">
-          {TABS.map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined} className={`module-tab ${tab === id ? 'module-tab-active' : 'module-tab-idle'}`}>{label}</button>
-          ))}
-        </nav>
-        {!overview ? (
-          <div className={`${PANEL} p-6`}>
-            {failed ? <div className="text-center"><p className="text-sm text-slate-600 mb-3">Your portal could not be loaded.</p><button onClick={load} className="btn-secondary">Try again</button></div> : <Empty>Loading…</Empty>}
-          </div>
-        ) : (
-          <>
-            {tab === 'overview' && <Overview overview={overview} reload={load} />}
-            {tab === 'attendance' && <Attendance />}
-            {tab === 'leaves' && <Leaves onChange={load} />}
-            {tab === 'work' && <Work />}
-            {tab === 'account' && <Account />}
-          </>
-        )}
-      </main>
-    </div>
+    <>
+      <PageHeader title={TITLES[tab]} actions={actions} />
+      {tab === 'overview' && <Overview overview={overview} reload={load} />}
+      {tab === 'attendance' && <Timesheet />}
+      {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} />}
+      {tab === 'work' && <Work />}
+      {tab === 'account' && <div className="max-w-md"><PasswordForm /></div>}
+    </>
   );
 }

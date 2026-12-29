@@ -54,10 +54,15 @@ export function AuthProvider({ children }) {
 
   const logout = () => clearSession();
 
+  const retry = () => {
+    setLoading(true);
+    fetchMe();
+  };
+
   const updateUser = (updates) => setUser((prev) => ({ ...prev, ...updates }));
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, retry, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,705 +1,175 @@
-"use client";
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { format } from "date-fns";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  ArrowRight,
-  BarChart3,
-  Briefcase,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  FolderOpen,
-  Plus,
-  Receipt,
-  TrendingUp,
-  Wallet,
-  Activity,
-} from "lucide-react";
-import {
-  projectsAPI,
-  paymentsAPI,
-  expensesAPI,
-  payrollsAPI,
-} from "../../lib/api";
-import { useAuth } from "../../contexts/AuthContext";
-import { displayFromUSD, dualFromUSD, formatMoney } from "../../lib/currency";
-import { canManageProjects, canSeeSalaries } from "../../lib/roles";
-import { useCurrencyView } from "../../hooks/useCurrencyView";
-import CurrencyViewToggle from "../../components/CurrencyViewToggle";
+'use client';
 
-const MONTH_NAMES = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, Plus } from 'lucide-react';
+import { expensesAPI, leavesAPI, paymentsAPI, payrollRunsAPI, projectsAPI } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { useMoney } from '../../hooks/useMoney';
+import { canManageProjects, canSeeSalaries } from '../../lib/roles';
+import { formatDay, formatMonth, formatRange, plural, shortDate } from '../../lib/people';
+import { isOverdue, needsHelp } from '../../lib/projects';
+import { MonthlyBars, SERIES } from '../../components/charts';
+import { Badge, Blocks, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
-function money(value, rate, view) {
-  return displayFromUSD(value, rate || 280, view);
-}
-
-function StatCard({ icon: Icon, label, value, sub, tone = "blue" }) {
-  const tones = {
-    blue: "bg-erp-bg text-erp-ink border-erp-line",
-    green: "bg-erp-bg text-erp-ink border-erp-line",
-    slate: "bg-erp-panel text-erp-ink border-erp-line",
-    amber: "bg-erp-bg text-erp-ink border-erp-line",
-    rose: "bg-erp-bg text-erp-ink border-erp-line",
-  };
-  return (
-    <div className="stat-card">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-erp-muted">{label}</p>
-          <p className="text-2xl font-bold text-erp-ink mt-2">{value}</p>
-          {sub && <p className="text-xs text-erp-muted mt-1">{sub}</p>}
-        </div>
-        <div
-          className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${tones[tone]}`}
-        >
-          <Icon size={20} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ChartTooltip({ active, payload, label, currency }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-erp-panel border border-erp-line rounded-xl p-3 text-sm shadow-xl">
-      <p className="text-erp-muted mb-1">{label}</p>
-      {payload.map((item) => (
-        <p
-          key={item.dataKey}
-          className="font-semibold font-mono capitalize"
-          style={{ color: item.color }}
-        >
-          {item.dataKey}: {dualFromUSD(item.value, 280)}
-        </p>
-      ))}
-    </div>
-  );
-}
+const rows = (promise) => promise.then((res) => res.data.data || []).catch(() => []);
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [stats, setStats] = useState(null);
-  const [recentPayments, setRecentPayments] = useState([]);
-  const [recentProjects, setRecentProjects] = useState([]);
-  const [expenses, setExpenses] = useState([]);
-  const [payrolls, setPayrolls] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const { currencyView } = useCurrencyView();
-  const currency = "USD";
   const showSalaries = canSeeSalaries(user);
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const stats = data?.stats || {};
+  const money = useMoney(stats.exchangeRate);
 
-  useEffect(() => {
-    if (!user) return;
-    async function load() {
-      try {
-        const [s, p, pr, ex, py] = await Promise.all([
-          projectsAPI.stats(),
-          paymentsAPI
-            .list({ limit: 6, sort: "-date" })
-            .catch(() => ({ data: { data: [] } })),
-          projectsAPI.list({ limit: 8, sort: "-updatedAt" }),
-          expensesAPI
-            .list({ limit: 8, sort: "-date" })
-            .catch(() => ({ data: { data: [] } })),
-          showSalaries
-            ? payrollsAPI.list({ limit: 8 }).catch(() => ({ data: { data: [] } }))
-            : { data: { data: [] } },
-        ]);
-        setStats(s.data.data || {});
-        setRecentPayments(p.data.data || []);
-        setRecentProjects(pr.data.data || []);
-        setExpenses(ex.data.data || []);
-        setPayrolls(py.data.data || []);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      const [s, projects, recent, pending, expenses, leaves, runs] = await Promise.all([
+        projectsAPI.stats(),
+        rows(projectsAPI.list({ limit: 200, sort: '-updatedAt' })),
+        rows(paymentsAPI.list({ limit: 6, sort: '-date' })),
+        rows(paymentsAPI.list({ limit: 100, status: 'pending' })),
+        rows(expensesAPI.list({ limit: 6, sort: '-date' })),
+        user.role === 'accountant' ? [] : rows(leavesAPI.list({ status: 'pending' })),
+        showSalaries ? rows(payrollRunsAPI.list()) : [],
+      ]);
+      setData({ stats: s.data.data || {}, projects, recent, pending, expenses, leaves, runs });
+    } catch {
+      setFailed(true);
     }
+  }, [user.role, showSalaries]);
+  useEffect(() => {
     load();
-  }, [user?.role]);
+  }, [load]);
 
-  const chartData = useMemo(
-    () =>
-      (stats?.monthlyFinance || stats?.monthlyEarnings || []).map((row) => {
-        const [year, m] = row.month.split("-");
-        return {
-          name: `${MONTH_NAMES[parseInt(m, 10) - 1]} ${year.slice(2)}`,
-          income: row.income ?? row.amount ?? 0,
-          expenses: row.expenses || 0,
-          ...(showSalaries && { payroll: row.payroll || 0 }),
-          profit: row.profit ?? row.amount ?? 0,
-        };
-      }),
-    [stats, showSalaries],
+  const months = useMemo(
+    () => (stats.monthlyFinance || []).slice(-6).map((r) => ({ name: formatMonth(r.month, 'short'), income: r.income || 0, expenses: r.expenses || 0, payroll: r.payroll || 0, profit: r.profit || 0 })),
+    [stats.monthlyFinance],
   );
 
-  const pipeline = [
-    { label: "Active", value: stats?.activeProjects || 0 },
-    { label: "Completed", value: stats?.completedProjects || 0 },
-    { label: "Overdue", value: stats?.overdueProjects || 0 },
-  ];
+  if (failed) return <LoadError what="the dashboard" onRetry={load} />;
+  if (!data) return <PageLoading />;
 
-  if (loading)
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-2 border-erp-ink border-t-erp-panel rounded-full animate-spin" />
-      </div>
-    );
+  const waitingRuns = data.runs.filter((r) => (user.role === 'superadmin' ? ['submitted', 'under_review', 'approved'] : ['amendment_requested']).includes(r.status));
+  const attention = [
+    ...waitingRuns.map((r) => ({ id: r._id, href: '/hr?tab=requests', title: `${formatMonth(r.month)} salary sheet`, detail: r.status === 'approved' ? 'Approved, not marked as paid yet' : r.status === 'amendment_requested' ? 'Changes were requested' : `Waiting for your approval, ${plural(r.employeeCount, 'person', 'people')}`, status: r.status })),
+    ...data.projects.filter((p) => isOverdue(p) || needsHelp(p)).map((p) => ({ id: p._id, href: `/dashboard/projects/${p._id}`, title: p.name, detail: isOverdue(p) ? `Deadline was ${shortDate(p.deadline)}` : p.deadline ? `Due ${shortDate(p.deadline)}` : 'No deadline', status: isOverdue(p) ? 'overdue' : p.healthStatus })),
+    ...data.leaves.map((l) => ({ id: l._id, href: '/hr?tab=leaves', title: `${l.employee?.employeeName || 'Someone'} asked for leave`, detail: formatRange(l.startDate, l.endDate), status: l.status })),
+    ...data.pending.map((p) => ({ id: p._id, href: p.project ? `/dashboard/projects/${p.project._id}?tab=finance` : '/dashboard/projects', title: `Payment due from ${p.project?.name || 'a project'}`, detail: `${money.text(p.amount, p.currency)}, ${shortDate(p.date)}`, status: 'pending' })),
+  ];
+  const activity = [
+    ...data.recent.filter((p) => p.status !== 'pending').map((p) => ({ id: p._id, date: p.date, title: p.project?.name || 'Payment', detail: 'Payment received', amount: money.show(p.amount, p.currency), incoming: true })),
+    ...data.expenses.map((e) => ({ id: e._id, date: e.date, title: e.title, detail: 'Expense', amount: money.show(e.amount, e.currency) })),
+  ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 7);
 
   return (
-    <div className="space-y-7">
-      <section className="bg-erp-panel border border-erp-line rounded-2xl shadow-erp-sm p-6 md:p-8">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
-          {/* Left */}
-          <div>
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-erp-ink">
-              Command Center
-            </h1>
+    <>
+      <PageHeader
+        title="Dashboard"
+        description={formatDay(new Date().toLocaleDateString('en-CA'))}
+        actions={canManageProjects(user) && <Link href="/dashboard/projects/new" className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New project</Link>}
+      />
+      <div className="space-y-6">
+        <Stats>
+          <Stat label="Net earned" value={money.show(stats.netEarnedUSD, 'USD', { round: true })} note="After platform fees, all time" />
+          <Stat label={showSalaries ? 'Spent, with payroll' : 'Spent on expenses'} value={money.show((stats.totalExpensesUSD || 0) + (stats.totalPayrollUSD || 0), 'USD', { round: true })} note={`${(stats.expenseRatio || 0).toFixed(0)}% of what was earned`} />
+          <Stat label={showSalaries ? 'Profit' : 'Profit before salaries'} value={money.show(stats.businessProfitUSD, 'USD', { round: true })} tone={stats.businessProfitUSD < 0 ? 'bad' : undefined} />
+          <Stat label="Payments due to you" value={money.show(stats.pendingAmountUSD, 'USD', { round: true })} note={plural(data.pending.length, 'payment')} />
+        </Stats>
 
-            <p className="mt-2 text-sm md:text-base text-erp-muted max-w-xl leading-relaxed">
-              Clean visibility across money, people and delivery.
-            </p>
-          </div>
-
-          {/* Right */}
-          <div className="flex flex-wrap gap-3">
-{canManageProjects(user) && (
-            <Link
-              href="/dashboard/projects/new"
-              className="inline-flex items-center gap-2 px-5 py-3 bg-erp-button text-erp-bg rounded-xl text-sm font-medium shadow-erp-sm hover:shadow-erp-md transition-erp"
-            >
-              <Plus size={16} />
-              <span>New Project</span>
-            </Link>
-)}
-
-            <Link
-              href="/dashboard/reports"
-              className="inline-flex items-center gap-2 px-5 py-3 bg-erp-bg border border-erp-line text-erp-ink rounded-xl text-sm font-medium hover:border-erp-ink transition-erp"
-            >
-              <BarChart3 size={16} />
-              <span>Reports</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
-        {/* NET */}
-        <div className="group bg-erp-panel border border-erp-line rounded-2xl p-5 hover:border-erp-ink transition-erp lift">
-          <div className="flex items-center justify-between mb-4">
-            <Wallet size={18} className="text-erp-muted" />
-            <span className="text-[10px] font-semibold tracking-wider uppercase text-erp-muted">
-              Net
-            </span>
-          </div>
-
-          <div className="text-2xl font-bold text-erp-ink tracking-tight">
-            {displayFromUSD(
-              stats?.netEarnedUSD || stats?.netEarned || stats?.totalEarned,
-              stats?.exchangeRate,
-              currencyView,
+        <div className="grid gap-6 xl:grid-cols-3">
+          <Card title="Money in and out" description="Last six months" className="xl:col-span-2">
+            {months.length ? (
+              <MonthlyBars
+                label="Income, expenses and payroll by month"
+                data={months}
+                axis={(v) => money.axis(v, 'USD')}
+                format={(v) => money.short(v, 'USD')}
+                series={[
+                  { key: 'income', name: 'Income', color: SERIES.income },
+                  { key: 'expenses', name: 'Expenses', color: SERIES.expenses, stack: showSalaries ? 'out' : undefined },
+                  ...(showSalaries ? [{ key: 'payroll', name: 'Payroll', color: SERIES.payroll, stack: 'out', top: true }] : []),
+                ]}
+                extra={[{ key: 'profit', name: showSalaries ? 'Profit' : 'Profit before salaries' }]}
+              />
+            ) : (
+              <Empty title="No money recorded yet">Payments and expenses appear here once you add them.</Empty>
             )}
-          </div>
+          </Card>
 
-          <div className="mt-1 text-xs text-erp-muted">
-            Gross{" "}
-            {displayFromUSD(
-              stats?.totalEarnedUSD || stats?.totalEarned,
-              stats?.exchangeRate,
-              currencyView,
+          <Card title="Needs attention" action={!!attention.length && <span className="text-[13px] text-ink-3">{attention.length}</span>} flush>
+            {attention.length ? (
+              <ul className="max-h-[352px] divide-y divide-line overflow-y-auto border-t border-line">
+                {attention.map((a) => (
+                  <li key={a.id} className="relative flex items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-canvas">
+                    <div className="min-w-0">
+                      <Link href={a.href} className="stretch block truncate font-medium">{a.title}</Link>
+                      <p className="truncate text-[13px] text-ink-3">{a.detail}</p>
+                    </div>
+                    {a.status === 'overdue' ? <Badge tone="bad" dot>Overdue</Badge> : <StatusBadge status={a.status} />}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty title="All clear">Late projects, leave requests and unpaid work show up here.</Empty>
             )}
-          </div>
+          </Card>
         </div>
 
-        {/* OUTFLOW */}
-        <div className="group bg-erp-panel border border-erp-line rounded-2xl p-5 hover:border-erp-ink transition-erp lift">
-          <div className="flex items-center justify-between mb-4">
-            <Receipt size={18} className="text-erp-muted" />
-            <span className="text-[10px] font-semibold tracking-wider uppercase text-erp-muted">
-              Outflow
-            </span>
-          </div>
+        <div className="grid items-start gap-6 xl:grid-cols-3">
+          <Card
+            title="Projects"
+            description={`${stats.activeProjects || 0} active, ${stats.completedProjects || 0} completed, ${stats.overdueProjects || 0} overdue`}
+            action={<Link href="/dashboard/projects" className="link inline-flex items-center gap-1">All projects <ArrowRight size={14} strokeWidth={1.5} /></Link>}
+            flush
+            className="xl:col-span-2"
+          >
+            <DataTable
+              label="Recent projects"
+              rows={data.projects.slice(0, 6)}
+              columns={[
+                { label: 'Project', cell: (p) => <span className="block min-w-0"><Link href={`/dashboard/projects/${p._id}`} className="stretch block font-medium">{p.name}</Link><span className="text-[13px] text-ink-3">{p.clientName || 'No client'}</span></span> },
+                { label: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
+                { label: 'Progress', cell: (p) => <Blocks value={p.completionPercent} /> },
+                { label: 'Net earned', right: true, cell: (p) => <span className="font-medium text-ink">{money.show(p.netEarned || p.totalEarned, p.currency)}</span> },
+              ]}
+              empty={<Empty title="No projects yet" action={canManageProjects(user) && <Link href="/dashboard/projects/new" className="btn-secondary">Add the first project</Link>}>Everything else, like payments and hours, hangs off a project.</Empty>}
+            />
+          </Card>
 
-          <div className="text-2xl font-bold text-erp-ink tracking-tight">
-            {displayFromUSD(
-              (stats?.totalExpensesUSD || stats?.totalExpenses || 0) +
-                (stats?.totalPayrollUSD || stats?.totalPayroll || 0),
-              stats?.exchangeRate,
-              currencyView,
-            )}
-          </div>
-
-          <div className="mt-1 text-xs text-erp-muted">
-            {showSalaries ? "Expenses + payroll" : "Expenses"}
-          </div>
-        </div>
-
-        {/* PROFIT */}
-        <div className="group bg-erp-panel border border-erp-line rounded-2xl p-5 hover:border-erp-accent transition-erp lift">
-          <div className="flex items-center justify-between mb-4">
-            <TrendingUp size={18} className="text-erp-muted" />
-            <span className="text-[10px] font-semibold tracking-wider uppercase text-erp-muted">
-              {showSalaries ? "Profit" : "Profit before salaries"}
-            </span>
-          </div>
-
-          <div className="text-2xl font-bold text-erp-ink tracking-tight">
-            {displayFromUSD(
-              stats?.businessProfitUSD || stats?.businessProfit,
-              stats?.exchangeRate,
-              currencyView,
-            )}
-          </div>
-
-          <div className="mt-1 text-xs text-erp-muted">
-            Expense ratio {(stats?.expenseRatio || 0).toFixed(1)}%
-          </div>
-        </div>
-
-        {/* HOURS */}
-        <div className="group bg-erp-panel border border-erp-line rounded-2xl p-5 hover:border-erp-ink transition-erp lift">
-          <div className="flex items-center justify-between mb-4">
-            <Clock size={18} className="text-erp-muted" />
-            <span className="text-[10px] font-semibold tracking-wider uppercase text-erp-muted">
-              Hours
-            </span>
-          </div>
-
-          <div className="text-2xl font-bold text-erp-ink tracking-tight">
-            {(stats?.totalHours || 0).toFixed(1)}h
-          </div>
-
-          <div className="mt-1 text-xs text-erp-muted">
-            Avg{" "}
-            {displayFromUSD(
-              stats?.avgHourlyRate,
-              stats?.exchangeRate,
-              currencyView,
-            )}
-            /hr
-          </div>
-        </div>
-
-        {/* PENDING */}
-        <div className="group bg-erp-panel border border-erp-line rounded-2xl p-5 hover:border-erp-warning transition-erp lift">
-          <div className="flex items-center justify-between mb-4">
-            <CalendarDays size={18} className="text-erp-muted" />
-            <span className="text-[10px] font-semibold tracking-wider uppercase text-erp-muted">
-              Pending
-            </span>
-          </div>
-
-          <div className="text-2xl font-bold text-erp-ink tracking-tight">
-            {displayFromUSD(
-              stats?.pendingAmountUSD || stats?.pendingAmount,
-              stats?.exchangeRate,
-              currencyView,
-            )}
-          </div>
-
-          <div className="mt-1 text-xs text-erp-muted">
-            {stats?.overdueProjects || 0} overdue project(s)
-          </div>
-        </div>
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6">
-
-  {/* PERFORMANCE */}
-  <div className="card bg-erp-panel p-6 lg:col-span-2">
-    
-    <div className="flex items-start justify-between mb-6">
-      <div>
-        <h2 className="text-lg font-semibold text-erp-ink">
-          Performance
-        </h2>
-        <p className="text-sm text-erp-muted mt-1">
-          Income vs outflow
-        </p>
-      </div>
-
-      <span className="badge">
-        Last 6 months
-      </span>
-    </div>
-
-    {chartData.length > 0 ? (
-      <ResponsiveContainer width="100%" height={280}>
-        <AreaChart
-          data={chartData}
-          margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-        >
-
-          <defs>
-            <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--erp-ink)" stopOpacity={0.18} />
-              <stop offset="95%" stopColor="var(--erp-ink)" stopOpacity={0} />
-            </linearGradient>
-
-            <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--erp-accent)" stopOpacity={0.12} />
-              <stop offset="95%" stopColor="var(--erp-accent)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-
-          <CartesianGrid stroke="var(--erp-line)" strokeDasharray="3 3" />
-
-          <XAxis
-            dataKey="name"
-            tick={{ fill: "var(--erp-muted)", fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-          />
-
-          <YAxis
-            tick={{ fill: "var(--erp-muted)", fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-          />
-
-          <Tooltip content={<ChartTooltip currency={currency} />} />
-
-          <Area
-            type="monotone"
-            dataKey="income"
-            stroke="var(--erp-ink)"
-            strokeWidth={2}
-            fill="url(#incomeGradient)"
-          />
-
-          <Area
-            type="monotone"
-            dataKey="expenses"
-            stroke="var(--erp-muted)"
-            strokeWidth={1.5}
-            fillOpacity={0}
-          />
-
-          {showSalaries && (
-          <Area
-            type="monotone"
-            dataKey="payroll"
-            stroke="var(--erp-muted)"
-            strokeWidth={1.5}
-            fillOpacity={0}
-          />
-          )}
-
-          <Area
-            type="monotone"
-            dataKey="profit"
-            stroke="var(--erp-accent)"
-            strokeWidth={2}
-            fill="url(#profitGradient)"
-          />
-
-        </AreaChart>
-      </ResponsiveContainer>
-    ) : (
-      <div className="h-[280px] flex items-center justify-center text-sm text-erp-muted">
-        No financial entries yet.
-      </div>
-    )}
-  </div>
-
-  {/* PIPELINE */}
-  <div className="card bg-erp-panel p-6">
-
-    <div className="flex items-start justify-between mb-5">
-      <div>
-        <h2 className="text-lg font-semibold text-erp-ink">
-          Pipeline
-        </h2>
-        <p className="text-sm text-erp-muted mt-1">
-          Delivery snapshot
-        </p>
-      </div>
-
-      <Briefcase className="text-erp-muted" />
-    </div>
-
-    <ResponsiveContainer width="100%" height={180}>
-      <BarChart
-        data={pipeline}
-        margin={{ top: 10, right: 0, left: -20, bottom: 0 }}
-      >
-
-        <CartesianGrid stroke="var(--erp-line)" strokeDasharray="3 3" />
-
-        <XAxis
-          dataKey="label"
-          tick={{ fill: "var(--erp-muted)", fontSize: 12 }}
-          axisLine={false}
-          tickLine={false}
-        />
-
-        <YAxis
-          allowDecimals={false}
-          tick={{ fill: "var(--erp-muted)", fontSize: 12 }}
-          axisLine={false}
-          tickLine={false}
-        />
-
-        <Tooltip />
-
-        <Bar
-          dataKey="value"
-          fill="var(--erp-ink)"
-          radius={[8, 8, 0, 0]}
-        />
-
-      </BarChart>
-    </ResponsiveContainer>
-
-    {/* Stats */}
-    <div className="mt-5 space-y-3 pt-4 border-t border-erp-line">
-
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-erp-muted">Expected revenue</span>
-        <span className="font-semibold text-erp-ink">
-          {money(stats?.expectedRevenue, stats?.exchangeRate, currencyView)}
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-erp-muted">Outstanding</span>
-        <span className="font-semibold text-erp-ink">
-          {money(stats?.outstanding, stats?.exchangeRate, currencyView)}
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-erp-muted">Platform fees</span>
-        <span className="font-semibold text-erp-ink">
-          {money(stats?.totalFees, stats?.exchangeRate, currencyView)}
-        </span>
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
-
-
-   <div className="grid xl:grid-cols-3 gap-6">
-
-  {/* PROJECTS */}
-  <div className="card bg-erp-panel p-6 xl:col-span-2">
-
-    <div className="flex items-center justify-between mb-5">
-      <div>
-        <h2 className="text-lg font-semibold text-erp-ink">
-          Recent Projects
-        </h2>
-        <p className="text-xs text-erp-muted mt-1">
-          Active workstreams overview
-        </p>
-      </div>
-
-      <Link
-        href="/dashboard/projects"
-        className="text-sm font-semibold inline-flex items-center gap-1 text-erp-accent hover:text-erp-ink transition-erp"
-      >
-        View all <ArrowRight size={14} />
-      </Link>
-    </div>
-
-    <div className="grid md:grid-cols-2 gap-3">
-
-      {recentProjects.map((p) => (
-        <Link
-          key={p._id}
-          href={`/dashboard/projects/${p._id}`}
-          className="group bg-erp-panel border border-erp-line rounded-2xl p-4 hover:border-erp-ink transition-erp lift"
-        >
-
-          <div className="flex items-start justify-between gap-3">
-
-            <div className="min-w-0">
-              <p className="font-semibold text-erp-ink truncate">
-                {p.name}
-              </p>
-
-              <p className="text-xs text-erp-muted mt-1 capitalize">
-                {p.platform} · {p.type}
-              </p>
-            </div>
-
-            <span className="badge">
-              {p.status}
-            </span>
-
-          </div>
-
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-erp-muted">Net earned</span>
-
-            <span className="font-semibold text-erp-ink">
-              {money(
-                p.netEarned || p.totalEarned,
-                stats?.exchangeRate,
-                currencyView
+          <div className="space-y-6">
+            <Card title="Still to come">
+              <dl className="space-y-3">
+                {[['Expected from projects', stats.expectedRevenueUSD], ['Not received yet', stats.outstandingUSD], ['Platform fees paid', stats.totalFeesUSD]].map(([label, value]) => (
+                  <div key={label} className="flex items-start justify-between gap-4">
+                    <dt className="text-ink-2">{label}</dt>
+                    <dd className="text-right font-medium">{money.show(value, 'USD')}</dd>
+                  </div>
+                ))}
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-ink-2">Billed hours</dt>
+                  <dd className="text-right font-medium">{(stats.totalHours || 0).toFixed(1)} h<span className="block text-[13px] font-normal text-ink-3">{money.short(stats.avgHourlyRate, 'USD')} average an hour</span></dd>
+                </div>
+              </dl>
+            </Card>
+            <Card title="Latest money moves" flush>
+              {activity.length ? (
+                <ul className="divide-y divide-line border-t border-line">
+                  {activity.map((a) => (
+                    <li key={a.id} className="flex items-start justify-between gap-4 px-5 py-3">
+                      <div className="min-w-0"><p className="truncate font-medium">{a.title}</p><p className="text-[13px] text-ink-3">{a.detail}, {shortDate(a.date)}</p></div>
+                      <span className={`shrink-0 text-right font-medium ${a.incoming ? 'text-brand' : ''}`}>{a.amount}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty title="Nothing yet">Payments and expenses will be listed here.</Empty>
               )}
-            </span>
+            </Card>
           </div>
-
-        </Link>
-      ))}
-
-      {!recentProjects.length && (
-        <div className="md:col-span-2 text-center text-sm text-erp-muted py-10">
-          No projects found. Create your first project to start tracking.
         </div>
-      )}
-
-    </div>
-  </div>
-
-  {/* ACTIVITY */}
-  <div className="card bg-erp-panel overflow-hidden">
-
-    {/* header */}
-    <div className="px-6 py-4 border-b border-erp-line">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-erp-ink">
-          Recent Activity
-        </h2>
-
-        <span className="text-[10px] font-semibold text-erp-muted uppercase tracking-wider">
-          Live
-        </span>
       </div>
-    </div>
-
-    {/* list */}
-    <div className="divide-y divide-erp-line">
-
-      {/* Payments */}
-      {recentPayments.slice(0, 3).map((p) => (
-        <div key={p._id} className="flex gap-3 px-6 py-4">
-
-          <div className="w-8 h-8 rounded-lg bg-erp-bg text-erp-muted flex items-center justify-center">
-            <CheckCircle2 size={14} />
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-erp-ink">
-              Payment received
-            </p>
-
-            <p className="text-xs text-erp-muted mt-1">
-              {p.project?.name || "Project"} ·{" "}
-              {money(p.amount, stats?.exchangeRate, currencyView)}
-            </p>
-          </div>
-
-          <span className="text-[10px] text-erp-muted">
-            now
-          </span>
-
-        </div>
-      ))}
-
-      {/* Expenses */}
-      {expenses.slice(0, 2).map((e) => (
-        <div key={e._id} className="flex gap-3 px-6 py-4">
-
-          <div className="w-8 h-8 rounded-lg bg-erp-bg text-erp-muted flex items-center justify-center">
-            <Receipt size={14} />
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-erp-ink">
-              Expense logged
-            </p>
-
-            <p className="text-xs text-erp-muted mt-1">
-              {e.title} · {money(e.amount, stats?.exchangeRate, currencyView)}
-            </p>
-          </div>
-
-          <span className="text-[10px] text-erp-muted">
-            recent
-          </span>
-
-        </div>
-      ))}
-
-      {/* Payroll */}
-      {payrolls.slice(0, 2).map((p) => (
-        <div key={p._id} className="flex gap-3 px-6 py-4">
-
-          <div className="w-8 h-8 rounded-lg bg-erp-bg text-erp-muted flex items-center justify-center">
-            <FolderOpen size={14} />
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-erp-ink">
-              Payroll {p.status}
-            </p>
-
-            <p className="text-xs text-erp-muted mt-1">
-              {p.employeeName} · {p.month}
-            </p>
-          </div>
-
-          <span className="text-[10px] text-erp-muted">
-            pending
-          </span>
-
-        </div>
-      ))}
-
-      {/* empty state */}
-      {!recentPayments.length && !expenses.length && !payrolls.length && (
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="p-3 bg-erp-bg rounded-full mb-3">
-            <Activity size={20} className="text-erp-muted" />
-          </div>
-
-          <p className="text-erp-muted text-sm">
-            No recent activity
-          </p>
-
-          <p className="text-erp-muted/60 text-xs mt-1">
-            Transactions will appear here
-          </p>
-        </div>
-      )}
-
-    </div>
-  </div>
-
-</div>
-    </div>
+    </>
   );
 }
