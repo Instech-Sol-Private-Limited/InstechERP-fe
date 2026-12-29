@@ -6,6 +6,17 @@ import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Briefcase } from 'lucide-react';
 
+// Only follow redirects that stay inside this app.
+const safeRedirect = (path) => {
+  if (!path) return null;
+  try {
+    const url = new URL(path, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search : null;
+  } catch {
+    return null;
+  }
+};
+
 export default function LoginPage() {
   const router = useRouter();
   const params = useSearchParams();
@@ -22,7 +33,7 @@ export default function LoginPage() {
     try {
       const loggedInUser = await login(form.email, form.password);
       toast.success('Welcome Back!');
-      router.push(params.get('redirect') || (loggedInUser?.role === 'hr' ? '/hr' : loggedInUser?.role === 'project_manager' ? '/dashboard/pm' : '/dashboard')); 
+      router.push(safeRedirect(params.get('redirect')) || (loggedInUser?.role === 'hr' ? '/hr' : loggedInUser?.role === 'project_manager' ? '/dashboard/pm' : '/dashboard')); 
     } catch (err) {
       toast.error(err.response?.data?.message || 'Login failed. Check your credentials.');
     } finally {

@@ -426,6 +426,28 @@ export default function EnterpriseReportsPage() {
                           </button>
                         </div>
                       )}
+                      {r.status === "approved" && (
+                        <div className="flex flex-wrap gap-2 mt-4">
+                          <button
+                            onClick={() =>
+                              confirm(
+                                `Mark the ${r.month} salary sheet as paid? This cannot be undone.`,
+                              ) && reviewRun(r._id, "paid")
+                            }
+                            className="btn-secondary py-2 text-xs"
+                          >
+                            <CheckCircle2 size={13} /> Mark Paid
+                          </button>
+                          <button
+                            onClick={() =>
+                              reviewRun(r._id, "amendment_requested")
+                            }
+                            className="btn-danger py-2 text-xs"
+                          >
+                            Request Amendment
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (
