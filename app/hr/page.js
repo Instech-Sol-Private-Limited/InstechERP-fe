@@ -49,6 +49,7 @@ import CurrencyViewToggle from "../../components/CurrencyViewToggle";
 import AttendancePanel from "../../components/hr/AttendancePanel";
 import LeavesPanel from "../../components/hr/LeavesPanel";
 import ShiftsPanel from "../../components/hr/ShiftsPanel";
+import DevicesPanel from "../../components/hr/DevicesPanel";
 import PortalAccessForm from "../../components/hr/PortalAccessForm";
 
 const monthNow = new Date().toISOString().slice(0, 7);
@@ -77,6 +78,7 @@ const emptyEmployee = {
   supervisor: "",
   workLocation: "",
   dateOfJoining: "",
+  deviceUserId: "",
   bankName: "",
   bankAccountNumber: "",
   bankAccountTitle: "",
@@ -153,6 +155,7 @@ const TABS = [
     ["attendance", "Attendance"],
     ["leaves", "Leaves"],
     ["shifts", "Shifts"],
+    ["devices", "Devices"],
     ["payroll", "Payroll"],
     ["expenses", "Expenses"],
     ["requests", "Salary Requests"],
@@ -160,7 +163,7 @@ const TABS = [
 const tabsFor = (user) =>
   TABS.filter(([id]) => {
     if (user?.role === "accountant")
-      return !["attendance", "leaves", "shifts"].includes(id);
+      return !["attendance", "leaves", "shifts", "devices"].includes(id);
     return canSeeSalaries(user) || !["payroll", "requests"].includes(id);
   });
 function Tabs({ items, tab, setTab }) {
@@ -772,6 +775,11 @@ export default function HRPortalPage() {
                           }
                         />
                       </Field>
+                      <Field label="Attendance Device ID">
+                        {input(employeeForm.deviceUserId, (v) =>
+                          setEmployeeForm({ ...employeeForm, deviceUserId: v }),
+                        )}
+                      </Field>
                       <Field label="Bank Name">
                         {input(employeeForm.bankName, (v) =>
                           setEmployeeForm({ ...employeeForm, bankName: v }),
@@ -940,6 +948,8 @@ export default function HRPortalPage() {
               {tab === "attendance" && <AttendancePanel month={filters.month} />}
               {tab === "leaves" && <LeavesPanel />}
               {tab === "shifts" && <ShiftsPanel />}
+
+              {tab === "devices" && <DevicesPanel />}
 
               {tab === "payroll" && (
                 <div className="grid xl:grid-cols-3 gap-6">
