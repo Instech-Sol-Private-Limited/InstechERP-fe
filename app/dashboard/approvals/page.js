@@ -58,7 +58,7 @@ export default function ApprovalsPage() {
   return (
     <>
       <PageHeader title="Approvals" description="Everything that needs an answer, step by step" actions={<button type="button" onClick={ask} className="btn-secondary"><Plus size={16} strokeWidth={1.5} /> Request an expense</button>} />
-      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'Waiting for you', data && data.waiting.length + (data.hr?.length || 0) + (data.accounts?.length || 0)], ['others', 'Other requests', data?.others.length], ['mine', 'My expense requests']]} />
+      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'Waiting for you', data && data.waiting.length + (data.hr?.length || 0) + (data.accounts?.length || 0) + (data.projects?.length || 0)], ['others', 'Other requests', data?.others.length], ['mine', 'My expense requests']]} />
       {tab === 'mine' ? (
         <ExpenseRequests asking={asking} setAsking={setAsking} />
       ) : failed ? (
@@ -67,6 +67,7 @@ export default function ApprovalsPage() {
         <div className="space-y-4">
           {tab === 'waiting' && <DepartmentCard title="HR department" description="New positions, job offers and policies" rows={data?.hr} />}
           {tab === 'waiting' && <DepartmentCard title="Accounts department" description="Bills, advances, final settlements and month-ends" rows={data?.accounts} />}
+          {tab === 'waiting' && <DepartmentCard title="Project management" description="Scope changes that need your approval and a price" rows={data?.projects} />}
           <Segmented label="Kind of request" value={kind} onChange={setKind} items={KINDS} />
           <Card flush>
             {!data ? (

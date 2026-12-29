@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { LogIn, LogOut, Plus } from 'lucide-react';
 import { policiesAPI, portalAPI } from '../../lib/api';
 import { useTab } from '../../hooks/useTab';
-import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, plural, sentence, shiftDays, shiftHours, thisMonth } from '../../lib/people';
+import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, plural, shiftDays, shiftHours, thisMonth } from '../../lib/people';
 import { useConfirm } from '../../components/Confirm';
 import { RequestStatus, Steps } from '../../components/approvals';
 import ExpenseRequests from '../../components/ExpenseRequests';
@@ -17,7 +17,8 @@ import RecordForm from '../../components/RecordForm';
 import TimesheetTable from '../../components/TimesheetTable';
 import MyPolicies from '../../components/hr/MyPolicies';
 import MySteps from '../../components/hr/MySteps';
-import { Blocks, Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
+import MyWork from '../../components/portal/MyWork';
+import { Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
 function TodayCard({ overview, onChange }) {
   const [busy, setBusy] = useState(false);
@@ -244,52 +245,6 @@ function Leaves({ onChange, asking, setAsking }) {
   );
 }
 
-function Work() {
-  const [data, setData] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const load = useCallback(() => {
-    setFailed(false);
-    portalAPI.work().then((res) => setData(res.data.data)).catch(() => setFailed(true));
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
-  if (failed) return <LoadError what="your work" onRetry={load} />;
-  if (!data) return <PageLoading />;
-  return (
-    <div className="space-y-6">
-      {data.assignments.length ? (
-        <ul className="grid gap-4 md:grid-cols-2">
-          {data.assignments.map((a) => (
-            <li key={a._id} className="card p-5">
-              <div className="flex items-start justify-between gap-3"><h2 className="text-base">{a.project.name}</h2><StatusBadge status={a.status} /></div>
-              <p className="text-ink-2">{a.roleTitle}, {a.allocationPercent}% of your time</p>
-              <Blocks value={a.project.completionPercent} className="mt-4" />
-              <p className="mt-3 text-[13px] text-ink-3">{sentence(a.project.deliveryStage) || 'No stage set'}, {a.project.deadline ? `due ${formatDay(a.project.deadline)}` : 'no deadline'}</p>
-            </li>
-          ))}
-        </ul>
-      ) : <Card flush><Empty title="No projects yet">You will see a project here once you are assigned to it.</Empty></Card>}
-      <Card title="Recent tasks" flush>
-        {data.logs.length ? (
-          <ul className="divide-y divide-line border-t border-line">
-            {data.logs.map((l) => (
-              <li key={l._id} className="flex items-start justify-between gap-4 px-5 py-4">
-                <div className="min-w-0">
-                  <p className="break-words font-medium">{l.taskTitle}</p>
-                  <p className="text-[13px] text-ink-3">{l.project?.name || 'Project'}, {formatDay(l.date)}, {l.hours} h</p>
-                  {l.taskDetails && <p className="mt-1 break-words text-ink-2">{l.taskDetails}</p>}
-                </div>
-                <StatusBadge status={l.status} />
-              </li>
-            ))}
-          </ul>
-        ) : <Empty title="No tasks logged for you yet" />}
-      </Card>
-    </div>
-  );
-}
-
 const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', expenses: 'Expenses', work: 'My work', policies: 'Policies', account: 'Account' };
 
 export default function EmployeePortalPage() {
@@ -324,7 +279,7 @@ export default function EmployeePortalPage() {
       {tab === 'attendance' && <Timesheet />}
       {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} />}
       {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}
-      {tab === 'work' && <Work />}
+      {tab === 'work' && <MyWork />}
       {tab === 'policies' && <MyPolicies />}
       {tab === 'account' && <div className="max-w-md"><PasswordForm /></div>}
     </>
