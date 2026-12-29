@@ -7,6 +7,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { billsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
+import { useAddParam } from '../../hooks/useTab';
 import { BILL_CATEGORIES, addDays } from '../../lib/accounts';
 import { formatMoney } from '../../lib/currency';
 import { hasFullAccess } from '../../lib/roles';
@@ -122,6 +123,7 @@ export default function BillsPanel() {
   const [bill, setBill] = useState(null);
   const [vendor, setVendor] = useState(null);
   const [paying, setPaying] = useState(null);
+  useAddParam(() => setBill({}), !!data);
   if (failed) return <LoadError what="bills" onRetry={load} />;
   if (!data) return <PageLoading />;
   const { bills, vendors, withholdTax, withholding, billLimit } = data;

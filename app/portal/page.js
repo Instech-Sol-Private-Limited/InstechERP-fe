@@ -4,10 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { LogIn, LogOut, Plus } from 'lucide-react';
-import { policiesAPI, portalAPI, requestsAPI } from '../../lib/api';
+import { policiesAPI, portalAPI } from '../../lib/api';
 import { currentPosition } from '../../lib/location';
 import { useRecords } from '../../hooks/useRecords';
-import { useTab } from '../../hooks/useTab';
+import { useAddParam, useTab } from '../../hooks/useTab';
 import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, localToday, plural, shiftDays, shiftHours, thisMonth } from '../../lib/people';
 import { useConfirm } from '../../components/Confirm';
 import { RequestStatus, Steps } from '../../components/approvals';
@@ -23,6 +23,8 @@ import MyPayslips from '../../components/portal/MyPayslips';
 import MyRequests from '../../components/portal/MyRequests';
 import { CorrectionForm } from '../../components/portal/RequestForms';
 import MyWork from '../../components/portal/MyWork';
+import NextTasks from '../../components/portal/NextTasks';
+import WaitingStrip from '../../components/WaitingStrip';
 import { Badge, Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
 function TodayCard({ overview, onChange }) {
@@ -90,20 +92,6 @@ function UnreadPolicies() {
   );
 }
 
-function WaitingRequests() {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    requestsAPI.count().then((res) => setCount(res.data.data.mine)).catch(() => {});
-  }, []);
-  if (!count) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-tint px-4 py-3 text-warn">
-      <p>HR or Accounts {count === 1 ? 'needs an answer' : `needs ${count} answers`} from you.</p>
-      <Link href="/portal?tab=requests" className="btn-secondary btn-sm">Answer now</Link>
-    </div>
-  );
-}
-
 function Overview({ overview, reload }) {
   const p = overview.profile || {};
   const details = [
@@ -118,9 +106,10 @@ function Overview({ overview, reload }) {
   return (
     <div className="space-y-6">
       <TodayCard overview={overview} onChange={reload} />
-      <WaitingRequests />
+      <WaitingStrip />
       <UnreadPolicies />
       <MySteps quiet />
+      <NextTasks />
       <Stats columns={3}>
         <Stat label="Leave taken this year" value={plural(overview.leaveDaysThisYear || 0, 'day')} href="/portal?tab=leaves" />
         <Stat label="Leave waiting for an answer" value={overview.pendingLeaves} href="/portal?tab=leaves" />
@@ -281,6 +270,8 @@ export default function EmployeePortalPage() {
   const [asking, setAsking] = useState(false);
   const [request, setRequest] = useState(null);
   const [spending, setSpending] = useState(false);
+  // My work opens its own form.
+  useAddParam(() => ({ leaves: () => setAsking(true), expenses: () => setSpending(true), requests: () => setRequest('desk') })[tab]?.(), !!overview && tab !== 'work');
   const load = useCallback(async () => {
     setFailed(false);
     try {

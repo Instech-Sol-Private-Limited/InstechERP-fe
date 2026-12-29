@@ -46,7 +46,7 @@ function TaskRow({ task: t, showPeople, onChanged }) {
           {open && t.dueDate && <span className={t.overdue ? 'font-medium text-bad' : ''}>{t.overdue ? 'Was due' : 'Due'} {formatDay(t.dueDate)}. </span>}
           {!open && `${statusLabel(t.status)}${t.closedBy ? ` by ${t.closedBy.name}` : ''}, ${shortDate(t.closedAt)}. `}
           {showPeople && open && `With ${t.assignees.map((a) => a.name).join(', ') || 'nobody'}. `}
-          From {t.automationName}
+          {t.automationName && `From ${t.automationName}`}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

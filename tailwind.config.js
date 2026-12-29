@@ -34,6 +34,8 @@ module.exports = {
         rise: 'rise .24s cubic-bezier(.2,.7,.2,1)',
         drawer: 'drawer .22s cubic-bezier(.2,.7,.2,1)',
         fade: 'fade .16s ease-out',
+        // A page that loads at once never flashes its grey shapes.
+        late: 'fade .2s ease-out .15s both',
       },
     },
   },

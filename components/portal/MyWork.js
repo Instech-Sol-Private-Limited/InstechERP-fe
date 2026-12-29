@@ -8,6 +8,7 @@ import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { portalAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
+import { useAddParam } from '../../hooks/useTab';
 import { TASK_KINDS, dayText, hoursText, isLate } from '../../lib/delivery';
 import { STAGES, labelOf } from '../../lib/projects';
 import { formatDay, toDateInput } from '../../lib/people';
@@ -125,6 +126,7 @@ function Work() {
   const confirm = useConfirm();
   const { data, failed, busy, load, run } = useRecords(portalAPI.work);
   const [logging, setLogging] = useState(null);
+  useAddParam(() => setLogging({}), !!data);
   if (failed) return <LoadError what="your work" onRetry={load} />;
   if (!data) return <PageLoading />;
   // What was sent back or is going on comes first, finished work last.

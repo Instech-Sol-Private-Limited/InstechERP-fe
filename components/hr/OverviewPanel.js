@@ -9,6 +9,7 @@ import { canSeeSalaries, runsHr } from '../../lib/roles';
 import { formatMonth, formatRange, leaveLabel, localToday, plural, thisMonth } from '../../lib/people';
 import { RequestStatus } from '../approvals';
 import MonthPicker from '../MonthPicker';
+import WaitingStrip from '../WaitingStrip';
 import Attention from './Attention';
 import { BarList, Card, Empty, LoadError, PageHeader, PageLoading, Person, Stat, Stats } from '../ui';
 
@@ -89,6 +90,7 @@ export default function OverviewPanel() {
     <>
       <PageHeader title={showSalaries ? 'People and payroll' : 'People'} description={formatMonth(data.month)} actions={<MonthPicker value={month} onChange={setMonth} />} />
       <div className="space-y-6">
+        {user?.role === 'hr' && <WaitingStrip />}
         {runsHr(user) && <Attention />}
         <Stats columns={showSalaries ? 4 : 2}>
           <Stat label="Active employees" value={data.employees.length} href="/hr?tab=employees" />

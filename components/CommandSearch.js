@@ -1,13 +1,43 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FolderOpen, Plus, Search, Users } from 'lucide-react';
+import { FolderOpen, Search, Users } from 'lucide-react';
+import { actionsFor } from '../lib/actions';
 import { employeesAPI, projectsAPI } from '../lib/api';
+import { recentPages } from '../lib/recent';
 import { canManageProjects } from '../lib/roles';
 import { useDialog } from './useDialog';
 
 const OFFICE = ['superadmin', 'operations_manager', 'admin', 'accountant', 'hr'];
+
+// Other words people use for a page.
+const ALSO = {
+  '/hr?tab=payroll': 'payroll salary wages pay slip',
+  '/hr?tab=requests': 'payroll sheet approve',
+  '/hr?tab=leaves': 'holiday vacation absence time off',
+  '/portal?tab=leaves': 'holiday vacation absence time off',
+  '/hr?tab=attendance': 'timesheet check in hours office location geofence',
+  '/portal?tab=attendance': 'attendance hours check in',
+  '/hr?tab=devices': 'fingerprint hikvision scanner',
+  '/hr?tab=employees': 'staff people team members bank details',
+  '/hr?tab=recruitment': 'hiring jobs candidates interviews',
+  '/hr?tab=onboarding': 'joining new employee probation assets',
+  '/hr?tab=offboarding': 'leaving resignation exit',
+  '/portal?tab=payslips': 'salary pay',
+  '/accounts?tab=invoices': 'clients billing',
+  '/accounts?tab=bills': 'suppliers vendors',
+  '/accounts?tab=bank': 'cash balance transfer reconcile',
+  '/accounts?tab=close': 'month close',
+  '/delivery?tab=projects': 'milestones brief launch client updates',
+  '/delivery?tab=changes': 'change request',
+  '/dashboard/pm': 'hours time logs assignments',
+  '/dashboard/superadmin': 'logins passwords roles',
+  '/dashboard/designations': 'roles access permissions',
+  '/dashboard/settings': 'password exchange rate dollar approval steps',
+  '/portal?tab=account': 'password',
+  '/dashboard/automations': 'workflow reminders',
+};
 
 export default function CommandSearch({ user, groups, onClose }) {
   const router = useRouter();
@@ -34,17 +64,19 @@ export default function CommandSearch({ user, groups, onClose }) {
     };
   }, [user]);
 
-  const pages = useMemo(() => {
-    const add = [
-      canManageProjects(user) && { href: '/dashboard/projects/new', label: 'New project', detail: 'Add', icon: Plus },
-      OFFICE.includes(user.role) && { href: user.role === 'hr' ? '/hr?tab=expenses&add=1' : '/dashboard/expenses?add=1', label: 'Add expense', detail: 'Add', icon: Plus },
-      (canManageProjects(user) || user.role === 'hr') && { href: '/hr?tab=employees&add=1', label: 'Add employee', detail: 'Add', icon: Plus },
-    ].filter(Boolean);
-    return [...groups.flatMap((g) => g.items.map((i) => ({ ...i, detail: g.title || 'Page' }))), ...add];
-  }, [groups, user]);
+  const pages = useMemo(() => groups.flatMap((g) => g.items.map((i) => ({ ...i, detail: g.title || 'Page' }))), [groups]);
+  const actions = useMemo(() => actionsFor(user).map((a) => ({ ...a, detail: 'Add' })), [user]);
+  const recent = useMemo(() => recentPages(user).slice(1).map((href) => pages.find((p) => p.href === href)).filter(Boolean), [pages, user]);
 
-  const words = query.trim().toLowerCase();
-  const results = (words ? [...pages, ...records].filter((r) => `${r.label} ${r.detail}`.toLowerCase().includes(words)) : pages).slice(0, 30);
+  // Every word has to match somewhere; a name that starts with what was typed comes first.
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const match = (list) => list
+    .filter((r) => words.every((w) => `${r.label} ${r.detail} ${ALSO[r.href] || ''}`.toLowerCase().includes(w)))
+    .sort((a, b) => b.label.toLowerCase().startsWith(words[0]) - a.label.toLowerCase().startsWith(words[0]));
+  const sections = words.length
+    ? [['Pages', match(pages).slice(0, 8)], ['Projects and people', match(records).slice(0, 12)], ['Add something', match(actions)]]
+    : [['Opened lately', recent], ['Pages', pages], ['Add something', actions]];
+  const results = sections.flatMap(([title, list]) => list.map((r, i) => ({ ...r, heading: i ? null : title })));
   const open = (item) => {
     onClose();
     router.push(item.href);
@@ -85,21 +117,23 @@ export default function CommandSearch({ user, groups, onClose }) {
         </div>
         <ul id="results" role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto p-2">
           {results.map((r, i) => (
-            <li
-              key={r.href + r.label}
-              id={`result-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseMove={() => setActive(i)}
-              onClick={() => open(r)}
-              className={`flex h-10 cursor-pointer items-center gap-3 rounded-lg px-3 ${i === active ? 'bg-canvas' : ''}`}
-            >
-              <r.icon size={16} strokeWidth={1.5} className="shrink-0 text-ink-3" />
-              <span className="truncate">{r.label}</span>
-              <span className="ml-auto shrink-0 text-[13px] text-ink-3">{r.detail}</span>
-            </li>
+            <Fragment key={`${r.heading || ''}${r.href}${r.label}${i}`}>
+              {r.heading && <li role="presentation" className={`px-3 pb-1 text-[13px] text-ink-3 ${i ? 'pt-3' : 'pt-1'}`}>{r.heading}</li>}
+              <li
+                id={`result-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseMove={() => setActive(i)}
+                onClick={() => open(r)}
+                className={`flex h-10 cursor-pointer items-center gap-3 rounded-lg px-3 ${i === active ? 'bg-canvas' : ''}`}
+              >
+                <r.icon size={16} strokeWidth={1.5} className="shrink-0 text-ink-3" />
+                <span className="truncate">{r.label}</span>
+                {!['Page', 'Add'].includes(r.detail) && <span className="ml-auto shrink-0 text-[13px] text-ink-3">{r.detail}</span>}
+              </li>
+            </Fragment>
           ))}
-          {!results.length && <li className="px-3 py-8 text-center text-ink-3">Nothing matches “{query}”</li>}
+          {!results.length && <li className="px-3 py-8 text-center text-ink-3">Nothing matches “{query}”. Try one word, such as leave or invoice</li>}
         </ul>
       </div>
     </div>

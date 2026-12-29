@@ -9,6 +9,7 @@ import { useMoney } from '../../hooks/useMoney';
 import { canManageProjects, canSeeSalaries, hasFullAccess } from '../../lib/roles';
 import { formatDay, formatMonth, formatRange, plural, shortDate } from '../../lib/people';
 import { isOverdue, needsHelp } from '../../lib/projects';
+import WaitingStrip from '../../components/WaitingStrip';
 import { MonthlyBars, SERIES } from '../../components/charts';
 import { Badge, Blocks, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
@@ -31,7 +32,7 @@ export default function DashboardPage() {
         rows(paymentsAPI.list({ limit: 6, sort: '-date' })),
         rows(paymentsAPI.list({ limit: 100, status: 'pending' })),
         rows(expensesAPI.list({ limit: 6, sort: '-date' })),
-        approvalsAPI.list().then((res) => res.data.data.waiting).catch(() => []),
+        approvalsAPI.list().then((res) => res.data.data).catch(() => ({})),
         showSalaries ? rows(payrollRunsAPI.list()) : [],
       ]);
       setData({ stats: s.data.data || {}, projects, recent, pending, expenses, requests, runs });
@@ -51,11 +52,22 @@ export default function DashboardPage() {
   if (failed) return <LoadError what="the dashboard" onRetry={load} />;
   if (!data) return <PageLoading />;
 
+  const { waiting = [], hr = [], accounts = [], projects: changes = [], development = [] } = data.requests;
+  const asked = {
+    leave: (r) => ['asked for leave', formatRange(r.startDate, r.endDate)],
+    expense: (r) => ['asked for an expense', `${r.title}, ${money.text(r.amount, r.currency)}`],
+    attendance: (r) => ['corrected their attendance', formatDay(r.date)],
+    payroll: (r) => ['asked about their salary', formatMonth(r.month)],
+  };
   const waitingRuns = data.runs.filter((r) => (hasFullAccess(user) ? ['submitted', 'under_review', 'approved'] : ['amendment_requested']).includes(r.status));
   const attention = [
     ...waitingRuns.map((r) => ({ id: r._id, href: '/hr?tab=requests', title: `${formatMonth(r.month)} salary sheet`, detail: r.status === 'approved' ? 'Approved, not marked as paid yet' : r.status === 'amendment_requested' ? 'Changes were requested' : `Waiting for your approval, ${plural(r.employeeCount, 'person', 'people')}`, status: r.status })),
+    ...waiting.map((r) => {
+      const [what, detail] = asked[r.kind](r);
+      return { id: r._id, href: '/dashboard/approvals', title: `${r.employee?.employeeName || r.requesterName || 'Someone'} ${what}`, detail, status: 'approve' };
+    }),
+    ...[...hr, ...accounts, ...changes, ...development].map((r) => ({ id: r._id, href: r.href, title: r.title, detail: r.by ? `From ${r.by}` : 'Waiting for your answer', status: 'approve' })),
     ...data.projects.filter((p) => isOverdue(p) || needsHelp(p)).map((p) => ({ id: p._id, href: `/dashboard/projects/${p._id}`, title: p.name, detail: isOverdue(p) ? `Deadline was ${shortDate(p.deadline)}` : p.deadline ? `Due ${shortDate(p.deadline)}` : 'No deadline', status: isOverdue(p) ? 'overdue' : p.healthStatus })),
-    ...data.requests.map((r) => ({ id: r._id, href: '/dashboard/approvals', title: `${r.employee?.employeeName || r.requesterName || 'Someone'} asked for ${r.kind === 'leave' ? 'leave' : 'an expense'}`, detail: r.kind === 'leave' ? formatRange(r.startDate, r.endDate) : `${r.title}, ${money.text(r.amount, r.currency)}`, status: r.status })),
     ...data.pending.map((p) => ({ id: p._id, href: p.project ? `/dashboard/projects/${p.project._id}?tab=finance` : '/dashboard/projects', title: `Payment due from ${p.project?.name || 'a project'}`, detail: `${money.text(p.amount, p.currency)}, ${shortDate(p.date)}`, status: 'pending' })),
   ];
   const activity = [
@@ -71,6 +83,7 @@ export default function DashboardPage() {
         actions={canManageProjects(user) && <Link href="/dashboard/projects/new" className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New project</Link>}
       />
       <div className="space-y-6">
+        <WaitingStrip />
         <Stats>
           <Stat label="Net earned" value={money.show(stats.netEarnedUSD, 'USD', { round: true })} note="After platform fees, all time" />
           <Stat label={showSalaries ? 'Spent, with payroll' : 'Spent on expenses'} value={money.show((stats.totalExpensesUSD || 0) + (stats.totalPayrollUSD || 0), 'USD', { round: true })} note={`${(stats.expenseRatio || 0).toFixed(0)}% of what was earned`} />
@@ -98,7 +111,7 @@ export default function DashboardPage() {
             )}
           </Card>
 
-          <Card title="Needs attention" action={!!attention.length && <span className="text-[13px] text-ink-3">{attention.length}</span>} flush>
+          <Card title="Needs attention" action={!!attention.length && <span className="text-[13px] text-ink-3">{attention.length}</span>} flush className="order-first xl:order-none">
             {attention.length ? (
               <ul className="max-h-[352px] divide-y divide-line overflow-y-auto border-t border-line">
                 {attention.map((a) => (
@@ -107,7 +120,7 @@ export default function DashboardPage() {
                       <Link href={a.href} className="stretch block truncate font-medium">{a.title}</Link>
                       <p className="truncate text-[13px] text-ink-3">{a.detail}</p>
                     </div>
-                    {a.status === 'overdue' ? <Badge tone="bad" dot>Overdue</Badge> : <StatusBadge status={a.status} />}
+                    {a.status === 'overdue' ? <Badge tone="bad" dot>Overdue</Badge> : a.status === 'approve' ? <Badge tone="warn" dot>To approve</Badge> : <StatusBadge status={a.status} />}
                   </li>
                 ))}
               </ul>
