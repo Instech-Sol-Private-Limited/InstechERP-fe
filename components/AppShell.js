@@ -7,27 +7,36 @@ import { LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
 import Brand from './Brand';
-import { approvalsAPI } from '../lib/api';
+import { approvalsAPI, tasksAPI } from '../lib/api';
 import { isPortalUser } from '../lib/roles';
 import CommandSearch from './CommandSearch';
 import CurrencyViewToggle from './CurrencyViewToggle';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
+import NotificationBell from './NotificationBell';
 import { useDialog } from './useDialog';
 
 const SEES_MONEY = ['superadmin', 'operations_manager', 'admin', 'hr', 'accountant'];
 
-// How many requests wait for this person. Checked again on every page and after each answer.
+// How much waits for this person, by menu item. Checked again on every page and after each answer.
 function useWaiting(user, pathname) {
-  const [waiting, setWaiting] = useState(0);
-  const enabled = !!user && !isPortalUser(user);
+  const [waiting, setWaiting] = useState({});
+  const signedIn = !!user;
+  const approves = signedIn && !isPortalUser(user);
   useEffect(() => {
-    if (!enabled) return undefined;
-    const check = () => approvalsAPI.count().then((res) => setWaiting(res.data.data.waiting)).catch(() => {});
-    check();
-    window.addEventListener('approvals-changed', check);
-    return () => window.removeEventListener('approvals-changed', check);
-  }, [enabled, pathname]);
-  return enabled ? waiting : 0;
+    if (!signedIn) return undefined;
+    const set = (href, count) => setWaiting((w) => ({ ...w, [href]: count }));
+    const tasks = () => tasksAPI.count().then((res) => set('/tasks', res.data.data.open)).catch(() => {});
+    const approvals = () => approves && approvalsAPI.count().then((res) => set('/dashboard/approvals', res.data.data.waiting)).catch(() => {});
+    tasks();
+    approvals();
+    window.addEventListener('tasks-changed', tasks);
+    window.addEventListener('approvals-changed', approvals);
+    return () => {
+      window.removeEventListener('tasks-changed', tasks);
+      window.removeEventListener('approvals-changed', approvals);
+    };
+  }, [signedIn, approves, pathname]);
+  return waiting;
 }
 
 function useActiveHref(groups) {
@@ -60,8 +69,8 @@ function NavLinks({ groups, activeHref, waiting, onNavigate }) {
                   >
                     <Icon size={16} strokeWidth={1.5} className="shrink-0" />
                     {label}
-                    {href === '/dashboard/approvals' && waiting > 0 && <span className="ml-auto rounded-md bg-brand-light px-1.5 text-xs font-medium leading-5 text-ink">{waiting}<span className="sr-only"> waiting</span></span>}
-                    {active && !(href === '/dashboard/approvals' && waiting > 0) && <span className="ml-auto h-2 w-2 rounded-[2px] bg-brand-bright" aria-hidden="true" />}
+                    {waiting[href] > 0 && <span className="ml-auto rounded-md bg-brand-light px-1.5 text-xs font-medium leading-5 text-ink">{waiting[href]}<span className="sr-only"> waiting</span></span>}
+                    {active && !(waiting[href] > 0) && <span className="ml-auto h-2 w-2 rounded-[2px] bg-brand-bright" aria-hidden="true" />}
                   </Link>
                 </li>
               );
@@ -175,6 +184,7 @@ function Shell({ children }) {
             </div>
             <div className="flex items-center gap-1">
               <IconButton icon={Search} label="Search" disabled={!user} onClick={() => setSearchOpen(true)} className="h-10 w-10 lg:hidden" />
+              {user && <NotificationBell user={user} />}
               {SEES_MONEY.includes(role) && <CurrencyViewToggle />}
             </div>
           </div>
