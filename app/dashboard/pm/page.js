@@ -1,1018 +1,258 @@
-"use client";
-import { useEffect, useMemo, useState } from "react";
-import toast from "react-hot-toast";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  Edit3,
-  FolderOpen,
-  Link as LinkIcon,
-  Plus,
-  Search,
-  Trash2,
-  UserCheck,
-  Users,
-  X,
-} from "lucide-react";
+'use client';
 
-import { projectManagerAPI } from "../../../lib/api";
-import { useAuth } from "../../../contexts/AuthContext";
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import toast from 'react-hot-toast';
+import { Check, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { projectManagerAPI } from '../../../lib/api';
+import { useAuth } from '../../../contexts/AuthContext';
+import { useTab } from '../../../hooks/useTab';
+import { errorText, localToday, plural, shortDate, toDateInput } from '../../../lib/people';
+import { PLATFORMS, STAGES, isOverdue, labelOf } from '../../../lib/projects';
+import { useConfirm } from '../../../components/Confirm';
+import RecordForm from '../../../components/RecordForm';
+import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, SearchInput, Stat, StatusBadge, Stats, Tabs } from '../../../components/ui';
 
-const emptyAssignment = {
-  project: "",
-  employee: "",
-  roleTitle: "Developer",
-  allocationPercent: 100,
-  status: "active",
-  startDate: new Date().toISOString().slice(0, 10),
-  endDate: "",
-  notes: "",
-};
-const emptyLog = {
-  project: "",
-  employee: "",
-  date: new Date().toISOString().slice(0, 10),
-  hours: "",
-  taskTitle: "",
-  taskDetails: "",
-  blockers: "",
-  deliverableLink: "",
-  sprint: "",
-  status: "pending",
-};
-const healthTone = {
-  on_track: "bg-emerald-50 text-emerald-700 border-emerald-100",
-  at_risk: "bg-amber-50 text-amber-700 border-amber-100",
-  blocked: "bg-red-50 text-red-700 border-red-100",
-  needs_attention: "bg-blue-50 text-blue-700 border-blue-100",
-};
+const TABS = [['workspace', 'Projects'], ['resources', 'Team'], ['time', 'Time logs'], ['reports', 'Hours report']];
+const idOf = (value) => value?._id || value || '';
+const matches = (query, ...parts) => parts.join(' ').toLowerCase().includes(query.trim().toLowerCase());
+const blankAssignment = () => ({ project: '', employee: '', roleTitle: 'Developer', allocationPercent: 100, status: 'active', startDate: localToday(), endDate: '', notes: '' });
+const blankLog = () => ({ project: '', employee: '', date: localToday(), hours: '', taskTitle: '', taskDetails: '', blockers: '', deliverableLink: '', sprint: '', status: 'pending' });
+const pick = (blank, row) => Object.fromEntries(Object.keys(blank).map((k) => [k, row[k] ?? '']));
 
-function toDateInput(value) {
-  if (!value) return "";
-  return new Date(value).toISOString().slice(0, 10);
-}
-function dateText(value) {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-function Field({ label, children }) {
+function ProjectCards({ projects, linked, onLog }) {
   return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
-    </label>
-  );
-}
-function Stat({ icon: Icon, label, value, sub }) {
-  return (
-    <div className="stat-card">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="text-2xl font-bold text-slate-950 mt-2">{value}</p>
-          {sub && <p className="text-xs text-slate-500 mt-1">{sub}</p>}
-        </div>
-        <div className="w-11 h-11 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700">
-          <Icon size={20} />
-        </div>
-      </div>
-    </div>
+    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {projects.map((p) => (
+        <li key={p._id} className="card flex flex-col p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base">{linked ? <Link href={`/dashboard/projects/${p._id}`} className="hover:underline">{p.name}</Link> : p.name}</h2>
+              <p className="text-[13px] text-ink-3">{p.clientName || 'No client'}, {labelOf(PLATFORMS, p.platform)}</p>
+            </div>
+            <StatusBadge status={p.healthStatus || 'on_track'} />
+          </div>
+          <Blocks value={p.completionPercent} className="mt-4" />
+          <dl className="mt-4 space-y-1.5">
+            {[
+              ['Stage', labelOf(STAGES, p.deliveryStage || 'development')],
+              ['Deadline', <span key="d" className={isOverdue(p) ? 'text-bad' : ''}>{p.deadline ? shortDate(p.deadline) : 'Not set'}{isOverdue(p) ? ', overdue' : ''}</span>],
+              ['Hours logged', `${(p.operationalHours || 0).toFixed(1)} in ${plural(p.taskUpdateCount || 0, 'update')}`],
+            ].map(([label, value]) => <div key={label} className="flex justify-between gap-4"><dt className="text-ink-3">{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          <div className="mt-auto pt-5"><button type="button" onClick={() => onLog(p._id)} className="btn-secondary btn-sm w-full">Log time</button></div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-export default function ProjectManagerPage() {
+export default function TeamAndTimePage() {
   const { user } = useAuth();
-  const canApproveLogs = ["superadmin", "admin"].includes(user?.role);
-  const [data, setData] = useState({
-    stats: {},
-    projects: [],
-    employees: [],
-    assignments: [],
-    logs: [],
-  });
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("workspace");
-  const [query, setQuery] = useState("");
-  const [assignmentForm, setAssignmentForm] = useState(emptyAssignment);
-  const [logForm, setLogForm] = useState(emptyLog);
-  const [editingAssignment, setEditingAssignment] = useState(null);
-  const [editingLog, setEditingLog] = useState(null);
+  const isPM = user?.role === 'project_manager';
+  const canApprove = ['superadmin', 'admin'].includes(user?.role);
+  const confirm = useConfirm();
+  const [tab, setTab] = useTab(TABS.map(([id]) => id), 'workspace');
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const [form, setForm] = useState(null); // { kind: 'assignment' | 'log', id, initial }
+  useEffect(() => setQuery(''), [tab]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
+    setFailed(false);
     try {
-      const { data: res } = await projectManagerAPI.dashboard();
-      setData(
-        res.data || {
-          stats: {},
-          projects: [],
-          employees: [],
-          assignments: [],
-          logs: [],
-        },
-      );
-    } catch (err) {
-      toast.error(
-        err.response?.data?.message || "Failed to load PM workspace.",
-      );
-    } finally {
-      setLoading(false);
+      setData((await projectManagerAPI.dashboard()).data.data);
+    } catch {
+      setFailed(true);
     }
-  };
+  }, []);
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
-  const filteredProjects = useMemo(
-    () =>
-      data.projects.filter((p) =>
-        `${p.name} ${p.clientName || ""} ${p.platform}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      ),
-    [data.projects, query],
-  );
-  const filteredAssignments = useMemo(
-    () =>
-      data.assignments.filter((a) =>
-        `${a.project?.name || ""} ${a.employee?.employeeName || ""} ${a.roleTitle || ""}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      ),
-    [data.assignments, query],
-  );
-  const filteredLogs = useMemo(
-    () =>
-      data.logs.filter((l) =>
-        `${l.project?.name || ""} ${l.taskTitle || ""} ${l.employee?.employeeName || ""} ${l.taskDetails || ""}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      ),
-    [data.logs, query],
-  );
-  const projectHours = useMemo(() => {
-    const map = {};
-    data.logs.forEach((l) => {
-      const key = l.project?.name || "Unknown";
-      map[key] = (map[key] || 0) + (Number(l.hours) || 0);
-    });
-    return Object.entries(map)
-      .map(([project, hours]) => ({ project, hours: Number(hours.toFixed(2)) }))
-      .sort((a, b) => b.hours - a.hours)
-      .slice(0, 8);
-  }, [data.logs]);
+  const hoursBy = useMemo(() => {
+    const totals = (nameOf) => Object.entries((data?.logs || []).reduce((m, l) => ({ ...m, [nameOf(l)]: (m[nameOf(l)] || 0) + (Number(l.hours) || 0) }), {})).map(([label, value]) => ({ label, value }));
+    return { project: totals((l) => l.project?.name || 'Deleted project'), person: totals((l) => l.employee?.employeeName || l.loggedBy?.name || 'Unassigned') };
+  }, [data]);
 
-  const saveAssignment = async (e) => {
-    e.preventDefault();
+  if (failed) return <LoadError what="your projects" onRetry={load} />;
+  if (!data) return <PageLoading />;
+  const { stats } = data;
+  const projects = data.projects.filter((p) => matches(query, p.name, p.clientName, p.platform));
+  const assignments = data.assignments.filter((a) => matches(query, a.project?.name, a.employee?.employeeName, a.roleTitle));
+  const logs = data.logs.filter((l) => (!status || l.status === status) && matches(query, l.project?.name, l.taskTitle, l.employee?.employeeName, l.taskDetails));
+  const risks = (stats.overdueProjects || 0) + (stats.blockedProjects || 0);
+
+  const run = async (call, message, fallback) => {
     try {
-      const payload = {
-        ...assignmentForm,
-        allocationPercent: Number(assignmentForm.allocationPercent || 0),
-      };
-      if (editingAssignment)
-        await projectManagerAPI.updateAssignment(
-          editingAssignment._id,
-          payload,
-        );
-      else await projectManagerAPI.createAssignment(payload);
-      toast.success(
-        editingAssignment ? "Assignment updated" : "Resource assigned",
-      );
-      setAssignmentForm(emptyAssignment);
-      setEditingAssignment(null);
+      await call();
+      toast.success(message);
       load();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not save assignment.");
+      toast.error(errorText(err, fallback));
     }
   };
-  const editAssignment = (a) => {
-    setEditingAssignment(a);
-    setAssignmentForm({
-      project: a.project?._id || a.project || "",
-      employee: a.employee?._id || a.employee || "",
-      roleTitle: a.roleTitle || "",
-      allocationPercent: a.allocationPercent || 100,
-      status: a.status || "active",
-      startDate: toDateInput(a.startDate),
-      endDate: toDateInput(a.endDate),
-      notes: a.notes || "",
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const removeAssignment = async (id) => {
-    if (!confirm("Delete this resource assignment?")) return;
-    try {
-      await projectManagerAPI.deleteAssignment(id);
-      toast.success("Assignment deleted");
-      load();
-    } catch {
-      toast.error("Failed to delete assignment.");
+  const openAssignment = (a) => setForm({ kind: 'assignment', id: a?._id, initial: a ? { ...pick(blankAssignment(), a), project: idOf(a.project), employee: idOf(a.employee), startDate: toDateInput(a.startDate), endDate: toDateInput(a.endDate) } : blankAssignment() });
+  const openLog = (l) => setForm({ kind: 'log', id: l?._id, initial: l?._id ? { ...pick(blankLog(), l), project: idOf(l.project), employee: idOf(l.employee), date: toDateInput(l.date) } : { ...blankLog(), ...l } });
+  const save = async (values) => {
+    const { kind, id } = form;
+    if (kind === 'assignment') {
+      const payload = { ...values, allocationPercent: Number(values.allocationPercent || 0) };
+      await (id ? projectManagerAPI.updateAssignment(id, payload) : projectManagerAPI.createAssignment(payload));
+      toast.success(id ? 'Assignment updated' : 'Person assigned');
+    } else {
+      const payload = { ...values, hours: Number(values.hours || 0), employee: values.employee || null };
+      await (id ? projectManagerAPI.updateTimeLog(id, payload) : projectManagerAPI.createTimeLog(payload));
+      toast.success(id ? 'Time log updated' : 'Time logged');
     }
+    load();
+  };
+  const removeAssignment = async (a) => {
+    if (await confirm({ title: `Remove ${a.employee?.employeeName || 'this person'} from ${a.project?.name || 'the project'}?`, body: 'Their logged time stays.', action: 'Remove' })) run(() => projectManagerAPI.deleteAssignment(a._id), 'Assignment removed', 'Could not remove the assignment');
+  };
+  const removeLog = async (l) => {
+    if (await confirm({ title: 'Delete this time log?', body: `${l.taskTitle}, ${l.hours} h` })) run(() => projectManagerAPI.deleteTimeLog(l._id), 'Time log deleted', 'Could not delete the time log');
   };
 
-  const saveLog = async (e) => {
-    e.preventDefault();
-    try {
-      const payload = {
-        ...logForm,
-        hours: Number(logForm.hours || 0),
-        employee: logForm.employee || null,
-      };
-      if (editingLog)
-        await projectManagerAPI.updateTimeLog(editingLog._id, payload);
-      else await projectManagerAPI.createTimeLog(payload);
-      toast.success(editingLog ? "Time log updated" : "Time log saved");
-      setLogForm(emptyLog);
-      setEditingLog(null);
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Could not save time log.");
-    }
-  };
-  const editLog = (l) => {
-    setEditingLog(l);
-    setLogForm({
-      project: l.project?._id || l.project || "",
-      employee: l.employee?._id || l.employee || "",
-      date: toDateInput(l.date),
-      hours: l.hours || "",
-      taskTitle: l.taskTitle || "",
-      taskDetails: l.taskDetails || "",
-      blockers: l.blockers || "",
-      deliverableLink: l.deliverableLink || "",
-      sprint: l.sprint || "",
-      status: l.status || "pending",
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const removeLog = async (id) => {
-    if (!confirm("Delete this task/time update?")) return;
-    try {
-      await projectManagerAPI.deleteTimeLog(id);
-      toast.success("Time log deleted");
-      load();
-    } catch {
-      toast.error("Failed to delete time log.");
-    }
-  };
-  const quickStatus = async (log, status) => {
-    try {
-      await projectManagerAPI.updateTimeLog(log._id, { status });
-      toast.success("Time log status updated");
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Could not update status");
-    }
-  };
+  const projectOptions = [['', 'Choose a project'], ...data.projects.map((p) => [p._id, p.name])];
+  const peopleOptions = (first) => [['', first], ...data.employees.filter((e) => e.status === 'active' || e._id === form?.initial.employee).map((e) => [e._id, e.designation ? `${e.employeeName}, ${e.designation}` : e.employeeName])];
+  const sections = form?.kind === 'assignment'
+    ? [{
+        fields: [
+          { name: 'project', label: 'Project', options: projectOptions, required: true, wide: true },
+          { name: 'employee', label: 'Person', options: peopleOptions('Choose a person'), required: true, wide: true },
+          { name: 'roleTitle', label: 'Role on the project' },
+          { name: 'allocationPercent', label: 'Share of their time, %', type: 'number', max: 100 },
+          { name: 'startDate', label: 'From', type: 'date' },
+          { name: 'endDate', label: 'Until', type: 'date', optional: true },
+          { name: 'status', label: 'Status', options: [['active', 'Active'], ['paused', 'Paused'], ['completed', 'Completed']] },
+          { name: 'notes', label: 'Notes', type: 'textarea', wide: true, optional: true, placeholder: 'What they are responsible for' },
+        ],
+      }]
+    : [
+        {
+          fields: [
+            { name: 'taskTitle', label: 'What was done', required: true, wide: true, placeholder: 'Fixed the checkout page' },
+            { name: 'project', label: 'Project', options: projectOptions, required: true },
+            { name: 'employee', label: 'Who did it', options: peopleOptions('Nobody in particular') },
+            { name: 'hours', label: 'Hours', type: 'number', required: true, step: 0.25, max: 24 },
+            { name: 'date', label: 'Date', type: 'date', required: true },
+          ],
+        },
+        {
+          title: 'Details',
+          fields: [
+            { name: 'taskDetails', label: 'Report', type: 'textarea', wide: true, optional: true, placeholder: 'Finished work, test notes' },
+            { name: 'blockers', label: 'Blockers', type: 'textarea', wide: true, optional: true, placeholder: 'What is holding the work up' },
+            { name: 'deliverableLink', label: 'Link to the work', wide: true, optional: true, placeholder: 'https://' },
+            { name: 'sprint', label: 'Sprint or week', optional: true },
+            { name: 'status', label: 'Status', options: [['draft', 'Draft'], ['pending', 'Pending'], ['submitted', 'Submitted'], ...(canApprove ? [['approved', 'Approved'], ['rejected', 'Rejected']] : [])] },
+          ],
+        },
+      ];
+  // An approved log opened by a project manager keeps its status in the list.
+  if (form?.kind === 'log' && !canApprove && ['approved', 'rejected'].includes(form.initial.status)) sections[1].fields.pop();
 
-  if (loading)
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-2 border-slate-200 border-t-slate-950 rounded-full animate-spin" />
-      </div>
-    );
+  const search = <SearchInput value={query} onChange={setQuery} placeholder={{ workspace: 'Search projects', resources: 'Search people or projects', time: 'Search tasks, people or projects' }[tab]} />;
+  const logButton = <button type="button" onClick={() => openLog()} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Log time</button>;
+  const assignButton = <button type="button" onClick={() => openAssignment()} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Assign person</button>;
 
   return (
-    <div className="space-y-7">
-      <section className="bg-erp-panel hero-card p-6 md:p-8">
-        <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-6">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">
-              Assigned projects, resources and task reporting
-            </h1>
-            <p className="text-gray-500 text-sm mt-2 max-w-2xl leading-relaxed">
-              Project managers can manage resource allocation and delivery
-              reporting only. Pricing, payments and income are intentionally
-              hidden from this role.
-            </p>
-          </div>
-          <div className="relative xl:w-96">
-            <Search
-              size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+    <>
+      <PageHeader title={isPM ? TABS.find(([id]) => id === tab)[1].replace('Projects', 'My projects') : 'Team and time'} description="Who works on what, and the hours they log" actions={tab === 'resources' ? assignButton : logButton} />
+      {form && <RecordForm title={form.kind === 'assignment' ? (form.id ? 'Edit assignment' : 'Assign person') : form.id ? 'Edit time log' : 'Log time'} submitLabel={form.id ? 'Save changes' : form.kind === 'assignment' ? 'Assign' : 'Save time log'} initial={form.initial} sections={sections} onSave={save} onClose={() => setForm(null)} />}
+      <div className="space-y-6">
+        <Stats>
+          <Stat label="Active projects" value={stats.activeProjects || 0} note={`${stats.totalProjects || 0} in total`} />
+          <Stat label="People assigned" value={stats.busyResources || 0} note={plural(stats.activeAssignments || 0, 'active assignment')} />
+          <Stat label="Hours logged" value={(stats.totalHours || 0).toFixed(1)} note={`${stats.submittedLogs || 0} waiting, ${stats.approvedLogs || 0} approved`} />
+          <Stat label="Projects to watch" value={risks} tone={risks ? 'bad' : undefined} note={`${stats.overdueProjects || 0} overdue, ${stats.blockedProjects || 0} at risk or blocked`} />
+        </Stats>
+        <Tabs items={TABS} value={tab} onChange={setTab} label="Team and time" className={isPM ? 'lg:hidden' : ''} />
+
+        {tab === 'workspace' && (
+          <>
+            {data.projects.length > 3 && search}
+            {projects.length ? <ProjectCards projects={projects} linked={!isPM} onLog={(project) => openLog({ project })} /> : <Card flush>{query ? <Empty title="No projects match" /> : <Empty title="No projects yet">{isPM ? 'An admin assigns projects to you. They show up here.' : 'Create one under Projects first.'}</Empty>}</Card>}
+          </>
+        )}
+
+        {tab === 'resources' && (
+          <Card flush>
+            <div className="border-b border-line p-4">{search}</div>
+            <DataTable
+              label="Assignments"
+              rows={assignments}
+              columns={[
+                { label: 'Person', cell: (a) => <Person name={a.employee?.employeeName || 'Former employee'} detail={a.roleTitle} /> },
+                { label: 'Project', cell: (a) => a.project?.name || '—' },
+                { label: 'Share of time', cell: (a) => <Blocks value={a.allocationPercent} label="Share of time" /> },
+                { label: 'Dates', cell: (a) => <span className="whitespace-nowrap">{shortDate(a.startDate)}{a.endDate && <span className="block text-[13px] text-ink-3">until {shortDate(a.endDate)}</span>}</span> },
+                { label: 'Status', cell: (a) => <StatusBadge status={a.status} /> },
+              ]}
+              actions={(a) => (
+                <>
+                  <IconButton icon={Pencil} label="Edit assignment" onClick={() => openAssignment(a)} />
+                  <IconButton icon={Trash2} label="Remove assignment" onClick={() => removeAssignment(a)} />
+                </>
+              )}
+              empty={query ? <Empty title="Nobody matches" /> : <Empty title="Nobody assigned yet" action={assignButton}>Assign people so everyone can see who works on what.</Empty>}
             />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="input-base pl-10 bg-erp-panel border border-slate-300"
-              placeholder="Search projects, resources or tasks..."
+          </Card>
+        )}
+
+        {tab === 'time' && (
+          <Card flush>
+            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+              {search}
+              <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="input w-auto">
+                <option value="">Any status</option>
+                {['draft', 'pending', 'submitted', 'approved', 'rejected'].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+              </select>
+            </div>
+            <DataTable
+              label="Time logs"
+              rows={logs}
+              columns={[
+                {
+                  label: 'Task',
+                  cell: (l) => (
+                    <span className="block min-w-0 max-w-md">
+                      <span className="block break-words font-medium">{l.taskTitle}</span>
+                      {l.blockers ? <span className="block text-[13px] text-warn">Blocked by: {l.blockers}</span> : l.taskDetails && <span className="block text-[13px] text-ink-3 md:line-clamp-1">{l.taskDetails}</span>}
+                      {l.deliverableLink && <a href={l.deliverableLink} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1 text-[13px]">Open link <ExternalLink size={14} strokeWidth={1.5} /></a>}
+                    </span>
+                  ),
+                },
+                { label: 'Project', cell: (l) => <span>{l.project?.name || '—'}<span className="block text-[13px] text-ink-3">{l.employee?.employeeName || l.loggedBy?.name}</span></span> },
+                { label: 'Date', cell: (l) => <span className="whitespace-nowrap">{shortDate(l.date)}</span> },
+                { label: 'Hours', right: true, cell: (l) => Number(l.hours || 0).toFixed(2) },
+                { label: 'Status', cell: (l) => <StatusBadge status={l.status} /> },
+              ]}
+              actions={(l) => (
+                <>
+                  {canApprove && l.status !== 'approved' && <IconButton icon={Check} label={`Approve ${l.taskTitle}`} className="text-brand" onClick={() => run(() => projectManagerAPI.updateTimeLog(l._id, { status: 'approved' }), 'Time log approved', 'Could not approve the time log')} />}
+                  <IconButton icon={Pencil} label={`Edit ${l.taskTitle}`} onClick={() => openLog(l)} />
+                  <IconButton icon={Trash2} label={`Delete ${l.taskTitle}`} onClick={() => removeLog(l)} />
+                </>
+              )}
+              empty={query || status ? <Empty title="No time logs match" /> : <Empty title="No time logged yet" action={logButton}>Log what was done and how long it took.</Empty>}
             />
-          </div>
-        </div>
-      </section>
+          </Card>
+        )}
 
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
-  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
-        <FolderOpen size={18} className="text-gray-700" />
+        {tab === 'reports' && (
+          <>
+            <div className="grid items-start gap-6 lg:grid-cols-2">
+              <Card title="Hours by project"><BarList rows={hoursBy.project} format={(v) => `${v.toFixed(1)} h`} empty="No hours logged yet" /></Card>
+              <Card title="Hours by person"><BarList rows={hoursBy.person} format={(v) => `${v.toFixed(1)} h`} empty="No hours logged yet" /></Card>
+            </div>
+            {data.logs.length >= 120 && <p className="text-[13px] text-ink-3">Counts the latest 120 time logs</p>}
+          </>
+        )}
       </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Projects</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {data.stats.totalProjects || 0}
-    </p>
-    <p className="text-xs text-gray-500 mt-1">{data.stats.activeProjects || 0} active</p>
-  </div>
-
-  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
-        <UserCheck size={18} className="text-gray-700" />
-      </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Allocations</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {data.stats.activeAssignments || 0}
-    </p>
-    <p className="text-xs text-gray-500 mt-1">{data.stats.busyResources || 0} busy resources</p>
-  </div>
-
-  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2 rounded-lg group-hover:scale-105 transition-transform">
-        <Clock size={18} className="text-gray-700" />
-      </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Hours</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {(data.stats.totalHours || 0).toFixed(1)}h
-    </p>
-    <p className="text-xs text-gray-500 mt-1">Operational only</p>
-  </div>
-
-  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2  rounded-lg group-hover:scale-105 transition-transform">
-        <CheckCircle2 size={18} className="text-gray-700" />
-      </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Logs</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {data.stats.approvedLogs || 0}
-    </p>
-    <p className="text-xs text-gray-500 mt-1">{data.stats.submittedLogs || 0} submitted</p>
-  </div>
-
-  <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-    <div className="flex items-center justify-between mb-3">
-      <div className="p-2 rounded-lg group-hover:scale-105 transition-transform">
-        <CalendarDays size={18} className="text-gray-700" />
-      </div>
-      <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Risks</span>
-    </div>
-    <p className="text-2xl font-bold text-gray-900 tracking-tight">
-      {(data.stats.overdueProjects || 0) + (data.stats.blockedProjects || 0)}
-    </p>
-    <p className="text-xs text-gray-500 mt-1">Overdue / blocked</p>
-  </div>
-</div>
-
-      <div className="flex flex-wrap gap-2 ">
-        {["workspace", "resources", "time", "reports"].map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={` module-tab ${tab === t ? "module-tab-active" : "module-tab-idle bg-erp-panel"} capitalize`}
-          >
-            {t === "time" ? "Time Logs" : t}
-          </button>
-        ))}
-      </div>
-
-      {tab === "workspace" && (
-        <div className="grid xl:grid-cols-3 gap-5">
-          {filteredProjects.map((p) => (
-            <div key={p._id} className="bg-erp-panel border border-slate-300 card card-hover p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-lg text-slate-950">
-                    {p.name}
-                  </p>
-                  <p className="text-sm text-slate-500 mt-1">
-                    {p.clientName || "No client"} ·{" "}
-                    <span className="capitalize">{p.platform}</span>
-                  </p>
-                </div>
-                <span
-                  className={`badge capitalize ${healthTone[p.healthStatus] || healthTone.on_track}`}
-                >
-                  {String(p.healthStatus || "on_track").replace("_", " ")}
-                </span>
-              </div>
-              <div className="mt-5 h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-slate-950"
-                  style={{
-                    width: `${Math.min(p.completionPercent || 0, 100)}%`,
-                  }}
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3 mt-4">
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-[11px] text-slate-500 uppercase font-bold tracking-wider">
-                    Progress
-                  </p>
-                  <p className="font-bold text-slate-950 mt-1">
-                    {p.completionPercent || 0}%
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-[11px] text-slate-500 uppercase font-bold tracking-wider">
-                    Hours
-                  </p>
-                  <p className="font-bold text-slate-950 mt-1">
-                    {(p.operationalHours || 0).toFixed(1)}
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-[11px] text-slate-500 uppercase font-bold tracking-wider">
-                    Updates
-                  </p>
-                  <p className="font-bold text-slate-950 mt-1">
-                    {p.taskUpdateCount || 0}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 text-sm text-slate-500 flex items-center justify-between">
-                <span>Stage</span>
-                <span className="font-semibold text-slate-800 capitalize">
-                  {String(p.deliveryStage || "development").replace("_", " ")}
-                </span>
-              </div>
-              <div className="mt-2 text-sm text-slate-500 flex items-center justify-between">
-                <span>Deadline</span>
-                <span className="font-semibold text-slate-800">
-                  {dateText(p.deadline)}
-                </span>
-              </div>
-            </div>
-          ))}
-          {!filteredProjects.length && (
-            <div className="xl:col-span-3 card p-12 text-center text-slate-500">
-              No assigned projects. Ask Super Admin/Admin to assign projects to
-              this Project Manager account.
-            </div>
-          )}
-        </div>
-      )}
-
-      {tab === "resources" && (
-        <div className="grid xl:grid-cols-5 gap-6">
-          <form
-            onSubmit={saveAssignment}
-            className="bg-erp-panel border border-slate-300 card p-6 xl:col-span-2 space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-950">
-                  {editingAssignment ? "Edit allocation" : "Assign resource"}
-                </h2>
-                <p className="text-sm text-slate-500">
-                  Assign employees to your assigned projects.
-                </p>
-              </div>
-              {editingAssignment && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingAssignment(null);
-                    setAssignmentForm(emptyAssignment);
-                  }}
-                  className="btn-ghost px-3 py-2"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-            <Field label="Project">
-              <select
-                required
-                className="input-base bg-erp-panel border border-slate-300"
-                value={assignmentForm.project}
-                onChange={(e) =>
-                  setAssignmentForm({
-                    ...assignmentForm,
-                    project: e.target.value,
-                  })
-                }
-              >
-                <option value="">Select project</option>
-                {data.projects.map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Resource">
-              <select
-                required
-                className="input-base bg-erp-panel border border-slate-300"
-                value={assignmentForm.employee}
-                onChange={(e) =>
-                  setAssignmentForm({
-                    ...assignmentForm,
-                    employee: e.target.value,
-                  })
-                }
-              >
-                <option value="">Select employee</option>
-                {data.employees.map((emp) => (
-                  <option key={emp._id} value={emp._id}>
-                    {emp.employeeName}{" "}
-                    {emp.designation ? `- ${emp.designation}` : ""}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div className="grid md:grid-cols-2 gap-4">
-              <Field label="Role">
-                <input
-                  className="input-base bg-erp-panel border border-slate-300"
-                  value={assignmentForm.roleTitle}
-                  onChange={(e) =>
-                    setAssignmentForm({
-                      ...assignmentForm,
-                      roleTitle: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Allocation %">
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  className="input-base bg-erp-panel border border-slate-300"
-                  value={assignmentForm.allocationPercent}
-                  onChange={(e) =>
-                    setAssignmentForm({
-                      ...assignmentForm,
-                      allocationPercent: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-            </div>
-            <div className="grid md:grid-cols-3 gap-4">
-              <Field label="Start">
-                <input
-                  type="date"
-                  className="input-base bg-erp-panel border border-slate-300"
-                  value={assignmentForm.startDate}
-                  onChange={(e) =>
-                    setAssignmentForm({
-                      ...assignmentForm,
-                      startDate: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-              <Field label="End">
-                <input
-                  type="date"
-                  className="input-base bg-erp-panel border border-slate-300"
-                  value={assignmentForm.endDate}
-                  onChange={(e) =>
-                    setAssignmentForm({
-                      ...assignmentForm,
-                      endDate: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Status">
-                <select
-                  className="input-base bg-erp-panel border border-slate-300"
-                  value={assignmentForm.status}
-                  onChange={(e) =>
-                    setAssignmentForm({
-                      ...assignmentForm,
-                      status: e.target.value,
-                    })
-                  }
-                >
-                  <option value="active">Active</option>
-                  <option value="paused">Paused</option>
-                  <option value="completed">Completed</option>
-                </select>
-              </Field>
-            </div>
-            <Field label="Notes">
-              <textarea
-                className="input-base min-h-[96px] bg-erp-panel border border-slate-300"
-                value={assignmentForm.notes}
-                onChange={(e) =>
-                  setAssignmentForm({
-                    ...assignmentForm,
-                    notes: e.target.value,
-                  })
-                }
-                placeholder="Responsibilities, sprint scope or coordination notes..."
-              />
-            </Field>
-            <button className="btn-primary w-full inline-flex justify-center items-center gap-2">
-              <Plus size={16} />{" "}
-              {editingAssignment ? "Update Allocation" : "Assign Resource"}
-            </button>
-          </form>
-          <div className="bg-erp-panel border border-slate-300 card xl:col-span-3 overflow-hidden">
-            <div className="p-5 border-b border-slate-200">
-              <h2 className="text-lg font-semibold text-slate-950">
-                Resource allocations
-              </h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    <th className="th">Project</th>
-                    <th className="th">Resource</th>
-                    <th className="th">Role</th>
-                    <th className="th">Allocation</th>
-                    <th className="th">Status</th>
-                    <th className="th text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAssignments.map((a) => (
-                    <tr key={a._id} className="border-t border-slate-100">
-                      <td className="td">
-                        <p className="font-semibold text-slate-900">
-                          {a.project?.name || "—"}
-                        </p>
-                        <p className="text-xs text-slate-500 capitalize">
-                          {a.project?.platform || ""}
-                        </p>
-                      </td>
-                      <td className="td">
-                        <p className="font-semibold text-slate-900">
-                          {a.employee?.employeeName || "—"}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {a.employee?.designation || ""}
-                        </p>
-                      </td>
-                      <td className="td">{a.roleTitle}</td>
-                      <td className="td font-mono font-semibold">
-                        {a.allocationPercent || 0}%
-                      </td>
-                      <td className="td">
-                        <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                          {a.status}
-                        </span>
-                      </td>
-                      <td className="td text-right">
-                        <button
-                          onClick={() => editAssignment(a)}
-                          className="btn-ghost px-2 py-1 mr-2"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                        <button
-                          onClick={() => removeAssignment(a._id)}
-                          className="btn-danger px-2 py-1"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!filteredAssignments.length && (
-                <div className="py-12 text-center text-sm text-slate-500">
-                  No assignments found.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "time" && (
-        <div className="grid xl:grid-cols-5 gap-6">
-          <form onSubmit={saveLog} className="bg-erp-panel border border-slate-300 card p-6 xl:col-span-2 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-950">
-                  {editingLog ? "Edit task update" : "Log time & task update"}
-                </h2>
-                <p className="text-sm text-slate-500">
-                  This update will reflect inside the project detail page.
-                </p>
-              </div>
-              {editingLog && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingLog(null);
-                    setLogForm(emptyLog);
-                  }}
-                  className="btn-ghost px-3 py-2"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-            <Field label="Project">
-              <select
-                required
-                className="input-base bg-erp-panel border border-slate-300"
-                value={logForm.project}
-                onChange={(e) =>
-                  setLogForm({ ...logForm, project: e.target.value })
-                }
-              >
-                <option value="">Select project</option>
-                {data.projects.map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Resource">
-              <select
-                className="input-base bg-erp-panel border border-slate-300"
-                value={logForm.employee}
-                onChange={(e) =>
-                  setLogForm({ ...logForm, employee: e.target.value })
-                }
-              >
-                <option value="">Optional</option>
-                {data.employees.map((emp) => (
-                  <option key={emp._id} value={emp._id}>
-                    {emp.employeeName}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div className="grid md:grid-cols-3 gap-4">
-              <Field label="Date">
-                <input
-                  type="date"
-                  className="input-base bg-erp-panel border border-slate-300"
-                  value={logForm.date}
-                  onChange={(e) =>
-                    setLogForm({ ...logForm, date: e.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Hours">
-                <input
-                  required
-                  type="number"
-                  step="0.25"
-                  min="0"
-                  max="24"
-                  className="input-base bg-erp-panel border border-slate-300" 
-                  value={logForm.hours}
-                  onChange={(e) =>
-                    setLogForm({ ...logForm, hours: e.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Status">
-                <select
-                  className="input-base bg-erp-panel border border-slate-300"
-                  value={logForm.status}
-                  onChange={(e) =>
-                    setLogForm({ ...logForm, status: e.target.value })
-                  }
-                >
-                  <option value="draft">Draft</option>
-                  <option value="pending">Pending</option>
-                  <option value="submitted">Submitted</option>
-                  {canApproveLogs && <option value="approved">Approved</option>}
-                  {canApproveLogs && <option value="rejected">Rejected</option>}
-                </select>
-              </Field>
-            </div>
-            <Field label="Sprint / week">
-              <input
-                className="input-base bg-erp-panel border border-slate-300"
-                value={logForm.sprint}
-                onChange={(e) =>
-                  setLogForm({ ...logForm, sprint: e.target.value })
-                }
-                placeholder="Week 1, Sprint 02..."
-              />
-            </Field>
-            <Field label="Task completed">
-              <input
-                required
-                className="input-base bg-erp-panel border border-slate-300"
-                value={logForm.taskTitle}
-                onChange={(e) =>
-                  setLogForm({ ...logForm, taskTitle: e.target.value })
-                }
-                placeholder="e.g. Implemented checkout fixes"
-              />
-            </Field>
-            <Field label="Detailed work report">
-              <textarea
-                className="input-base min-h-[110px] bg-erp-panel border border-slate-300"
-                value={logForm.taskDetails}
-                onChange={(e) =>
-                  setLogForm({ ...logForm, taskDetails: e.target.value })
-                }
-                placeholder="Completed work, links, PRs, QA notes..."
-              />
-            </Field>
-            <Field label="Blockers / risks">
-              <textarea
-                className="input-base min-h-[76px] bg-erp-panel border border-slate-300"
-                value={logForm.blockers}
-                onChange={(e) =>
-                  setLogForm({ ...logForm, blockers: e.target.value })
-                }
-                placeholder="Optional blockers or dependencies..."
-              />
-            </Field>
-            <Field label="Deliverable link">
-              <input
-                className="input-base bg-erp-panel border border-slate-300"
-                value={logForm.deliverableLink}
-                onChange={(e) =>
-                  setLogForm({ ...logForm, deliverableLink: e.target.value })
-                }
-                placeholder="PR, staging URL or document link"
-              />
-            </Field>
-            <button className="btn-primary w-full inline-flex justify-center items-center gap-2">
-              <Clock size={16} />{" "}
-              {editingLog ? "Update Time Log" : "Save Time Log"}
-            </button>
-          </form>
-          <div className="bg-erp-panel border border-slate-300 card xl:col-span-3 overflow-hidden">
-            <div className="p-5 border-b border-slate-200">
-              <h2 className="text-lg font-semibold text-slate-950">
-                Timesheet & task reporting
-              </h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    <th className="th">Date</th>
-                    <th className="th">Project</th>
-                    <th className="th">Task</th>
-                    <th className="th">Hours</th>
-                    <th className="th">Status</th>
-                    <th className="th text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredLogs.map((l) => (
-                    <tr key={l._id} className="border-t border-slate-100">
-                      <td className="td whitespace-nowrap">
-                        {dateText(l.date)}
-                      </td>
-                      <td className="td">
-                        <p className="font-semibold text-slate-900">
-                          {l.project?.name || "—"}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {l.employee?.employeeName || l.loggedBy?.name || "—"}
-                        </p>
-                      </td>
-                      <td className="td max-w-md">
-                        <p className="font-semibold text-slate-900">
-                          {l.taskTitle}
-                        </p>
-                        <p className="text-xs text-slate-500 line-clamp-1">
-                          {l.blockers
-                            ? `Blocker: ${l.blockers}`
-                            : l.taskDetails}
-                        </p>
-                        {l.deliverableLink && (
-                          <p className="text-xs text-blue-700 mt-1 inline-flex items-center gap-1">
-                            <LinkIcon size={12} /> Deliverable attached
-                          </p>
-                        )}
-                      </td>
-                      <td className="td font-mono font-semibold">
-                        {Number(l.hours || 0).toFixed(2)}h
-                      </td>
-                      <td className="td">
-                        <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                          {l.status}
-                        </span>
-                      </td>
-                      <td className="td text-right">
-                        {canApproveLogs && l.status !== "approved" && (
-                          <button
-                            onClick={() => quickStatus(l, "approved")}
-                            className="btn-secondary px-2 py-1 mr-2"
-                          >
-                            Approve
-                          </button>
-                        )}
-                        <button
-                          onClick={() => editLog(l)}
-                          className="btn-ghost px-2 py-1 mr-2"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                        <button
-                          onClick={() => removeLog(l._id)}
-                          className="btn-danger px-2 py-1"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!filteredLogs.length && (
-                <div className="py-12 text-center text-sm text-slate-500">
-                  No time logs found.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "reports" && (
-        <div className="grid xl:grid-cols-3 gap-6">
-          <div className="bg-erp-panel border border-slate-300 card p-6 xl:col-span-2">
-            <h2 className="text-lg font-bold text-slate-950 mb-6">
-              Hours by Project
-            </h2>
-            <ResponsiveContainer width="100%" height={320}>
-              <BarChart
-                data={projectHours}
-                margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis
-                  dataKey="project"
-                  tick={{ fill: "#64748b", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: "#64748b", fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip />
-                <Bar dataKey="hours" fill="#0f172a" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="bg-erp-panel border border-slate-300 card p-6">
-            <h2 className="text-lg font-bold text-slate-950 mb-5">Access</h2>
-            <div className="space-y-3 text-sm text-slate-600">
-              <p className="flex gap-2">
-                <CheckCircle2
-                  size={16}
-                  className="text-emerald-600 flex-shrink-0"
-                />{" "}
-                Assigned projects only.
-              </p>
-              <p className="flex gap-2">
-                <CheckCircle2
-                  size={16}
-                  className="text-emerald-600 flex-shrink-0"
-                />{" "}
-                Logs sync to projects.
-              </p>
-              <p className="flex gap-2">
-                <CheckCircle2
-                  size={16}
-                  className="text-emerald-600 flex-shrink-0"
-                />{" "}
-                Resource allocation enabled.
-              </p>
-              <p className="flex gap-2">
-                <CheckCircle2
-                  size={16}
-                  className="text-emerald-600 flex-shrink-0"
-                />{" "}
-                Finance hidden.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

@@ -1,367 +1,86 @@
-"use client";
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import {
-  CalendarDays,
-  Clock,
-  FolderOpen,
-  Plus,
-  Search,
-  UserCheck,
-} from "lucide-react";
-import { Briefcase, Activity, DollarSign } from "lucide-react";
-import { projectsAPI } from "../../../lib/api";
-import { useAuth } from "../../../contexts/AuthContext";
-import { canManageProjects } from "../../../lib/roles";
-import { displayMoney, displayFromUSD } from "../../../lib/currency";
-import { useCurrencyView } from "../../../hooks/useCurrencyView";
-import CurrencyViewToggle from "../../../components/CurrencyViewToggle";
+'use client';
 
-const statusTone = {
-  active: "bg-emerald-50 text-emerald-700 border-emerald-100",
-  completed: "bg-slate-50 text-slate-600 border-slate-200",
-  paused: "bg-amber-50 text-amber-700 border-amber-100",
-  cancelled: "bg-red-50 text-red-700 border-red-100",
-};
-const healthTone = {
-  on_track: "bg-emerald-50 text-emerald-700 border-emerald-100",
-  at_risk: "bg-amber-50 text-amber-700 border-amber-100",
-  blocked: "bg-red-50 text-red-700 border-red-100",
-  needs_attention: "bg-blue-50 text-blue-700 border-blue-100",
-};
-
-function niceDate(value) {
-  if (!value) return "No deadline";
-  return new Date(value).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function Stat({ label, value, sub }) {
-  return (
-    <div className="card p-5">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-slate-950">{value}</p>
-      {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
-    </div>
-  );
-}
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
+import { projectsAPI } from '../../../lib/api';
+import { useAuth } from '../../../contexts/AuthContext';
+import { useMoney } from '../../../hooks/useMoney';
+import { canManageProjects } from '../../../lib/roles';
+import { shortDate } from '../../../lib/people';
+import { PLATFORMS, PROJECT_STATUSES, STAGES, isOverdue, labelOf } from '../../../lib/projects';
+import { Blocks, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, SearchInput, Stat, StatusBadge, Stats, Tabs } from '../../../components/ui';
 
 export default function ProjectsPage() {
   const { user } = useAuth();
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [exchangeRate, setExchangeRate] = useState(280);
-  const { currencyView } = useCurrencyView();
+  const canManage = canManageProjects(user);
+  const [projects, setProjects] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('all');
+  const [rate, setRate] = useState(280);
+  const money = useMoney(rate);
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const { data } = await projectsAPI.list({
-          limit: 100,
-          sort: "-updatedAt",
-        });
-        setProjects(data.data || []);
-        if (data.currencySettings?.usdToPkrRate)
-          setExchangeRate(data.currencySettings.usdToPkrRate);
-      } finally {
-        setLoading(false);
-      }
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      const { data } = await projectsAPI.list({ limit: 500, sort: '-updatedAt' });
+      if (data.currencySettings?.usdToPkrRate) setRate(data.currencySettings.usdToPkrRate);
+      setProjects(data.data || []);
+    } catch {
+      setFailed(true);
     }
-    load();
   }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const filtered = useMemo(
-    () =>
-      projects.filter((p) => {
-        const haystack =
-          `${p.name} ${p.clientName || ""} ${p.platform} ${(p.tags || []).join(" ")}`.toLowerCase();
-        return (
-          (!query || haystack.includes(query.toLowerCase())) &&
-          (!status || p.status === status)
-        );
-      }),
-    [projects, query, status],
+  const matching = useMemo(
+    () => (projects || []).filter((p) => `${p.name} ${p.clientName || ''} ${p.platform} ${(p.tags || []).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase())),
+    [projects, query],
   );
 
-  const stats = useMemo(
-    () => ({
-      total: projects.length,
-      active: projects.filter((p) => p.status === "active").length,
-      hours: projects.reduce(
-        (s, p) => s + (Number(p.operationalHours) || 0),
-        0,
-      ),
-      earned: projects.reduce(
-        (s, p) => s + (Number(p.netEarned || p.totalEarned) || 0),
-        0,
-      ),
-    }),
-    [projects],
-  );
+  if (failed) return <LoadError what="projects" onRetry={load} />;
+  if (!projects) return <PageLoading />;
 
-  if (loading)
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-2 border-slate-200 border-t-slate-950 rounded-full animate-spin" />
-      </div>
-    );
+  const shown = status === 'all' ? matching : matching.filter((p) => p.status === status);
+  const sum = (key) => projects.reduce((s, p) => s + (Number(p[key]) || 0), 0);
+  const add = canManage && <Link href="/dashboard/projects/new" className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New project</Link>;
 
   return (
-    <div className="space-y-7">
-      <section className="bg-erp-panel rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2 text-gray-500 text-sm font-medium mb-1.5"></div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">
-              Projects & Delivery Operations
-            </h1>
-            <p className="text-gray-500 text-sm mt-2 max-w-2xl leading-relaxed">
-              Track financials, assigned project managers, resource allocations,
-              operational hours and task updates from one connected project
-              workspace.
-            </p>
+    <>
+      <PageHeader title="Projects" description="Delivery, deadlines and earnings for every client" actions={add} />
+      <div className="space-y-6">
+        <Stats>
+          <Stat label="Active" value={projects.filter((p) => p.status === 'active').length} note={`of ${projects.length} projects`} />
+          <Stat label="Past deadline" value={projects.filter(isOverdue).length} tone={projects.some(isOverdue) ? 'bad' : undefined} />
+          <Stat label="Hours logged" value={sum('operationalHours').toFixed(1)} note="From team time logs" />
+          <Stat label="Net earned" value={money.show(sum('netEarnedUSD'), 'USD', { round: true })} />
+        </Stats>
+        <Card flush>
+          <div className="flex flex-wrap items-end justify-between gap-3 px-4 pt-3">
+            <Tabs label="Project status" className="order-2 w-full lg:order-1 lg:w-auto [&>div]:border-b-0" value={status} onChange={setStatus} items={[['all', 'All', matching.length], ...PROJECT_STATUSES.map(([id, text]) => [id, text, matching.filter((p) => p.status === id).length])]} />
+            <SearchInput value={query} onChange={setQuery} placeholder="Search name, client or tag" className="order-1 lg:mb-3 lg:order-2" />
           </div>
-          <div className="flex flex-wrap gap-3">
-{canManageProjects(user) && (
-            <Link
-              href="/dashboard/projects/new"
-              className="group relative inline-flex items-center gap-2 px-5 py-2.5 bg-erp-button text-white text-sm font-medium rounded-xl shadow-sm hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 transition-all duration-200"
-            >
-              <Plus
-                size={16}
-                className="group-hover:scale-110 transition-transform"
-              />
-              <span>New Project</span>
-            </Link>
-)}
-          </div>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-          <div className="flex items-center justify-between mb-3">
-            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
-              <Briefcase size={18} className="text-gray-700" />
-            </div>
-            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
-              Total
-            </span>
-          </div>
-          <p className="text-2xl font-bold text-gray-900 tracking-tight">
-            {stats.total}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">Across all platforms</p>
-        </div>
-
-        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-          <div className="flex items-center justify-between mb-3">
-            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
-              <Activity size={18} className="text-gray-700" />
-            </div>
-            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
-              Active
-            </span>
-          </div>
-          <p className="text-2xl font-bold text-gray-900 tracking-tight">
-            {stats.active}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">Currently in progress</p>
-        </div>
-
-        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-          <div className="flex items-center justify-between mb-3">
-            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
-              <Clock size={18} className="text-gray-700" />
-            </div>
-            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
-              Hours
-            </span>
-          </div>
-          <p className="text-2xl font-bold text-gray-900 tracking-tight">
-            {stats.hours.toFixed(1)}h
-          </p>
-          <p className="text-xs text-gray-500 mt-1">From PM time logs</p>
-        </div>
-
-        <div className="group bg-erp-panel rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-md transition-all duration-200">
-          <div className="flex items-center justify-between mb-3">
-            <div className="p-2 bg-erp-panel rounded-lg group-hover:scale-105 transition-transform">
-              <DollarSign size={18} className="text-gray-700" />
-            </div>
-            <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">
-              Earned
-            </span>
-          </div>
-          <p className="text-2xl font-bold text-gray-900 tracking-tight">
-            {displayFromUSD(stats.earned, exchangeRate, currencyView)}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            View: {currencyView === "dual" ? "USD + PKR" : currencyView}
-          </p>
-        </div>
-      </div>
-
-      <div className=" bg-erp-panel card p-4 md:p-5">
-        <div className=" flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
-          <div className="relative  flex-1 max-w-2xl">
-            <Search
-              size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2  text-slate-400"
-            />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="input-base pl-10 bg-erp-panel border-gray-600/10"
-              placeholder="Search by project, client, platform or tag..."
+          <div className="border-t border-line">
+            <DataTable
+              label="Projects"
+              rows={shown}
+              columns={[
+                { label: 'Project', cell: (p) => <span className="block min-w-0"><Link href={`/dashboard/projects/${p._id}`} className="stretch block font-medium">{p.name}</Link><span className="text-[13px] text-ink-3">{p.clientName || 'No client'}, {labelOf(PLATFORMS, p.platform)}</span></span> },
+                { label: 'Health', cell: (p) => <StatusBadge status={p.status === 'active' ? p.healthStatus || 'on_track' : p.status} /> },
+                { label: 'Stage', cell: (p) => labelOf(STAGES, p.deliveryStage || 'development') },
+                { label: 'Progress', cell: (p) => <Blocks value={p.completionPercent} /> },
+                { label: 'Deadline', cell: (p) => <span className={`whitespace-nowrap ${isOverdue(p) ? 'font-medium text-bad' : ''}`}>{p.deadline ? shortDate(p.deadline) : 'Not set'}</span> },
+                { label: 'Managers', cell: (p) => (p.projectManagers || []).map((m) => m.name?.split(' ')[0]).join(', ') || '—' },
+                { label: 'Hours', right: true, cell: (p) => (p.operationalHours || 0).toFixed(1) },
+                { label: 'Value', right: true, cell: (p) => <span className="font-medium text-ink">{money.show(p.type === 'fixed' ? p.fixedAmount : p.hourlyRate, p.currency || 'USD')}{p.type === 'hourly' && <span className="block text-[13px] font-normal text-ink-3">an hour</span>}</span> },
+              ]}
+              empty={projects.length ? <Empty title="No projects match" action={<button type="button" onClick={() => { setQuery(''); setStatus('all'); }} className="btn-secondary">Clear filters</button>}>Try another word or status.</Empty> : <Empty title="No projects yet" action={add}>Add a project to start tracking its payments, hours and team.</Empty>}
             />
           </div>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="input-base md:w-56 bg-erp-panel border-gray-600/10"
-          >
-            <option value="">All status</option>
-            <option value="active">Active</option>
-            <option value="paused">Paused</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </div>
+        </Card>
       </div>
-
-      <div className="grid xl:grid-cols-3 md:grid-cols-2 gap-5 ">
-        {filtered.map((p) => (
-          <Link
-            key={p._id}
-            href={`/dashboard/projects/${p._id}`}
-            className="card card-hover p-5 group bg-erp-panel"
-          >
-            <div className="flex items-start justify-between gap-4 ">
-              <div className="min-w-0">
-                <p className="font-semibold text-slate-950 text-lg truncate group-hover:text-blue-700 transition-colors">
-                  {p.name}
-                </p>
-                <p className="text-sm text-slate-500 mt-1 truncate">
-                  {p.clientName || "No client"} ·{" "}
-                  <span className="capitalize">{p.platform}</span>
-                </p>
-              </div>
-              <span
-                className={`badge capitalize ${statusTone[p.status] || statusTone.active}`}
-              >
-                {p.status}
-              </span>
-            </div>
-
-            <div className="mt-5 grid grid-cols-3 gap-3">
-              <div className="rounded-2xl  border border-slate-300 p-3">
-                <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
-                  Progress
-                </p>
-                <p className="text-lg font-bold text-slate-950 mt-1">
-                  {p.completionPercent || 0}%
-                </p>
-              </div>
-              <div className="rounded-2xl  border border-slate-300 p-3">
-                <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
-                  Hours
-                </p>
-                <p className="text-lg font-bold text-slate-950 mt-1">
-                  {(p.operationalHours || 0).toFixed(1)}
-                </p>
-              </div>
-              <div className="rounded-2xl   border border-slate-300 p-3">
-                <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
-                  Updates
-                </p>
-                <p className="text-lg font-bold text-slate-950 mt-1">
-                  {p.taskUpdateCount || 0}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div
-                className="h-full bg-slate-950 rounded-full"
-                style={{ width: `${Math.min(p.completionPercent || 0, 100)}%` }}
-              />
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              <span
-                className={`badge capitalize ${healthTone[p.healthStatus] || healthTone.on_track}`}
-              >
-                {String(p.healthStatus || "on_track").replace("_", " ")}
-              </span>
-              <span className="badge bg-slate-50 text-slate-600 border-slate-200 capitalize">
-                {String(p.deliveryStage || "development").replace("_", " ")}
-              </span>
-              <span className="badge bg-slate-50 text-slate-600 border-slate-200">
-                <UserCheck size={12} /> {p.projectManagers?.length || 0} PM
-              </span>
-            </div>
-
-            <div className="mt-4 rounded-2xl   border border-slate-300 bg-erp-panel p-3">
-              <p className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
-                Project Value
-              </p>
-              <p className="text-sm font-semibold text-slate-950 mt-1">
-                {p.type === "fixed"
-                  ? displayMoney(
-                      p.fixedAmount,
-                      p.currency || "USD",
-                      exchangeRate,
-                      currencyView,
-                    )
-                  : `${displayMoney(p.hourlyRate, p.currency || "USD", exchangeRate, currencyView)} / hr`}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">
-                Currency: {p.currency || "USD"} · rate {exchangeRate}
-              </p>
-            </div>
-
-            <div className="mt-5 border-t border-slate-100 pt-4 space-y-2 text-sm text-slate-500">
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-1.5">
-                  <CalendarDays size={14} /> Deadline
-                </span>
-                <span className="font-medium text-slate-700">
-                  {niceDate(p.deadline)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-1.5">
-                  <FolderOpen size={14} /> Resources
-                </span>
-                <span className="font-medium text-slate-700">
-                  {p.resourceCount || 0} assigned
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-1.5">
-                  <Clock size={14} /> Last task
-                </span>
-                <span className="font-medium text-slate-700 truncate max-w-[190px]">
-                  {p.latestTimeLog?.taskTitle || "No updates yet"}
-                </span>
-              </div>
-            </div>
-          </Link>
-        ))}
-        {!filtered.length && (
-          <div className="xl:col-span-3 md:col-span-2 card p-12 text-center">
-            <FolderOpen className="mx-auto text-slate-300" size={42} />
-            <p className="font-semibold text-slate-950 mt-4">No projects yet</p>
-          </div>
-        )}
-      </div>
-    </div>
+    </>
   );
 }

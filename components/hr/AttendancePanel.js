@@ -1,35 +1,30 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { attendanceAPI, employeesAPI } from '../../lib/api';
 import { ATTENDANCE_STATUSES, errorText, formatDay, formatTime, localToday } from '../../lib/people';
+import { Card, DataTable, Empty, LoadError, Loading, PageHeader, Person, SearchInput, Tabs } from '../ui';
 import MonthlySummary from './MonthlySummary';
 
-const PANEL = 'bg-erp-panel border border-slate-300 card';
-
-export default function AttendancePanel({ month }) {
+function Day() {
   const [date, setDate] = useState(localToday());
-  const [employees, setEmployees] = useState([]);
-  const [day, setDay] = useState({});
-  const [version, setVersion] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(null);
 
+  const wanted = useRef();
   const load = useCallback(async () => {
     if (!date) return;
-    setLoading(true);
+    wanted.current = date;
+    setFailed(false);
     try {
-      const [e, d] = await Promise.all([
-        employeesAPI.list({ status: 'active' }),
-        attendanceAPI.list({ date }),
-      ]);
-      setEmployees(e.data.data);
-      setDay(Object.fromEntries(d.data.data.filter((r) => r.employee).map((r) => [r.employee._id, r])));
-    } catch (err) {
-      toast.error(errorText(err, 'Could not load attendance'));
-    } finally {
-      setLoading(false);
+      const [e, d] = await Promise.all([employeesAPI.list({ status: 'active' }), attendanceAPI.list({ date })]);
+      if (wanted.current !== date) return;
+      setData({ date, employees: e.data.data, day: Object.fromEntries(d.data.data.filter((r) => r.employee).map((r) => [r.employee._id, r])) });
+    } catch {
+      setFailed(true);
     }
   }, [date]);
   useEffect(() => {
@@ -41,53 +36,58 @@ export default function AttendancePanel({ month }) {
     try {
       await attendanceAPI.mark({ employee, date, status });
       await load();
-      setVersion((v) => v + 1);
     } catch (err) {
       toast.error(errorText(err, 'Could not save attendance'));
     } finally {
       setSaving(null);
     }
   };
+  if (failed) return <LoadError what="attendance" onRetry={load} />;
+  const stale = data?.date !== date;
+  const rows = (data?.employees || []).filter((e) => `${e.employeeName} ${e.department}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const marked = (data?.employees || []).filter((e) => data.day[e._id]).length;
 
   return (
-    <div className="space-y-6">
-      <div className={`${PANEL} overflow-hidden`}>
-        <div className="p-5 flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="font-semibold text-slate-950">Attendance for {formatDay(date)}</h2>
-            <p className="text-sm text-slate-500">Times come from the attendance device or the employee portal. Mark or correct anyone here.</p>
-          </div>
-          <div>
-            <label className="label" htmlFor="attendance-date">Day</label>
-            <input id="attendance-date" type="date" max={localToday()} value={date} onChange={(e) => setDate(e.target.value)} className="input-base bg-erp-panel border border-slate-300" />
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr><th className="th">Employee</th><th className="th">In</th><th className="th">Out</th><th className="th">Status</th></tr></thead>
-            <tbody>
-              {employees.map((e) => {
-                const row = day[e._id];
-                return (
-                  <tr key={e._id} className="border-b border-slate-100">
-                    <td className="td"><p className="font-semibold text-slate-950">{e.employeeName}</p><p className="text-xs text-slate-500">{e.department || '—'}</p></td>
-                    <td className="td whitespace-nowrap">{formatTime(row?.checkIn)}</td>
-                    <td className="td whitespace-nowrap">{formatTime(row?.checkOut)}</td>
-                    <td className="td">
-                      <select aria-label={`Status of ${e.employeeName}`} disabled={loading || saving === e._id} value={row?.status || ''} onChange={(ev) => mark(e._id, ev.target.value)} className="input-base bg-erp-panel border border-slate-300 min-w-[130px]">
-                        <option value="" disabled>Not marked</option>
-                        {ATTENDANCE_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                      </select>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {!loading && !employees.length && <p className="text-sm text-slate-500 p-6 text-center">No active employees.</p>}
-        </div>
+    <Card flush>
+      <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+        <input type="date" aria-label="Day" max={localToday()} value={date} onChange={(e) => setDate(e.target.value)} className="input w-44" />
+        <SearchInput value={query} onChange={setQuery} placeholder="Search employees" />
+        {data && !stale && <p className="text-ink-3 sm:ml-auto">{marked} of {data.employees.length} marked for {formatDay(date)}</p>}
       </div>
-      <MonthlySummary month={month} version={version} />
-    </div>
+      {!data ? (
+        <Loading />
+      ) : (
+        <DataTable
+          label={`Attendance for ${formatDay(date)}`}
+          rows={rows}
+          columns={[
+            { label: 'Employee', cell: (e) => <Person name={e.employeeName} detail={e.department} /> },
+            { label: 'In', cell: (e) => formatTime(data.day[e._id]?.checkIn) },
+            { label: 'Out', cell: (e) => formatTime(data.day[e._id]?.checkOut) },
+            {
+              label: 'Status',
+              cell: (e) => (
+                <select aria-label={`Status of ${e.employeeName}`} disabled={stale || saving === e._id} value={data.day[e._id]?.status || ''} onChange={(ev) => mark(e._id, ev.target.value)} className={`input w-40 ${data.day[e._id] ? '' : 'text-ink-3'}`}>
+                  <option value="" disabled>Not marked</option>
+                  {ATTENDANCE_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              ),
+            },
+          ]}
+          empty={<Empty title={query ? 'Nobody matches' : 'No active employees'} />}
+        />
+      )}
+    </Card>
+  );
+}
+
+export default function AttendancePanel() {
+  const [view, setView] = useState('day');
+  return (
+    <>
+      <PageHeader title="Attendance" description="Times come from the attendance device or the employee portal. You can mark or correct anyone" />
+      <Tabs className="mb-6" label="Attendance views" value={view} onChange={setView} items={[['day', 'By day'], ['month', 'By month']]} />
+      {view === 'day' ? <Day /> : <MonthlySummary />}
+    </>
   );
 }
