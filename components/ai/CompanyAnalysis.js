@@ -5,6 +5,7 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { RefreshCw } from 'lucide-react';
 import { aiAPI } from '../../lib/api';
+import { withUnit } from '../../lib/founder';
 import { errorText, formatMoment, shortDate } from '../../lib/people';
 import { useAi } from '../../hooks/useAi';
 import { useRecords } from '../../hooks/useRecords';
@@ -18,7 +19,7 @@ export const DIRECTIONS = { right: ['good', 'In the right direction'], mixed: ['
 export const Direction = ({ value }) => <Badge tone={DIRECTIONS[value][0]} dot>{DIRECTIONS[value][1]}</Badge>;
 const TONES = { good: ['good', 'Good'], watch: ['warn', 'Watch'], bad: ['bad', 'Problem'] };
 const ANSWERS = { doing: ['info', 'Being done'], done: ['good', 'Done'], no: ['plain', 'Not doing it'] };
-const show = (value, unit) => (value === null || value === undefined ? 'not known' : `${value}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`);
+const show = (value, unit) => (value === null || value === undefined ? 'not known' : withUnit(value, unit));
 
 function Suggestion({ suggestion: s, figure, busy, run, onGive }) {
   const confirm = useConfirm();
