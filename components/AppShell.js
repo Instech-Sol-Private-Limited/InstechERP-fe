@@ -15,10 +15,10 @@ import { approvalsAPI, bdAPI, forgetCopies, mailAPI, requestsAPI, tasksAPI } fro
 import { pinnedPages, togglePin } from '../lib/pins';
 import { rememberPage } from '../lib/recent';
 import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
-import { useSoldiers } from '../hooks/useSoldiers';
+import { useAvatars } from '../hooks/useAvatars';
 import CommandSearch from './CommandSearch';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
-import HomeSoldier from './soldiers/HomeSoldier';
+import HomeAvatar from './avatars/HomeAvatar';
 import NewMenu from './NewMenu';
 import NotificationBell from './NotificationBell';
 import ProfileMenu from './ProfileMenu';
@@ -230,12 +230,12 @@ function Shell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [pins, setPins] = useState([]);
-  const soldiers = useSoldiers(!!user && !user.mustChangePassword);
-  const groups = useMemo(() => navFor(user, soldiers), [user, soldiers]);
+  const avatars = useAvatars(!!user && !user.mustChangePassword);
+  const groups = useMemo(() => navFor(user, avatars), [user, avatars]);
   const activeHref = useActiveHref(groups);
   const allowed = !!user && canOpen(user, pathname);
   const others = useWaiting(user, pathname);
-  const waiting = useMemo(() => ({ ...others, '/soldiers?tab=confirm': soldiers.waiting }), [others, soldiers.waiting]);
+  const waiting = useMemo(() => ({ ...others, '/avatars?tab=confirm': avatars.waiting }), [others, avatars.waiting]);
   const group = groups.find((g) => g.items.some((i) => i.href === activeHref));
   const item = group?.items.find((i) => i.href === activeHref);
   const home = group?.title === 'Home' && group.items[0] === item;
@@ -307,7 +307,7 @@ function Shell({ children }) {
         {group?.items.length > 1 && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
         <main id="content" className="mx-auto max-w-[1440px] px-5 pb-28 pt-6 md:px-8 lg:pb-16">
           <ShellProvider value>
-            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && soldiers.on && <HomeSoldier />}{children}</div></WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && avatars.on && <HomeAvatar />}{children}</div></WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
           </ShellProvider>
         </main>
       </div>
