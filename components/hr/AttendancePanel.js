@@ -101,7 +101,7 @@ function Day() {
 
   return (
     <Card flush>
-      <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+      <div className="filters border-b border-line p-4">
         <input type="date" aria-label="Day" max={localToday()} value={date} onChange={(e) => setDate(e.target.value)} className="input w-44" />
         <SearchInput value={query} onChange={setQuery} placeholder="Search employees" />
         {data && !stale && (

@@ -199,7 +199,7 @@ export default function AccountsPage() {
         <LoadError what="accounts" onRetry={load} />
       ) : (
         <Card flush>
-          <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+          <div className="filters border-b border-line p-4">
             <SearchInput value={query} onChange={setQuery} placeholder="Search accounts" />
             <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className="input w-auto">
               <option value="">All roles</option>

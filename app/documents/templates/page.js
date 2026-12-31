@@ -42,7 +42,7 @@ export default function TemplatesPage() {
           </>
         )}
       />
-      <div className="mb-6 flex flex-wrap items-center gap-3">
+      <div className="filters mb-6">
         <SearchInput value={query} onChange={setQuery} placeholder="Search templates" />
         {data.areas.length > 2 && <Segmented label="Department" value={area} onChange={setArea} items={[['all', 'All'], ...data.areas.map((a) => [a.key, a.label])]} />}
       </div>

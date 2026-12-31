@@ -18,8 +18,13 @@ export function useUploads(where) {
   };
 }
 
-// An answer with words, a link, files, or all of them. `uploads` is the request an employee answers, with what it `wants`.
-export default function ReplyForm({ title, description, submitLabel = 'Send', needed = true, uploads, onSave, onClose }) {
+// What is about money in somebody's name is not sent to the AI.
+const PRIVATE = ['salary_certificate', 'tax_certificate', 'bank_details', 'advance'];
+const aiFor = (r) => (!r || PRIVATE.includes(r.topic) ? null : { original: [r.title, ...r.messages.map((m) => `${m.side === 'staff' ? 'Office' : 'Employee'}: ${m.text}`)].join('\n') });
+
+// An answer with words, a link, files, or all of them. `uploads` is the request an employee answers, with what it `wants`,
+// and `about` the one that anybody answers.
+export default function ReplyForm({ title, description, submitLabel = 'Send', needed = true, uploads, about, onSave, onClose }) {
   const upload = useUploads({ request: uploads?._id });
   const wants = uploads?.wants || [];
   const chosen = (form) => [...wants.map((key) => [key, form.wanted[key] || []]), ['other', form.files]];
@@ -34,7 +39,7 @@ export default function ReplyForm({ title, description, submitLabel = 'Send', ne
       onSave={async ({ text, link, ...form }) => onSave({ text, link, ...(uploads && { files: await upload(chosen(form)) }) })}
       sections={(form) => [{ fields: [
         ...wants.map((key) => ({ name: key, wide: true, render: (f, set) => <div><p className="mb-1.5 font-medium">{WANTED.find(([k]) => k === key)?.[1] || 'Document'}</p><FilePick compact multiple={key === 'education'} value={f.wanted[key] || []} onChange={(files) => set({ wanted: { ...f.wanted, [key]: files } })} /></div> })),
-        { name: 'text', label: 'Message', type: 'textarea', wide: true, maxLength: 1000, rows: wants.length ? 3 : 5, ...(needed && !form.link && !count(form) ? { required: true } : { optional: true }) },
+        { name: 'text', label: 'Message', type: 'textarea', wide: true, maxLength: 1000, rows: wants.length ? 3 : 5, ai: aiFor(about), ...(needed && !form.link && !count(form) ? { required: true } : { optional: true }) },
         uploads && { name: 'files', wide: true, render: (f, set) => <FilePick compact multiple value={f.files} onChange={(files) => set({ files })} label={wants.length ? 'Add another file' : 'Add a file'} /> },
         { name: 'link', label: 'Link', type: 'url', wide: true, optional: true, maxLength: 500, placeholder: 'https://', hint: uploads ? undefined : 'To give them a document, press Send on the document itself' },
       ].filter(Boolean) }]}

@@ -21,7 +21,7 @@ export default function TodayPanel() {
   const manages = runsBd(user);
   return (
     <>
-      <PageHeader title="Business development" description={formatDay(data.today)} actions={<><Link href="/bd?tab=handovers" className="btn-secondary">Handovers</Link><Link href="/bd?tab=log&add=1" className="btn-primary">Log a proposal</Link></>} />
+      <PageHeader title="Business development" description={user.role !== 'bd_manager' && formatDay(data.today)} actions={user.role !== 'bd_manager' && <><Link href="/bd?tab=handovers" className="btn-secondary">Handovers</Link><Link href="/bd?tab=log&add=1" className="btn-primary">Log a proposal</Link></>} />
       <div className="space-y-6">
         <WaitingStrip except="/bd?tab=today" />
         {data.items.length ? <AttentionList items={data.items} /> : <Card><p className="text-ink-2">Nothing to follow up or ask for today.</p></Card>}

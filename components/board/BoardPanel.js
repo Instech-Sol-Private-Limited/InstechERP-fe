@@ -136,7 +136,7 @@ export default function BoardPanel() {
       {form?.finish && <FinishForm sprint={form.finish} tasks={sprintTasks(form.finish)} sprints={sprints} run={run} onClose={closeForm} />}
 
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="toolbar">
           <Segmented label="View" items={[['', 'Board'], ['plan', manages ? 'Plan sprints' : 'Sprints']]} value={planning ? 'plan' : ''} onChange={(view) => go({ view, ...(chosen && { project: chosen._id }) })} />
           {projects.length > 1 && <select aria-label="Project" value={chosen?._id || ''} onChange={(e) => go({ project: e.target.value })} className="input w-auto max-w-[16rem]">{!planning && <option value="">All projects</option>}{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>}
           {!planning && (
@@ -146,7 +146,7 @@ export default function BoardPanel() {
               <select aria-label="Rows" value={group === 'project' && chosen ? '' : group} onChange={(e) => setGroup(e.target.value)} className="input w-auto"><option value="">All together</option><option value="person">A row per person</option>{!chosen && <option value="project">A row per project</option>}</select>
             </>
           )}
-          {manages && <button type="button" onClick={() => setForm({ task: { sprint: newTaskSprint } })} className="btn-primary ml-auto"><Plus size={16} strokeWidth={1.5} /> Add task</button>}
+          {manages && <button type="button" onClick={() => setForm({ task: { sprint: newTaskSprint } })} className="btn-primary ml-auto max-sm:order-first max-sm:ml-0"><Plus size={16} strokeWidth={1.5} /> Add task</button>}
         </div>
 
         {planning ? (

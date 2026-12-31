@@ -4,15 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { WITHOUT_CODE, opensArea } from '../../lib/designations';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { portalAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
 import { useAddParam } from '../../hooks/useTab';
 import { TASK_KINDS, dayText, hoursText, isLate } from '../../lib/delivery';
 import { STAGES, labelOf } from '../../lib/projects';
-import { formatDay, toDateInput } from '../../lib/people';
+import { formatDay, plural, toDateInput } from '../../lib/people';
 import { useConfirm } from '../Confirm';
+import MoreMenu from '../MoreMenu';
 import Brief, { isEmptyBrief } from '../delivery/Brief';
 import { ProjectFiles } from './MyDocuments';
 import RecordForm from '../RecordForm';
@@ -89,10 +90,16 @@ function Task({ task: t, today, busy, run, onTime, marked }) {
           {t.status === 'in_progress' && <button type="button" disabled={busy} onClick={() => setHanding(true)} className="btn-primary btn-sm">Hand in</button>}
           {t.status === 'review' && <button type="button" disabled={busy} onClick={() => update({ status: 'in_progress' }, 'Taken back')} className="btn-secondary btn-sm">Take back</button>}
           <button type="button" onClick={() => onTime({ task: t._id })} className="btn-secondary btn-sm">Log time</button>
-          {user?.role === 'developer' && user.access?.reviews === 'full' && !WITHOUT_CODE.includes(t.work) && t.status === 'in_progress' && <Link href={`/development?tab=reviews&task=${t._id}`} className="btn-quiet btn-sm">Ask for a code review</Link>}
-          {user?.role === 'developer' && opensArea(user, 'bugs') && t.kind === 'bug' && <Link href={`/development?tab=bugs&open=${t._id}`} className="btn-quiet btn-sm">Bug report</Link>}
-          {t.status !== 'review' && (t.blocked ? <button type="button" disabled={busy} onClick={() => update({ blocked: '' }, 'Good, carry on')} className="btn-quiet btn-sm">No longer waiting</button> : <button type="button" disabled={busy} onClick={block} className="btn-quiet btn-sm">I am stuck</button>)}
-          {!t.estimateHours && t.status !== 'review' && <button type="button" disabled={busy} onClick={estimate} className="btn-quiet btn-sm">Estimate hours</button>}
+          <MoreMenu
+            label={t.title}
+            disabled={busy}
+            items={[
+              t.status !== 'review' && (t.blocked ? { label: 'No longer waiting', onClick: () => update({ blocked: '' }, 'Good, carry on') } : { label: 'I am stuck', onClick: block }),
+              !t.estimateHours && t.status !== 'review' && { label: 'Estimate hours', onClick: estimate },
+              user?.role === 'developer' && user.access?.reviews === 'full' && !WITHOUT_CODE.includes(t.work) && t.status === 'in_progress' && { label: 'Ask for a code review', href: `/development?tab=reviews&task=${t._id}` },
+              user?.role === 'developer' && opensArea(user, 'bugs') && t.kind === 'bug' && { label: 'Bug report', href: `/development?tab=bugs&open=${t._id}` },
+            ]}
+          />
         </div>
       )}
     </li>
@@ -149,6 +156,8 @@ function Work() {
   const tasks = [...data.tasks].sort((a, b) => order[a.status] - order[b.status]);
   tasks.forEach((t) => places.current.has(t._id) || places.current.set(t._id, places.current.size));
   tasks.sort((a, b) => places.current.get(a._id) - places.current.get(b._id));
+  const [done, open] = [tasks.filter((t) => t.status === 'done'), tasks.filter((t) => t.status !== 'done')];
+  const row = (t) => <Task key={t._id} task={t} today={data.today} busy={busy} run={run} onTime={setLogging} marked={marked === t._id} />;
   const canLog = data.projects.length > 0 || tasks.some((t) => t.status !== 'done');
   const remove = async (l) => {
     if (await confirm({ title: 'Delete these hours?', body: `${l.taskTitle}, ${hoursText(l.hours)}` })) run(() => portalAPI.deleteTime(l._id), 'Deleted');
@@ -157,7 +166,17 @@ function Work() {
     <div className="space-y-6">
       {logging && <TimeForm log={logging} data={data} onClose={() => setLogging(null)} onSave={(form) => run(() => (logging._id ? portalAPI.updateTime(logging._id, form) : portalAPI.createTime(form)), 'Hours saved')} />}
       <Card title="Project tasks" description="Hand a task in when it is ready. Your project manager checks it." flush>
-        {tasks.length ? <ul className="divide-y divide-line border-t border-line">{tasks.map((t) => <Task key={t._id} task={t} today={data.today} busy={busy} run={run} onTime={setLogging} marked={marked === t._id} />)}</ul> : <Empty title="No tasks for you right now">Your project manager gives you tasks. They show up here.</Empty>}
+        {tasks.length ? (
+          <>
+            {open.length > 0 ? <ul className="divide-y divide-line border-t border-line">{open.map(row)}</ul> : <p className="px-5 py-6 text-ink-2">Everything is done. New tasks show up here.</p>}
+            {done.length > 0 && (
+              <details open={done.some((t) => t._id === wanted) || undefined} className="group border-t border-line">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-b-xl px-5 py-3.5 font-medium text-ink-2 transition-colors hover:bg-[#F8FAF9] hover:text-ink [&::-webkit-details-marker]:hidden"><ChevronDown size={16} strokeWidth={1.75} className="transition-transform group-open:rotate-180" aria-hidden="true" /> {plural(done.length, 'finished task')}</summary>
+                <ul className="divide-y divide-line border-t border-line">{done.map(row)}</ul>
+              </details>
+            )}
+          </>
+        ) : <Empty title="No tasks for you right now">Your project manager gives you tasks. They show up here.</Empty>}
       </Card>
       {data.projects.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2">

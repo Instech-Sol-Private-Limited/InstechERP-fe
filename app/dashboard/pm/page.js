@@ -219,7 +219,7 @@ export default function TeamAndTimePage() {
 
         {tab === 'time' && (
           <Card flush>
-            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+            <div className="filters border-b border-line p-4">
               {search}
               <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="input w-auto">
                 <option value="">Any status</option>

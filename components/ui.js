@@ -1,10 +1,12 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Inbox, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Banknote, CalendarDays, CheckCircle2, FileText, FolderOpen, Inbox, ListChecks, Mail, Search, SearchX, Users, X } from 'lucide-react';
 import { usePictures } from '../contexts/PicturesContext';
 import { useShell } from '../contexts/ShellContext';
 import { statusLabel, statusTone } from '../lib/people';
+import { sortRows } from '../lib/sorting';
 
 const cx = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -17,7 +19,7 @@ export function PageHeader({ title, description, actions, back }) {
     return (
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <p className="min-w-0 max-w-3xl flex-1 basis-72 text-ink-3 empty:hidden">{description}</p>
-        {actions && <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0">{actions}</div>}
+        {actions && <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:grow">{actions}</div>}
       </div>
     );
   }
@@ -125,14 +127,29 @@ export function Person({ name, detail }) {
   );
 }
 
-export const Empty = ({ title, children, action }) => (
-  <div className="px-6 py-12 text-center">
-    <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-tint text-brand" aria-hidden="true"><Inbox size={18} strokeWidth={1.75} /></span>
+// The picture of an empty list follows from its words. `icon` chooses another one.
+const EMPTY_ICONS = [
+  [/match|found|fits|this filter/i, SearchX],
+  [/waiting|waits|missing|runs out|nothing (to|is|for|open)|all (done|good|clear)/i, CheckCircle2],
+  [/email|message|mail/i, Mail],
+  [/payment|invoice|bill|expense|money|loan|salar|payslip|account|bank|tax|connects/i, Banknote],
+  [/leave|day|attendance|holiday|hours|time/i, CalendarDays],
+  [/people|person|employee|team|candidate|lead|client|nobody/i, Users],
+  [/task|step|review|bug|test|sprint/i, ListChecks],
+  [/project|milestone|release/i, FolderOpen],
+  [/document|template|polic|note|file/i, FileText],
+];
+export const Empty = ({ title, children, action, icon }) => {
+  const Icon = icon || EMPTY_ICONS.find(([words]) => words.test(title))?.[1] || Inbox;
+  return (
+  <div className="px-6 py-10 text-center">
+    <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-brand-tint text-brand" aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
     <p className="font-medium text-ink">{title}</p>
     {children && <p className="mx-auto mt-1 max-w-sm text-ink-3">{children}</p>}
     {action && <div className="mt-4 flex justify-center">{action}</div>}
   </div>
-);
+  );
+};
 
 export const LoadError = ({ what = 'this page', onRetry }) => (
   <div>
@@ -156,25 +173,54 @@ export const Loading = ({ rows = 4 }) => (
   </div>
 );
 
-// `columns`: { label, cell(row), right, wide }. The first column names the row; a `wide` one stays away on phones.
+// `columns`: { label, cell(row), right, wide }. The first column names the row; a `wide` one stays away on phones, a `full` one takes a row there.
 // With `onOpen` a click anywhere on a row opens it, and its name is a button for the keyboard.
-export function DataTable({ columns, rows, actions, onOpen, rowKey = (r) => r._id, empty, label }) {
+// A click on a heading sorts, a third one brings the first order back. `sortable={false}` is for lists whose order means something.
+const SORTED_ON_PHONES = 8;
+export function DataTable({ columns, rows, actions, onOpen, rowKey = (r) => r._id, empty, label, sortable = true }) {
+  const [sort, setSort] = useState(null); // { label, down }
+  const column = sort && columns.find((c) => c.label === sort.label);
+  const list = useMemo(() => (column ? sortRows(rows, column, sort.down) : rows), [rows, column, sort]);
   if (!rows.length) return empty || null;
+  const can = sortable && rows.length > 2;
+  // Numbers are asked for from the top, words from A.
+  const press = (c) => setSort((now) => (now?.label !== c.label ? { label: c.label, down: !!c.right } : now.down === !!c.right ? { ...now, down: !now.down } : null));
   return (
     <div className="overflow-x-auto rounded-b-xl">
+      {can && rows.length >= SORTED_ON_PHONES && (
+        <div className="flex items-center gap-2 border-b border-line px-5 py-2.5 md:hidden">
+          <select aria-label="Sort by" value={column ? sort.label : ''} onChange={(e) => { const c = columns.find((x) => x.label === e.target.value); setSort(c ? { label: c.label, down: !!c.right } : null); }} className="input flex-1">
+            <option value="">Sort by</option>
+            {columns.filter((c) => c.label).map((c) => <option key={c.label} value={c.label}>{c.label}</option>)}
+          </select>
+          {column && <IconButton icon={sort.down ? ArrowDown : ArrowUp} label="Turn the order around" onClick={() => setSort({ ...sort, down: !sort.down })} className="h-11 w-11" />}
+        </div>
+      )}
       <table className="data-table" aria-label={label}>
         <thead>
           <tr>
-            {columns.map((c) => <th key={c.label} scope="col" className={c.right ? 'right' : ''}>{c.label}</th>)}
+            {columns.map((c) => {
+              const on = column === c;
+              const Icon = !on ? ArrowUpDown : sort.down ? ArrowDown : ArrowUp;
+              return (
+                <th key={c.label} scope="col" aria-sort={on ? (sort.down ? 'descending' : 'ascending') : undefined} className={c.right ? 'right' : ''}>
+                  {can && c.label ? (
+                    <button type="button" title={`Sort by ${c.label.toLowerCase()}`} onClick={() => press(c)} className={cx('group/sort -mx-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium transition-colors hover:text-ink', on && 'text-ink', c.right && 'flex-row-reverse')}>
+                      {c.label}<Icon size={13} strokeWidth={2} aria-hidden="true" className={on ? 'text-brand' : 'opacity-0 transition-opacity group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60'} />
+                    </button>
+                  ) : c.label}
+                </th>
+              );
+            })}
             {actions && <th scope="col" className="actions"><span className="sr-only">Actions</span></th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {list.map((row) => (
             <tr key={rowKey(row)} className={onOpen ? 'cursor-pointer' : undefined} onClick={onOpen && ((e) => !e.target.closest('a, button, input, select, label, [role="dialog"]') && onOpen(row))}>
               {columns.map((c, i) => {
                 const value = onOpen && !i ? <button type="button" onClick={() => onOpen(row)} className="block w-full rounded-md text-left">{c.cell(row)}</button> : c.cell(row);
-                return <td key={c.label} data-label={c.label} className={cx(c.right && 'right', c.wide && 'wide', value === '—' && 'nothing')}>{value}</td>;
+                return <td key={c.label} data-label={c.label} className={cx(c.right && 'right', c.wide && 'wide', c.full && 'full', value === '—' && 'nothing')}>{value}</td>;
               })}
               {actions && <td className="actions"><span className="relative inline-flex items-center gap-1">{actions(row)}</span></td>}
             </tr>
@@ -209,14 +255,14 @@ export function Tabs({ items, value, onChange, label = 'Sections', className = '
 
 export function Segmented({ items, value, onChange, label }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-ink/[.06] p-[3px]">
+    <div role="group" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-lg bg-ink/[.06] p-[3px] [scrollbar-width:none] max-sm:shrink-0">
       {items.map(([id, text]) => (
         <button
           key={id}
           type="button"
           aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className={cx('h-10 whitespace-nowrap rounded-md px-3 text-[13px] font-medium sm:h-[34px] transition-colors', value === id ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink')}
+          className={cx('h-10 shrink-0 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors sm:h-[34px]', value === id ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink')}
         >
           {text}
         </button>

@@ -81,12 +81,22 @@ function useActiveHref(groups) {
 const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`min-w-[20px] rounded-md px-1 text-center text-[11px] font-semibold leading-5 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
 const sumOf = (group, waiting) => group.items.reduce((n, item) => n + (waiting[item.href] || 0), 0);
 
+// A long department shows its first pages, and whatever is open, waiting or a shortcut. The others are one click away.
+const LONG = 8;
+const SHORT = 6;
+function shortOf(items, activeHref, waiting, pins) {
+  if (items.length <= LONG) return items;
+  const short = items.filter((i, at) => at < SHORT || i.href === activeHref || waiting[i.href] > 0 || pins.includes(i.href));
+  return items.length - short.length < 2 ? items : short;
+}
+
 const sideRow = (active) => `flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${active ? 'bg-white/[.14] text-white' : 'text-white/75 hover:bg-white/[.07] hover:text-white'}`;
 
 // Every page has one place. A department opens under its name; the one with the open page is open from the start.
 function Side({ groups, group, activeHref, waiting, home, pins }) {
   const nav = useRef(null);
   const [open, setOpen] = useState(group?.title);
+  const [whole, setWhole] = useState({});
   useEffect(() => {
     setOpen(group?.title);
   }, [group?.title, activeHref]);
@@ -110,6 +120,8 @@ function Side({ groups, group, activeHref, waiting, home, pins }) {
           return <Link key={g.title} href={item.href} aria-current={item.href === activeHref ? 'page' : undefined} className={sideRow(item.href === activeHref)}>{icon}<span className="truncate">{g.name}</span>{count(waiting[item.href])}</Link>;
         }
         const shown = open === g.title;
+        const items = whole[g.title] ? g.items : shortOf(g.items, activeHref, waiting, pins);
+        const more = g.items.length - items.length;
         return (
           <div key={g.title} className="flex flex-col">
             <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : g.title)} className={sideRow(false)}>
@@ -120,7 +132,7 @@ function Side({ groups, group, activeHref, waiting, home, pins }) {
             </button>
             <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
               <ul className={`min-h-0 overflow-hidden ${shown ? '' : 'invisible'}`}>
-                {g.items.map((item) => (
+                {items.map((item) => (
                   <li key={item.href} className="py-px pl-[21px]">
                     <Link href={item.href} aria-current={item.href === activeHref ? 'page' : undefined} className={`flex h-[34px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors ${item.href === activeHref ? 'bg-white/[.14] text-white' : 'text-white/70 hover:bg-white/[.07] hover:text-white'}`}>
                       <span className="truncate">{item.tab}</span>
@@ -128,6 +140,11 @@ function Side({ groups, group, activeHref, waiting, home, pins }) {
                     </Link>
                   </li>
                 ))}
+                {(more > 0 || (whole[g.title] && g.items.length > LONG)) && (
+                  <li className="py-px pl-[21px]">
+                    <button type="button" onClick={() => setWhole((now) => ({ ...now, [g.title]: more > 0 }))} className="flex h-[34px] w-full items-center rounded-lg px-3 text-left text-[13px] font-medium text-brand-light transition-colors hover:bg-white/[.07]">{more > 0 ? `${more} more pages` : 'Show fewer'}</button>
+                  </li>
+                )}
               </ul>
             </div>
           </div>
@@ -199,7 +216,7 @@ function MobileMenu({ user, groups, activeHref, waiting, onSignOut, onClose }) {
 }
 
 // What people open most stays within reach of a thumb. The menu has the rest.
-const FIRST = ['Home', 'Approvals', 'Projects', 'Accounts', 'People and HR', 'Attendance and leave', 'BD', 'Development', 'My team', 'My account'];
+const FIRST = ['Home', 'Approvals', 'Company', 'Projects', 'Accounts', 'People and HR', 'Attendance and leave', 'BD', 'Development', 'My team', 'My account'];
 const FIRST_IN_PORTAL = ['Home', 'BD', 'Development', 'My account'];
 function BottomNav({ user, groups, group, waiting, onMenu }) {
   const items = (isPortalUser(user) ? FIRST_IN_PORTAL : FIRST).map((title) => groups.find((g) => g.title === title)).filter(Boolean).slice(0, 4);
@@ -311,7 +328,7 @@ function Shell({ children }) {
         {group?.items.length > 1 && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
         <main id="content" className="mx-auto max-w-[1440px] px-5 pb-28 pt-6 md:px-8 lg:pb-16">
           <ShellProvider value>
-            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && avatars.on && <HomeAvatar />}{children}</div></WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeAvatar user={user} avatars={avatars.on} />}{children}</div></WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
           </ShellProvider>
         </main>
       </div>
