@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { Plus } from 'lucide-react';
 import { requestsAPI } from '../../lib/api';
@@ -11,6 +12,9 @@ import RecordForm from '../RecordForm';
 import { Badge, Card, Empty, LoadError, Loading, PageHeader, Person, SearchInput, Segmented } from '../ui';
 import ReplyForm from './ReplyForm';
 import Thread from './Thread';
+
+// The template for what an employee asks for.
+const LETTERS = { employment_letter: 'employment-letter', experience_letter: 'experience-letter', salary_certificate: 'salary-certificate' };
 
 function PeopleField({ people, chosen, onChange }) {
   const [query, setQuery] = useState('');
@@ -113,6 +117,7 @@ export default function DeskPanel({ desk }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Status request={r} />
+                    {view === 'with_staff' && !r.own && LETTERS[r.topic] && r.employee && <Link href={`/documents?about=employee&record=${r.employee._id}&template=${LETTERS[r.topic]}`} className="btn-secondary btn-sm">Write it</Link>}
                     {view !== 'closed' && (r.own ? <span className="text-[13px] text-ink-3">Your own, someone else handles it</span> : (
                       <>
                         <button type="button" onClick={() => setOpen({ what: 'cancelled', request: r })} className="btn-quiet btn-sm">Close</button>

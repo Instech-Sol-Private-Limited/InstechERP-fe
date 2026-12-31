@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { Copy } from 'lucide-react';
 import { EMPLOYMENT_TYPES, nameIn } from '../../lib/hr';
@@ -67,6 +68,7 @@ export default function EmployeeProfile({ employee: e, salary, canManage, onEdit
       footer={canManage && (
         <>
           <button type="button" onClick={onDelete} className="btn-quiet -ml-3 mr-auto px-3 text-bad hover:text-bad">Delete</button>
+          <Link href={`/documents?about=employee&record=${e._id}`} className="btn-secondary">Write a letter</Link>
           {!account?.isStaff && !account?.waiting && <button type="button" onClick={onAccess} className="btn-secondary">Sign-in access</button>}
           <button type="button" data-autofocus onClick={onEdit} className="btn-primary">Edit</button>
         </>
