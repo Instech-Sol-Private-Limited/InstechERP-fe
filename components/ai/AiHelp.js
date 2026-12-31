@@ -11,8 +11,9 @@ const CHANGES = [['improve', 'Improve it'], ['shorter', 'Make it shorter'], ['fo
 
 // Writes, changes or checks a text. Nothing changes until somebody presses "Use it". `text` is what is there now and `original`
 // the message that is being answered; both can be functions. `onUse(text, draft)` puts the draft in and returns how to undo that,
-// or nothing when it did not work.
-export default function AiHelp({ feature, text = '', original = '', document: documentId, max, checks = null, chosen = null, blocked, onUse, className = 'mt-1.5' }) {
+// or nothing when it did not work. `form` says what else is filled in; then the wish can stay empty. With `corner` the closed
+// button sits next to the label of the field.
+export default function AiHelp({ feature, text = '', original = '', document: documentId, max, checks = null, chosen = null, blocked, onUse, form = '', corner = false, className = 'mt-1.5' }) {
   const ai = useAi();
   const [open, setOpen] = useState(false);
   const [wish, setWish] = useState('');
@@ -22,7 +23,7 @@ export default function AiHelp({ feature, text = '', original = '', document: do
   const [undo, setUndo] = useState(null);
   if (!ai?.[feature]) return null;
   const now = (v, asking) => String((typeof v === 'function' ? v(asking) : v) || '').trim();
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className={`btn-quiet btn-sm -ml-2 text-brand ${className}`}><Sparkles size={15} strokeWidth={1.75} /> AI help</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className={`btn-quiet btn-sm text-brand ${corner ? 'absolute -right-2 -top-2 !h-8 !px-2' : `-ml-2 ${className}`}`}><Sparkles size={15} strokeWidth={1.75} /> AI help</button>;
 
   // "Try again" starts from the same text as before.
   const ask = async (action, again) => {
@@ -30,7 +31,7 @@ export default function AiHelp({ feature, text = '', original = '', document: do
     setFailure('');
     setUndo(null);
     const writes = ['write', 'answer'].includes(action);
-    const given = again || (writes ? { original: now(original), wish } : { text: now(action === 'check' ? checks : text, true) });
+    const given = again || (writes ? { original: now(original), wish, form: now(form) } : { text: now(action === 'check' ? checks : text, true) });
     try {
       const { text: result, use } = (await aiAPI.help({ feature, action, document: documentId, ...given })).data.data;
       setAnswer({ id: use, text: result, action, given });
@@ -48,6 +49,7 @@ export default function AiHelp({ feature, text = '', original = '', document: do
   };
   const answers = !!now(original);
   const written = !!now(text);
+  const known = !!now(form);
   const tooLong = answer && answer.action !== 'check' && max && answer.text.length > max;
   const chip = 'h-8 rounded-md border border-line-2 bg-surface px-2.5 text-[13px] hover:border-ink-3 disabled:opacity-60';
   return (
@@ -74,8 +76,8 @@ export default function AiHelp({ feature, text = '', original = '', document: do
           {chosen && <p className="line-clamp-2 text-[13px] text-ink-2">Selected: “{chosen}”</p>}
           {!chosen && (
             <div className="flex flex-col gap-2">
-              <textarea aria-label="What the AI should write" rows={2} maxLength={2000} placeholder={answers ? 'What do you want to answer? You can leave this empty' : 'What should it write? For example: ask for the missing invoice, by Friday'} value={wish} onChange={(e) => setWish(e.target.value)} className="input min-h-[64px]" />
-              <button type="button" disabled={!!busy || (!answers && !wish.trim())} onClick={() => ask(answers ? 'answer' : 'write')} className="btn-primary btn-sm self-start">{['write', 'answer'].includes(busy) ? 'Writing…' : answers ? 'Write an answer' : 'Write it'}</button>
+              <textarea aria-label="What the AI should write" rows={2} maxLength={2000} placeholder={answers ? 'What do you want to answer? You can leave this empty' : known ? 'What should it say? Leave this empty to use what is in the form' : 'What should it write? For example: ask for the missing invoice, by Friday'} value={wish} onChange={(e) => setWish(e.target.value)} className="input min-h-[64px]" />
+              <button type="button" disabled={!!busy || (!answers && !known && !wish.trim())} onClick={() => ask(answers ? 'answer' : 'write')} className="btn-primary btn-sm self-start">{['write', 'answer'].includes(busy) ? 'Writing…' : answers ? 'Write an answer' : 'Write it'}</button>
             </div>
           )}
           {(written || checks) && (

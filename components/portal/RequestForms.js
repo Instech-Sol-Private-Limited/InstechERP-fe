@@ -55,7 +55,7 @@ export function SalaryQuestionForm({ month, onClose, onDone }) {
       sections={[{ fields: [
         { name: 'month', label: 'Salary of', type: 'month', required: true, max: thisMonth() },
         { name: 'topic', label: 'What is wrong', options: PAY_TOPICS },
-        { name: 'details', label: 'Describe it', type: 'textarea', required: true, wide: true, maxLength: 1000, rows: 5, placeholder: 'Which days or amounts, and what you expected' },
+        { name: 'details', label: 'Describe it', type: 'textarea', required: true, wide: true, maxLength: 1000, rows: 5, placeholder: 'Which days or amounts, and what you expected', ai: false },
         linkField('Proof'),
       ] }]}
     />

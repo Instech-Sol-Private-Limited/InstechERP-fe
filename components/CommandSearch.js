@@ -2,8 +2,10 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FolderOpen, ListTodo, Search, Users } from 'lucide-react';
+import { FolderOpen, ListTodo, Search, Sparkles, Users } from 'lucide-react';
+import { useAi } from '../hooks/useAi';
 import { actionsFor } from '../lib/actions';
+import { openAskAi } from '../lib/ai';
 import { employeesAPI, portalAPI, projectsAPI } from '../lib/api';
 import { recentPages } from '../lib/recent';
 import { canManageProjects, isPortalUser } from '../lib/roles';
@@ -42,6 +44,7 @@ const ALSO = {
   '/dashboard/settings': 'exchange rate dollar approval steps',
   '/portal?tab=account': 'password picture photo address phone emergency salary designation profile',
   '/dashboard/automations': 'workflow reminders',
+  '/dashboard/ai': 'claude artificial intelligence cost price usage limit key',
 };
 
 export default function CommandSearch({ user, groups, onClose }) {
@@ -50,6 +53,7 @@ export default function CommandSearch({ user, groups, onClose }) {
   const [active, setActive] = useState(0);
   const [records, setRecords] = useState([]);
   const ref = useDialog(onClose);
+  const ai = useAi();
 
   useEffect(() => {
     let current = true;
@@ -82,11 +86,12 @@ export default function CommandSearch({ user, groups, onClose }) {
     .filter((r) => words.every((w) => `${r.label} ${r.detail} ${ALSO[r.href] || ''}`.toLowerCase().includes(w)))
     .sort((a, b) => b.label.toLowerCase().startsWith(words[0]) - a.label.toLowerCase().startsWith(words[0]));
   const sections = words.length
-    ? [['Pages', match(pages).slice(0, 8)], ['Projects, tasks and people', match(records).slice(0, 12)], ['Add something', match(actions)]]
+    ? [['Pages', match(pages).slice(0, 8)], ['Projects, tasks and people', match(records).slice(0, 12)], ['Add something', match(actions)], ...(ai?.ask ? [['Ask AI', [{ label: query.trim(), detail: 'Page', icon: Sparkles, question: query.trim() }]]] : [])]
     : [['Opened lately', recent], ['Pages', pages], ['Add something', actions]];
   const results = sections.flatMap(([title, list]) => list.map((r, i) => ({ ...r, heading: i ? null : title })));
   const open = (item) => {
     onClose();
+    if (item.question) { setTimeout(() => openAskAi({ question: item.question }), 0); return; }
     router.push(item.href);
   };
   const onKeyDown = (e) => {
@@ -113,7 +118,7 @@ export default function CommandSearch({ user, groups, onClose }) {
             aria-controls="results"
             aria-activedescendant={results[active] ? `result-${active}` : undefined}
             aria-label="Search pages, projects and people"
-            placeholder="Search pages, projects and people"
+            placeholder={ai?.ask ? 'Search, or ask a question' : 'Search pages, projects and people'}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

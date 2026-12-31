@@ -24,7 +24,7 @@ function ChartTip({ active, payload, label, format }) {
 }
 
 // `series`: [{ key, name, color, stack }]. `extra` adds columns to the table only.
-export function MonthlyBars({ data, series, format, axis, height = 280, extra = [], label }) {
+export function MonthlyBars({ data, series, format, axis, height = 280, extra = [], label, first = 'Month' }) {
   const [asTable, setAsTable] = useState(false);
   return (
     <div>
@@ -37,7 +37,7 @@ export function MonthlyBars({ data, series, format, axis, height = 280, extra = 
         <button type="button" onClick={() => setAsTable((v) => !v)} className="link text-[13px]">{asTable ? 'Show chart' : 'Show as table'}</button>
       </div>
       {asTable ? (
-        <DataTable label={label} rowKey={(r) => r.name} rows={data} columns={[{ label: 'Month', cell: (r) => r.name }, ...[...series, ...extra].map((s) => ({ label: s.name, right: true, cell: (r) => format(r[s.key]) }))]} />
+        <DataTable label={label} rowKey={(r) => r.name} rows={data} columns={[{ label: first, cell: (r) => r.name }, ...[...series, ...extra].map((s) => ({ label: s.name, right: true, cell: (r) => format(r[s.key]) }))]} />
       ) : (
         <div role="img" aria-label={label}>
           <ResponsiveContainer width="100%" height={height}>

@@ -1,10 +1,10 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Plus, X } from 'lucide-react';
+import { Plus, Sparkles, X } from 'lucide-react';
 import { deliveryAPI, leadsAPI } from '../../../../lib/api';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useRecords } from '../../../../hooks/useRecords';
@@ -14,7 +14,9 @@ import { projectLink, toLines, toLinks } from '../../../../lib/delivery';
 import { errorText } from '../../../../lib/people';
 import { PLATFORMS, PRIORITIES, PROJECT_TYPES } from '../../../../lib/projects';
 import { canManageProjects } from '../../../../lib/roles';
+import FillForm, { canFill } from '../../../../components/ai/FillForm';
 import { FieldGrid } from '../../../../components/RecordForm';
+import { useAi } from '../../../../hooks/useAi';
 import { Card, IconButton, LoadError, PageHeader, PageLoading } from '../../../../components/ui';
 
 const cents = (n) => Math.round(n * 100) / 100;
@@ -78,6 +80,8 @@ function Sheet({ data }) {
   const { lead, managers, people, plans, fees, today } = data;
   const manages = canManageProjects(user);
   const [saving, setSaving] = useState(false);
+  const ai = useAi();
+  const [filling, setFilling] = useState(false);
   const [form, setForm] = useState({
     name: '', clientName: lead?.clientName || '', clientEmail: '', platform: !lead || lead.source === 'proposal' || lead.source === 'invite' ? 'upwork' : '', type: 'fixed', price: lead?.value || '', value: lead?.value || '', currency: lead?.currency || 'USD', serviceFeePercent: '10', taxPercent: '0',
     startDate: today, deadline: '', priority: 'medium', manager: managers.length === 1 ? managers[0]._id : '', bd: '', source: 'returning', tags: '',
@@ -121,13 +125,17 @@ function Sheet({ data }) {
       setSaving(false);
     }
   };
-  const grid = (fields) => <FieldGrid form={form} set={set} fields={fields} />;
+  // Every field on the page, for the AI that reads a job post or a chat into them.
+  const shown = useRef([]);
+  shown.current = [];
+  const grid = (fields) => { shown.current.push(...fields.filter(Boolean)); return <FieldGrid form={form} set={set} fields={fields} />; };
   const back = lead ? { href: `/bd?tab=leads&open=${lead._id}`, label: lead.clientName } : { href: '/delivery?tab=projects', label: 'Projects' };
   const hourly = form.type === 'hourly';
   const gaps = missing(form);
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={lead ? `Hand over ${lead.clientName}` : manages ? 'New project' : 'Hand over a project'} description="The project manager starts from what you write here, and you both follow the same project" back={back} />
+      <PageHeader title={lead ? `Hand over ${lead.clientName}` : manages ? 'New project' : 'Hand over a project'} description="The project manager starts from what you write here, and you both follow the same project" back={back} actions={ai?.fill && !filling && <button type="button" onClick={() => setFilling(true)} className="btn-secondary"><Sparkles size={16} strokeWidth={1.75} className="text-brand" /> Fill in from a text</button>} />
+      {filling && <div className="mb-6"><FillForm title="New project for a client" fields={() => canFill(shown.current)} form={form} set={set} onClose={() => setFilling(false)} /></div>}
       <form onSubmit={submit} className="space-y-6">
         <Card title="Project">
           {grid([

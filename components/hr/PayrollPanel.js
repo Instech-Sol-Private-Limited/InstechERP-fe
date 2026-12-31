@@ -178,7 +178,7 @@ export default function PayrollPanel() {
                 { name: 'status', label: 'Status', options: [['draft', 'Draft'], ['pending', 'Pending'], ['paid', 'Paid'], ['hold', 'On hold']] },
                 { name: 'paidDate', label: 'Paid on', type: 'date', optional: true },
                 { name: 'paymentMethod', label: 'Payment method' },
-                { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 500 },
+                { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 500, ai: false },
               ],
             },
           ]}
