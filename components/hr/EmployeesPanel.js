@@ -20,7 +20,7 @@ import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHead
 
 const blank = {
   employeeName: '', contactNumber: '', email: '', cnic: '', designationRef: '', department: '', supervisor: '', manager: '', workLocation: '', dateOfJoining: '',
-  deviceUserId: '', worksRemotely: false, bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', employmentType: 'full_time', notes: '',
+  deviceUserId: '', worksRemotely: false, bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', employmentType: 'full_time', notes: '', address: '', birthday: '', emergencyName: '', emergencyPhone: '',
 };
 
 export default function EmployeesPanel() {
@@ -149,6 +149,10 @@ export default function EmployeesPanel() {
                 { name: 'contactNumber', label: 'Phone', type: 'tel', optional: true },
                 { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : 'They sign in with it. Their login is made as soon as you add them' },
                 { name: 'cnic', label: 'CNIC', optional: true },
+                { name: 'birthday', label: 'Birthday', type: 'date', optional: true },
+                { name: 'address', label: 'Home address', wide: true, optional: true, maxLength: 300 },
+                { name: 'emergencyName', label: 'Emergency contact', optional: true, maxLength: 90, hint: 'They can fill these in under My account' },
+                { name: 'emergencyPhone', label: 'Emergency phone', type: 'tel', optional: true, maxLength: 40 },
                 { name: 'deviceUserId', label: 'Attendance device ID', optional: true, hint: 'The person ID on the fingerprint device' },
                 { name: 'worksRemotely', wide: true, render: (form, set) => <label className="flex items-center gap-2.5"><input type="checkbox" checked={!!form.worksRemotely} onChange={(e) => set({ worksRemotely: e.target.checked })} /> Works remotely, and can check in from the portal anywhere</label> },
               ],

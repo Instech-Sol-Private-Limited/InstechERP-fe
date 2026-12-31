@@ -83,7 +83,7 @@ export default function DashboardPage() {
         actions={canManageProjects(user) && <Link href="/dashboard/projects/new" className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New project</Link>}
       />
       <div className="space-y-6">
-        <WaitingStrip />
+        <WaitingStrip except={waiting.length ? '/dashboard/approvals' : undefined} />
         <Stats>
           <Stat label="Net earned" value={money.show(stats.netEarnedUSD, 'USD', { round: true })} note="After platform fees, all time" />
           <Stat label={showSalaries ? 'Spent, with payroll' : 'Spent on expenses'} value={money.show((stats.totalExpensesUSD || 0) + (stats.totalPayrollUSD || 0), 'USD', { round: true })} note={`${(stats.expenseRatio || 0).toFixed(0)}% of what was earned`} />

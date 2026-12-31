@@ -25,7 +25,7 @@ function Paper({ invoice: i, company = {} }) {
           <p className="whitespace-pre-line break-words text-ink-2">{[company.address, company.email, company.phone, company.taxNumber && `Tax number: ${company.taxNumber}`].filter(Boolean).join('\n')}</p>
         </div>
         <div className="sm:text-right">
-          <p className="font-display text-2xl">{i.status === 'void' ? 'Void invoice' : 'Invoice'}</p>
+          <p className="text-2xl">{i.status === 'void' ? 'Void invoice' : 'Invoice'}</p>
           <p className="font-medium">{i.number || 'Draft, no number yet'}</p>
         </div>
       </header>
