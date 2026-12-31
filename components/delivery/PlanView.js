@@ -37,7 +37,7 @@ export default function PlanView(props) {
     const own = tasks.filter((t) => t.milestone === m._id);
     const before = m.startOn ? `Starts ${dayText(m.startOn)}, due ` : '';
     const moved = m.planned && m.planned !== m.due ? `, first planned for ${dayText(m.planned)}` : '';
-    return `${before}${dayText(m.due)}${moved}${own.length ? `. ${own.filter((t) => t.status === 'done').length} of ${own.length} tasks done` : ''}${m.blocker ? `. Held up: ${m.blocker}` : ''}${m.note ? `. ${m.note}` : ''}`;
+    return `${before}${dayText(m.due)}${moved}${own.length ? `. ${own.filter((t) => t.status === 'done').length} of ${own.length} tasks done` : ''}${m.blocker ? `. Held up: ${m.blocker}` : ''}${m.revisedOn ? `. Client revision ${dayText(m.revisedOn)}` : ''}${m.note ? `. ${m.note}` : ''}`;
   };
   return (
     <>
@@ -60,10 +60,9 @@ export default function PlanView(props) {
           badge={(m) => !m.doneOn && data.paymentWaits?.includes(m._id) && <Badge tone="info">Payment waits</Badge>}
           tick="Reached"
           doneText="Reached"
-          blank={{ title: '', startOn: '', due: '', revisedOn: '', blocker: '', note: '' }}
+          blank={{ title: '', startOn: '', due: '', blocker: '', note: '' }}
           fields={[{ name: 'title', label: 'Milestone', required: true, wide: true, maxLength: 200 }, { name: 'due', label: 'Date', type: 'date', required: true, hint: plan.agreedOn ? 'The first date stays on record' : undefined },
             { name: 'startOn', label: 'Work starts', type: 'date', optional: true },
-            { name: 'revisedOn', label: 'Last revision by the client', type: 'date', optional: true },
             { name: 'blocker', label: 'What holds it up', wide: true, optional: true, maxLength: 300, placeholder: 'Waiting for the client\'s texts', hint: 'BD sees this, so they can ask the client' },
             { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 500 }]}
           detail={progress}

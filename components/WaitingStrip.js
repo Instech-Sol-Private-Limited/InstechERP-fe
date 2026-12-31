@@ -8,6 +8,7 @@ import { plural } from '../lib/people';
 const KINDS = [
   ['/bd?tab=today', (n) => `${plural(n, 'thing')} to do in BD`],
   ['/accounts?tab=clients', (n) => `${plural(n, 'client payment')} to confirm`],
+  ['/accounts?tab=connects', (n) => `${plural(n, 'connects purchase')} to log`],
   ['/dashboard/approvals', (n) => `${n} to approve`],
   ['/tasks', (n) => plural(n, 'task')],
   ['/portal?tab=requests', (n) => `${plural(n, 'question')} for you`],

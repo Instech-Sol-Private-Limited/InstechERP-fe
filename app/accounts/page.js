@@ -11,6 +11,7 @@ import OverviewPanel from '../../components/accounts/OverviewPanel';
 import SettingsPanel from '../../components/accounts/SettingsPanel';
 import SettlementsPanel from '../../components/accounts/SettlementsPanel';
 import TaxesPanel from '../../components/accounts/TaxesPanel';
+import ConnectsPanel from '../../components/bd/ConnectsPanel';
 import IncentivesPanel from '../../components/bd/IncentivesPanel';
 import PaymentsPanel from '../../components/bd/PaymentsPanel';
 import DeskPanel from '../../components/requests/DeskPanel';
@@ -19,6 +20,7 @@ const PANELS = {
   overview: OverviewPanel,
   invoices: InvoicesPanel,
   clients: PaymentsPanel,
+  connects: ConnectsPanel,
   incentives: IncentivesPanel,
   bills: BillsPanel,
   bank: BankPanel,

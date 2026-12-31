@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Pencil, Trash2 } from 'lucide-react';
 import { leadsAPI } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { ALL_SOURCES, LEAD_STATUSES, LEAD_TONES, LOST, MONEY_UNITS, OPEN_STATUSES, handoverLink, inDays, isOpen } from '../../lib/bd';
 import { formatMoney } from '../../lib/currency';
 import { dayText, projectLink } from '../../lib/delivery';
@@ -12,12 +13,14 @@ import { labelOf } from '../../lib/projects';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Card, Empty, IconButton, PageHeader } from '../ui';
+import NoteForm from '../delivery/NoteForm';
 import LeadForm from './LeadForm';
 
 const Fact = ({ label, children }) => (children ? <div className="min-w-0"><dt className="text-[13px] text-ink-3">{label}</dt><dd className="mt-0.5 break-words">{children}</dd></div> : null);
 const Out = ({ href, children }) => (href ? <a href={href} target="_blank" rel="noopener noreferrer" className="link">{children}</a> : null);
 
 export default function LeadView({ lead, data, busy, run }) {
+  const { user } = useAuth();
   const router = useRouter();
   const confirm = useConfirm();
   const [form, setForm] = useState(null);
@@ -31,6 +34,7 @@ export default function LeadView({ lead, data, busy, run }) {
   return (
     <>
       {form === 'edit' && <LeadForm lead={lead} data={data} onClose={close} onSave={(f) => run(() => leadsAPI.update(lead._id, f), 'Saved')} />}
+      {form === 'ask' && <NoteForm from={{ side: data.manages ? 'bd_manager' : 'bd' }} about={{ lead }} run={run} onClose={close} />}
       {form === 'link' && (
         <RecordForm
           title={`Which project is ${lead.clientName}'s?`}
@@ -93,6 +97,7 @@ export default function LeadView({ lead, data, busy, run }) {
         actions={(
           <>
             {data.manages && !lead.project && <IconButton icon={Trash2} label="Delete" disabled={busy} onClick={remove} />}
+            {!lead.project && (!data.manages || lead.bd?._id !== user?._id) && <button type="button" onClick={() => setForm('ask')} className="btn-quiet">{data.manages ? `Write to ${lead.bd?.name || 'the BD'}` : 'Ask the BD Manager'}</button>}
             <IconButton icon={Pencil} label="Edit" onClick={() => setForm('edit')} />
             {open && <button type="button" onClick={() => setForm('dead')} className="btn-secondary">Dead</button>}
             {open && <button type="button" onClick={() => setForm('won')} className="btn-secondary">Won</button>}
