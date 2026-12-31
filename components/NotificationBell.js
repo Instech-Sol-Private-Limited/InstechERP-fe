@@ -64,13 +64,13 @@ export default function NotificationBell({ user }) {
           setOpen(!open);
           if (!open) load();
         }}
-        className="btn-icon relative h-10 w-10"
+        className="relative flex h-11 w-11 items-center justify-center rounded-lg bg-white/15 transition-colors hover:bg-white/25"
       >
-        <Bell size={16} strokeWidth={1.5} />
-        {data.unread > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 min-w-[18px] rounded-md bg-brand px-1 text-center text-[11px] font-medium leading-[18px] text-white">{data.unread > 99 ? '99+' : data.unread}</span>}
+        <Bell size={18} strokeWidth={1.75} />
+        {data.unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-[20px] rounded-md bg-white px-1 text-center text-[12px] font-semibold leading-5 text-ink">{data.unread > 99 ? '99+' : data.unread}</span>}
       </button>
       {open && (
-        <section aria-label="Notifications" className="fixed inset-x-4 top-16 z-40 overflow-hidden rounded-xl border border-line bg-surface shadow-float animate-rise sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96">
+        <section aria-label="Notifications" className="menu fixed inset-x-4 top-[72px] overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-[52px] sm:w-96">
           <div className="flex h-12 items-center justify-between border-b border-line px-4">
             <h2 className="text-base">Notifications</h2>
             {data.unread > 0 && <button type="button" onClick={() => read()} className="link text-[13px]">Mark all as read</button>}
@@ -79,8 +79,8 @@ export default function NotificationBell({ user }) {
             <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto">
               {data.items.map((n) => (
                 <li key={n._id}>
-                  <button type="button" onClick={() => choose(n)} className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-canvas focus-visible:ring-inset">
-                    <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-[2px] ${n.readAt ? 'bg-transparent' : 'bg-brand-bright'}`} />
+                  <button type="button" onClick={() => choose(n)} className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-canvas">
+                    <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-[3px] ${n.readAt ? 'bg-transparent' : 'bg-brand-bright'}`} />
                     <span className="min-w-0">
                       <span className={`block break-words ${n.readAt ? '' : 'font-medium'}`}>{n.title}{!n.readAt && <span className="sr-only"> (new)</span>}</span>
                       {n.message && <span className="mt-0.5 block whitespace-pre-wrap break-words text-[13px] text-ink-2">{n.message}</span>}

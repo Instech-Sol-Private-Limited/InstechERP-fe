@@ -36,7 +36,8 @@ const ALSO = {
   '/dashboard/pm': 'hours time logs assignments',
   '/dashboard/superadmin': 'logins passwords roles',
   '/dashboard/designations': 'roles access permissions',
-  '/dashboard/settings': 'password exchange rate dollar approval steps',
+  '/dashboard/settings': 'exchange rate dollar approval steps',
+  '/portal?tab=account': 'password picture photo address phone emergency salary designation profile',
   '/portal?tab=account': 'password',
   '/dashboard/automations': 'workflow reminders',
 };

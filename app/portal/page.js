@@ -14,7 +14,7 @@ import { RequestStatus, Steps } from '../../components/approvals';
 import ExpenseRequests from '../../components/ExpenseRequests';
 import { Review } from '../../components/performance';
 import MonthPicker from '../../components/MonthPicker';
-import PasswordForm from '../../components/PasswordForm';
+import MyAccount from '../../components/account/MyAccount';
 import RecordForm from '../../components/RecordForm';
 import TimesheetTable from '../../components/TimesheetTable';
 import MyPolicies from '../../components/hr/MyPolicies';
@@ -45,25 +45,25 @@ function TodayCard({ overview, onChange }) {
   const canIn = !row && !overview.usesDevice;
   const canOut = row?.checkIn && !row.checkOut && !overview.usesDevice;
   return (
-    <section className="rounded-xl bg-ink p-5 text-paper md:p-6">
+    <section className="border-b border-line pb-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg text-paper">{formatDay(overview.today)}</h2>
-          {overview.shift && <p className="mt-0.5 text-paper/70">{overview.shift.name} shift, {shiftHours(overview.shift)}, {shiftDays(overview.shift)}</p>}
+          <h2 className="text-[18px] leading-6">Today</h2>
+          {overview.shift && <p className="mt-0.5 text-ink-3">{overview.shift.name} shift, {shiftHours(overview.shift)}, {shiftDays(overview.shift)}</p>}
         </div>
         {row && <StatusBadge status={row.status} />}
       </div>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
         <dl className="flex gap-10">
-          <div><dt className="text-[13px] text-paper/70">Checked in</dt><dd className="mt-1 text-2xl font-medium">{formatTime(row?.checkIn)}</dd></div>
-          <div><dt className="text-[13px] text-paper/70">Checked out</dt><dd className="mt-1 text-2xl font-medium">{formatTime(row?.checkOut)}</dd></div>
+          <div><dt className="text-[13px] text-ink-3">Checked in</dt><dd className="mt-0.5 text-[30px] font-medium leading-10 tracking-[-.03em]">{formatTime(row?.checkIn)}</dd></div>
+          <div><dt className="text-[13px] text-ink-3">Checked out</dt><dd className="mt-0.5 text-[30px] font-medium leading-10 tracking-[-.03em]">{formatTime(row?.checkOut)}</dd></div>
         </dl>
-        {canIn && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn h-12 w-full bg-brand-light px-6 text-base text-ink hover:bg-paper focus-visible:ring-offset-ink sm:w-auto"><LogIn size={18} strokeWidth={1.5} /> Check in</button>}
-        {canOut && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkOut, 'Checked out')} className="btn h-12 w-full bg-paper px-6 text-base text-ink hover:bg-white focus-visible:ring-offset-ink sm:w-auto"><LogOut size={18} strokeWidth={1.5} /> Check out</button>}
+        {canIn && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn h-12 w-full bg-dept px-6 text-base text-white hover:bg-ink sm:w-auto"><LogIn size={18} strokeWidth={1.5} /> Check in</button>}
+        {canOut && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkOut, 'Checked out')} className="btn h-12 w-full bg-dept px-6 text-base text-white hover:bg-ink sm:w-auto"><LogOut size={18} strokeWidth={1.5} /> Check out</button>}
       </div>
-      {row?.status === 'late' && row.lateMinutes > 0 && <p className="mt-4 text-paper/70">You checked in {formatMinutes(row.lateMinutes)} after your shift started.</p>}
-      {overview.needsLocation && (canIn || canOut) && <p className="mt-4 text-[13px] text-paper/70">You need to be at the office. Your browser asks for your location, which is checked and not saved.</p>}
-      {overview.usesDevice && <p className="mt-4 text-[13px] text-paper/70">Your times come from the attendance device. Checked out shows your latest scan.</p>}
+      {row?.status === 'late' && row.lateMinutes > 0 && <p className="mt-4 text-ink-3">You checked in {formatMinutes(row.lateMinutes)} after your shift started.</p>}
+      {overview.needsLocation && (canIn || canOut) && <p className="mt-4 text-[13px] text-ink-3">You need to be at the office. Your browser asks for your location, which is checked and not saved.</p>}
+      {overview.usesDevice && <p className="mt-4 text-[13px] text-ink-3">Your times come from the attendance device. Checked out shows your latest scan.</p>}
     </section>
   );
 }
@@ -93,16 +93,6 @@ function UnreadPolicies() {
 }
 
 function Overview({ overview, reload }) {
-  const p = overview.profile || {};
-  const details = [
-    ['Designation', p.designation],
-    ['Department', p.department],
-    ['Manager', p.manager?.name || p.supervisor],
-    ['Work location', p.workLocation],
-    ['Joined', p.dateOfJoining && formatDay(p.dateOfJoining)],
-    ['Email', p.email],
-    ['Phone', p.contactNumber],
-  ];
   return (
     <div className="space-y-6">
       <TodayCard overview={overview} onChange={reload} />
@@ -116,11 +106,6 @@ function Overview({ overview, reload }) {
         <Stat label="Projects you are on" value={overview.activeAssignments} href="/portal?tab=work" className="col-span-2 lg:col-span-1" />
       </Stats>
       <Performance />
-      <Card title="My details" action={<Link href="/portal?tab=requests" className="btn-quiet btn-sm">Ask HR to change something</Link>}>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[13px] text-ink-3">{label}</dt><dd className="break-words font-medium">{value || '—'}</dd></div>)}
-        </dl>
-      </Card>
     </div>
   );
 }
@@ -280,10 +265,13 @@ export default function EmployeePortalPage() {
       setFailed(true);
     }
   }, []);
+  // The account loads its own details, also for a login without an employee record.
+  const needed = tab !== 'account';
   useEffect(() => {
-    load();
-  }, [load]);
+    if (needed) load();
+  }, [needed, load]);
 
+  if (tab === 'account') return <><PageHeader title={TITLES.account} /><MyAccount /></>;
   if (failed && !overview) return <LoadError what="your portal" onRetry={load} />;
   if (!overview) return <PageLoading />;
   const actions = {
@@ -309,7 +297,6 @@ export default function EmployeePortalPage() {
       {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}
       {tab === 'work' && <MyWork />}
       {tab === 'policies' && <MyPolicies />}
-      {tab === 'account' && <div className="max-w-md"><PasswordForm /></div>}
     </>
   );
 }

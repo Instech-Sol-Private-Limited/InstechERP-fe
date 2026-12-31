@@ -3,23 +3,24 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, Home, Inbox, ListChecks, LogOut, Mail, Menu, Search, X } from 'lucide-react';
+import { LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { WaitingProvider } from '../contexts/WaitingContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
-import Brand from './Brand';
+import { PicturesProvider } from '../contexts/PicturesContext';
+import { ShellProvider } from '../contexts/ShellContext';
+import Brand, { Mark } from './Brand';
 import ChoosePassword from './ChoosePassword';
 import { approvalsAPI, bdAPI, mailAPI, requestsAPI, tasksAPI } from '../lib/api';
+import { formatDay, localToday } from '../lib/people';
 import { rememberPage } from '../lib/recent';
 import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
 import CommandSearch from './CommandSearch';
-import CurrencyViewToggle from './CurrencyViewToggle';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
 import NewMenu from './NewMenu';
 import NotificationBell from './NotificationBell';
+import ProfileMenu from './ProfileMenu';
 import { useDialog } from './useDialog';
-
-const SEES_MONEY = ['superadmin', 'operations_manager', 'admin', 'hr', 'accountant'];
 
 // How much waits for this person, by menu item. Checked again on every page and after each answer.
 function useWaiting(user, pathname) {
@@ -71,135 +72,123 @@ function useActiveHref(groups) {
   return (sections.find((i) => /tab=(overview|dashboard|today)$/.test(i.href)) || sections[0])?.href;
 }
 
-const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`rounded-md bg-brand-light px-1.5 text-xs font-medium leading-5 text-ink ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
+const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`min-w-[20px] rounded-md px-1 text-center text-[12px] font-semibold leading-5 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
+const sumOf = (group, waiting) => group.items.reduce((n, item) => n + (waiting[item.href] || 0), 0);
 
-function NavLink({ item, active, count, nested, onNavigate }) {
-  const { href, label, icon: Icon } = item;
-  return (
-    <li>
-      <Link
-        href={href}
-        onClick={onNavigate}
-        aria-current={active ? 'page' : undefined}
-        className={`flex h-10 items-center gap-3 rounded-lg px-3 transition-colors focus-visible:ring-offset-ink lg:h-9 ${active ? 'bg-white/10 font-medium text-paper' : 'text-paper/70 hover:bg-white/5 hover:text-paper'}`}
-      >
-        {!nested && <Icon size={16} strokeWidth={1.5} className="shrink-0" />}
-        <span className="truncate">{label}</span>
-        <Waiting count={count} className="ml-auto" />
-        {active && !(count > 0) && <span className="ml-auto h-2 w-2 shrink-0 rounded-[2px] bg-brand-bright" aria-hidden="true" />}
-      </Link>
-    </li>
-  );
-}
-
-// More links than this do not fit on a laptop, so the departments fold up.
-const FITS = 15;
-
-function NavLinks({ groups, activeHref, waiting, onNavigate }) {
+// One place for each department. Its pages are the tabs above the page.
+function Rail({ groups, group, waiting, home }) {
   const nav = useRef(null);
-  const departments = groups.filter((g) => g.title);
-  const folds = groups.reduce((n, g) => n + g.items.length, 0) > FITS;
-  const current = departments.find((g) => g.items.some((i) => i.href === activeHref))?.title;
-  // The department of the open page is open. When there is only one, it always is at first.
-  const [open, setOpen] = useState(current || (departments.length === 1 ? departments[0].title : null));
-  useEffect(() => {
-    if (current) setOpen(current);
-  }, [current, activeHref]);
   useEffect(() => {
     nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  }, [activeHref]);
-  const link = (nested) => (item) => <NavLink key={item.href} item={item} nested={nested} active={item.href === activeHref} count={waiting[item.href]} onNavigate={onNavigate} />;
+  }, [group]);
   return (
-    <nav ref={nav} aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
-      {groups.map((g, i) => {
-        if (!g.title) return <ul key={g.items[0].href} className={`space-y-0.5 ${i ? '' : 'pb-3'}`}>{g.items.map(link(false))}</ul>;
-        if (!folds) return <div key={g.title} className="pb-3"><p className="mb-1.5 px-3 text-[13px] text-paper/60">{g.title}</p><ul className="space-y-0.5">{g.items.map(link(false))}</ul></div>;
-        const shown = open === g.title;
-        const id = `menu-${g.title.replace(/\W+/g, '-')}`;
-        return (
-          <div key={g.title}>
-            <button
-              type="button"
-              aria-expanded={shown}
-              aria-controls={id}
-              onClick={() => setOpen(shown ? null : g.title)}
-              className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-white/5 hover:text-paper focus-visible:ring-offset-ink lg:h-9 ${shown || g.title === current ? 'text-paper' : 'text-paper/70'}`}
-            >
-              <g.icon size={16} strokeWidth={1.5} className="shrink-0" />
-              <span className="truncate">{g.title}</span>
-              {!shown && <Waiting count={g.items.reduce((n, item) => n + (waiting[item.href] || 0), 0)} className="ml-auto" />}
-              <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" className={`shrink-0 text-paper/50 transition-transform ${shown ? 'rotate-180' : ''} ${!shown && g.items.some((item) => waiting[item.href] > 0) ? '' : 'ml-auto'}`} />
-            </button>
-            <ul id={id} hidden={!shown} className="mb-2 ml-5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">{g.items.map(link(true))}</ul>
-          </div>
-        );
-      })}
+    <nav ref={nav} aria-label="Departments" className="sticky top-0 hidden h-screen flex-col gap-1 overflow-y-auto border-r border-line px-2 py-3 [scrollbar-width:none] lg:flex">
+      <Link href={home} aria-label="Instech ERP, home" className="mb-1 flex h-12 shrink-0 items-center justify-center rounded-lg text-ink"><Mark /></Link>
+      {groups.map((g) => (
+        <Link
+          key={g.title}
+          href={g.items[0].href}
+          title={g.title}
+          aria-current={g === group ? 'true' : undefined}
+          className={`relative flex h-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[13px] font-medium leading-4 transition-[background-color,color,transform] active:scale-[.97] ${g === group ? 'bg-dept text-white' : 'text-ink-2 hover:bg-canvas hover:text-ink'}`}
+        >
+          <g.icon size={20} strokeWidth={1.75} />
+          {g.name}
+          <Waiting count={sumOf(g, waiting)} className="absolute right-3 top-1 bg-ink text-white" />
+        </Link>
+      ))}
     </nav>
   );
 }
 
-function SidebarContent({ user, groups, activeHref, waiting, onNavigate, onSignOut, onClose }) {
+// The pages of the open department.
+function DepartmentTabs({ group, activeHref, waiting }) {
+  const nav = useRef(null);
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [activeHref]);
   return (
-    <>
-      <div className="flex h-16 shrink-0 items-center justify-between pl-5 pr-3">
-        <Link href={homeFor(user)} onClick={onNavigate} className="rounded-lg text-paper focus-visible:ring-offset-ink"><Brand /></Link>
-        {onClose && <button type="button" aria-label="Close menu" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-lg text-paper/70 hover:text-paper"><X size={18} strokeWidth={1.5} /></button>}
-      </div>
-      <NavLinks groups={groups} activeHref={activeHref} waiting={waiting} onNavigate={onNavigate} />
-      <div className="flex items-center gap-3 border-t border-white/10 p-4">
-        <Avatar name={user.name} dark />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-paper">{user.name}</p>
-          <p className="truncate text-[13px] text-paper/60">{user.designation || ROLE_LABELS[user.role]}</p>
-        </div>
-        <button type="button" aria-label="Sign out" title="Sign out" onClick={onSignOut} className="flex h-9 w-9 items-center justify-center rounded-lg text-paper/60 transition-colors hover:bg-white/5 hover:text-paper focus-visible:ring-offset-ink">
-          <LogOut size={16} strokeWidth={1.5} />
-        </button>
-      </div>
-    </>
+    <nav ref={nav} aria-label={group.title} className="-mx-3 flex min-w-0 max-w-full gap-1 overflow-x-auto px-0.5 pt-1 [scrollbar-width:none]">
+      {group.items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={item.href === activeHref ? 'page' : undefined}
+          className={`flex h-11 shrink-0 items-center gap-2 rounded-t-xl px-3.5 font-medium transition-colors ${item.href === activeHref ? 'bg-white text-ink' : 'hover:bg-white/15'}`}
+        >
+          {item.tab}
+          <Waiting count={waiting[item.href]} className={item.href === activeHref ? 'bg-dept text-white' : 'bg-white text-ink'} />
+        </Link>
+      ))}
+    </nav>
   );
 }
 
-function MobileMenu({ onClose, ...props }) {
+// On a phone: every page, by department.
+function MobileMenu({ user, groups, activeHref, waiting, onSignOut, onClose }) {
   const ref = useDialog(onClose);
   return (
-    <div className="fixed inset-0 z-50 bg-ink/40 animate-fade lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} className="flex h-full w-72 flex-col bg-ink focus:outline-none">
-        <SidebarContent {...props} onNavigate={onClose} onClose={onClose} />
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} className="fixed inset-0 z-50 overflow-y-auto bg-surface pb-8 animate-fade focus:outline-none lg:hidden">
+      <div className="sticky top-0 z-[1] flex h-16 items-center justify-between bg-surface pl-5 pr-3">
+        <Brand />
+        <IconButton icon={X} label="Close menu" onClick={onClose} className="h-11 w-11" />
       </div>
+      <nav aria-label="All pages" className="space-y-6 px-5 pt-2">
+        {groups.map((g) => (
+          <section key={g.title}>
+            <h2 className="mb-1.5 flex items-center gap-2 text-base"><span className="h-3 w-3 rounded" style={{ backgroundColor: g.colour }} aria-hidden="true" /> {g.title}</h2>
+            <ul className="-mx-2 grid grid-cols-2 gap-x-2">
+              {g.items.map((item) => (
+                <li key={item.href} className="min-w-0">
+                  <Link href={item.href} onClick={onClose} aria-current={item.href === activeHref ? 'page' : undefined} className={`flex h-11 items-center gap-2 rounded-lg px-2 ${item.href === activeHref ? 'bg-canvas font-semibold' : 'text-ink-2'}`}>
+                    <span className="truncate">{item.tab}</span>
+                    <Waiting count={waiting[item.href]} className="ml-auto bg-ink text-white" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <div className="flex items-center gap-3 border-t border-line pt-5">
+          <Avatar name={user.name} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{user.name}</p>
+            <p className="truncate text-[14px] text-ink-3">{user.designation || ROLE_LABELS[user.role]}</p>
+          </div>
+          <button type="button" onClick={onSignOut} className="btn-secondary"><LogOut size={16} strokeWidth={1.75} /> Sign out</button>
+        </div>
+      </nav>
     </div>
   );
 }
 
 // What people open most stays within reach of a thumb. The menu has the rest.
-function BottomNav({ user, groups, activeHref, waiting, onMenu }) {
-  const portal = isPortalUser(user);
-  const home = homeFor(user);
-  const all = groups.flatMap((g) => g.items);
-  const wanted = portal
-    ? user.role === 'bd' ? ['/portal?tab=overview', '/bd?tab=today', '/bd?tab=log', '/delivery?tab=projects'] : ['/portal?tab=overview', user.role === 'employee' ? '/portal?tab=attendance' : '/portal?tab=work', '/portal?tab=leaves', '/portal?tab=requests']
-    : ['/dashboard/approvals', '/tasks', '/email'];
-  const icons = { '/dashboard/approvals': Inbox, '/tasks': ListChecks, '/email': Mail };
-  const start = all.find((i) => i.href.split('?')[0] === home);
-  const items = [...(portal || !start ? [] : [{ ...start, label: 'Home', icon: Home }]), ...wanted.map((href) => all.find((i) => i.href === href)).filter(Boolean).map((i) => ({ ...i, icon: icons[i.href] || i.icon }))];
-  const elsewhere = all.reduce((n, i) => n + (items.some((x) => x.href === i.href) ? 0 : waiting[i.href] || 0), 0);
-  const look = (active) => `relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${active ? 'font-medium text-brand' : 'text-ink-3'}`;
-  const badge = (count) => count > 0 && <span className="absolute left-1/2 top-1.5 ml-1.5 rounded-md bg-brand px-1 text-[11px] font-medium leading-4 text-white">{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span>;
+const FIRST = ['Home', 'Approvals', 'BD', 'Development', 'My account', 'Projects', 'Accounts', 'People and HR'];
+function BottomNav({ groups, group, waiting, onMenu }) {
+  const items = FIRST.map((title) => groups.find((g) => g.title === title)).filter(Boolean).slice(0, 4);
+  const elsewhere = groups.reduce((n, g) => n + (items.includes(g) ? 0 : sumOf(g, waiting)), 0);
+  const look = (active) => `relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[12px] font-medium leading-4 ${active ? 'bg-dept text-white' : 'text-ink-2'}`;
+  const badge = (count) => <Waiting count={count} className="absolute left-1/2 top-0.5 ml-1 bg-ink text-white" />;
   return (
-    <nav aria-label="Most used" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-      {items.map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} aria-current={href === activeHref ? 'page' : undefined} className={look(href === activeHref)}>
-          <Icon size={18} strokeWidth={1.5} /> {label}
-          {badge(waiting[href])}
+    <nav aria-label="Most used" className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-line bg-surface px-1.5 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] lg:hidden">
+      {items.map((g) => (
+        <Link key={g.title} href={g.items[0].href} aria-current={g === group ? 'true' : undefined} className={look(g === group)}>
+          <g.icon size={20} strokeWidth={1.75} /> <span className="max-w-full truncate">{g.name.replace('My account', 'Account').replace('Development', 'Dev')}</span>
+          {badge(sumOf(g, waiting))}
         </Link>
       ))}
-      <button type="button" onClick={onMenu} aria-label="All pages" className={look(!items.some((i) => i.href === activeHref))}>
-        <Menu size={18} strokeWidth={1.5} /> Menu
+      <button type="button" onClick={onMenu} aria-label="All pages" className={look(!items.includes(group))}>
+        <Menu size={20} strokeWidth={1.75} /> Menu
         {badge(elsewhere)}
       </button>
     </nav>
   );
 }
+
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+};
 
 function Shell({ children }) {
   const router = useRouter();
@@ -207,14 +196,17 @@ function Shell({ children }) {
   const { user, loading, logout, retry, updateUser } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const role = user?.role;
   const groups = useMemo(() => navFor(user), [user]);
   const activeHref = useActiveHref(groups);
   const allowed = !!user && canOpen(user, pathname);
-  const isEmployee = isPortalUser(user);
   const waiting = useWaiting(user, pathname);
   const group = groups.find((g) => g.items.some((i) => i.href === activeHref));
-  const place = group?.title || group?.items.find((i) => i.href === activeHref)?.label;
+  const item = group?.items.find((i) => i.href === activeHref);
+  const home = group?.title === 'Home' && group.items[0] === item;
+  // PageHeader puts the buttons of a page in this element, and says when a page has its own title.
+  const [slot, setSlot] = useState(null);
+  const [inside, setInside] = useState(false);
+  const shell = useMemo(() => ({ slot, home, setInside }), [slot, home]);
 
   useEffect(() => {
     if (user && allowed && activeHref) rememberPage(user, activeHref);
@@ -242,40 +234,47 @@ function Shell({ children }) {
     router.push('/login');
   };
   if (user?.mustChangePassword) return <ChoosePassword user={user} onDone={() => updateUser({ mustChangePassword: false })} onSignOut={signOut} />;
-  const side = { user, groups, activeHref, waiting, onSignOut: signOut };
 
+  const tabs = group?.items.length > 1;
+  const named = !inside && !home && item;
   return (
-    <div className="lg:flex">
+    <PicturesProvider on={!!user}>
+    <div className="lg:grid lg:grid-cols-[104px_minmax(0,1fr)]" style={group && { '--dept': group.colour, '--dept-tint': group.tint }}>
       <a href="#content" className="btn-primary fixed left-4 top-4 z-[80] -translate-y-20 focus:translate-y-0">Skip to content</a>
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-ink lg:flex">{user && <SidebarContent {...side} />}</aside>
-      {menuOpen && user && <MobileMenu {...side} onClose={() => setMenuOpen(false)} />}
+      {user ? <Rail groups={groups} group={group} waiting={waiting} home={homeFor(user)} /> : <div className="hidden lg:block" />}
+      {menuOpen && user && <MobileMenu user={user} groups={groups} activeHref={activeHref} waiting={waiting} onSignOut={signOut} onClose={() => setMenuOpen(false)} />}
       {searchOpen && <CommandSearch user={user} groups={groups} onClose={() => setSearchOpen(false)} />}
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 border-b border-line bg-canvas">
-          <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 md:px-8">
-            <div className="flex min-w-0 items-center gap-2">
-              <IconButton icon={Menu} label="Open menu" onClick={() => setMenuOpen(true)} className="-ml-2 hidden h-10 w-10 sm:inline-flex lg:hidden" />
-              <p className="truncate font-medium lg:hidden">{place}</p>
-              <button type="button" onClick={() => setSearchOpen(true)} disabled={!user} className="hidden h-9 w-72 items-center gap-2.5 rounded-lg border border-line-2 bg-surface px-3 text-ink-3 transition-colors hover:border-ink-3 lg:flex">
-                <Search size={16} strokeWidth={1.5} /> Search
-                <kbd className="ml-auto rounded border border-line px-1.5 font-sans text-xs">Ctrl K</kbd>
-              </button>
-            </div>
-            <div className="flex items-center gap-1">
-              <IconButton icon={Search} label="Search" disabled={!user} onClick={() => setSearchOpen(true)} className="h-10 w-10 lg:hidden" />
+      <div className="min-w-0">
+        <header className="band bg-dept px-5 text-white transition-colors duration-200 md:px-8 xl:px-11">
+          <div className="flex items-center gap-2 py-3.5 sm:gap-2.5">
+            <button type="button" onClick={() => setSearchOpen(true)} disabled={!user} className="flex h-11 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-xl bg-white/15 px-3.5 font-medium transition-colors hover:bg-white/25">
+              <Search size={18} strokeWidth={1.75} className="shrink-0" /> <span className="truncate">Find anything<span className="hidden sm:inline">, or add something</span></span>
+              <kbd className="ml-auto hidden font-sans text-[14px] text-white/85 sm:block">Ctrl K</kbd>
+            </button>
+            <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
               {user && <NewMenu user={user} />}
               {user && <NotificationBell user={user} />}
-              {SEES_MONEY.includes(role) && <CurrencyViewToggle />}
+              {user && <ProfileMenu user={user} onSignOut={signOut} />}
             </div>
           </div>
+          {home && <div className="pb-5 pt-3"><h1 className="text-[28px] leading-tight text-white md:text-[38px]">{greeting()}, {user.name.split(' ')[0]}</h1><p className="mt-1.5">{formatDay(localToday())}</p></div>}
+          {named && tabs && <h1 className="sr-only">{item.label}</h1>}
+          <div className={`flex gap-x-6 gap-y-2 md:flex-row ${tabs ? 'flex-col-reverse md:flex-wrap-reverse md:items-start' : 'flex-col pb-5 pt-3 md:items-end md:justify-between'}`}>
+            {named && !tabs && <h1 className="text-[28px] leading-tight text-white md:text-[38px]">{item.label}</h1>}
+            {tabs && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
+            <div ref={setSlot} className={`flex shrink-0 flex-wrap items-center gap-2 empty:hidden ${tabs ? 'md:ml-auto md:pb-2' : ''}`} />
+          </div>
         </header>
-        <main id="content" className={`mx-auto px-4 pb-24 pt-6 md:px-8 md:pt-8 lg:pb-8 ${isEmployee && pathname !== '/bd' ? 'max-w-5xl' : 'max-w-[1440px]'}`}>
-          {allowed ? <WaitingProvider value={waiting}>{children}</WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+        <main id="content" className="max-w-[1420px] px-5 pb-28 pt-7 md:px-8 lg:pb-16 xl:px-11">
+          <ShellProvider value={shell}>
+            {allowed ? <WaitingProvider value={waiting}>{children}</WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+          </ShellProvider>
         </main>
       </div>
-      {user && <BottomNav user={user} groups={groups} activeHref={activeHref} waiting={waiting} onMenu={() => setMenuOpen(true)} />}
+      {user && <BottomNav groups={groups} group={group} waiting={waiting} onMenu={() => setMenuOpen(true)} />}
     </div>
+    </PicturesProvider>
   );
 }
 

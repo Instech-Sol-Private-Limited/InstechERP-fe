@@ -2,42 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { authAPI, settingsAPI } from '../../../lib/api';
-import { useAuth } from '../../../contexts/AuthContext';
-import { ROLE_LABELS } from '../../../lib/nav';
+import { settingsAPI } from '../../../lib/api';
 import { STAGES } from '../../../lib/approvals';
-import { hasFullAccess } from '../../../lib/roles';
-import { errorText, shortDate } from '../../../lib/people';
-import PasswordForm from '../../../components/PasswordForm';
+import { errorText } from '../../../lib/people';
 import { Field } from '../../../components/RecordForm';
 import { Card, PageHeader } from '../../../components/ui';
-
-function ProfileCard() {
-  const { user, updateUser } = useAuth();
-  const [name, setName] = useState(user?.name || '');
-  const [saving, setSaving] = useState(false);
-  const save = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      updateUser((await authAPI.updateProfile({ name })).data.user);
-      toast.success('Name saved');
-    } catch (err) {
-      toast.error(errorText(err, 'Could not save your name'));
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <Card title="Profile" description={`${ROLE_LABELS[user?.role]}, since ${shortDate(user?.createdAt)}`}>
-      <form onSubmit={save} className="space-y-4">
-        <Field label="Full name"><input className="input" required maxLength={60} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Email" hint="The email cannot be changed"><input className="input" type="email" disabled value={user?.email || ''} /></Field>
-        <button disabled={saving || name === user?.name} className="btn-primary">{saving ? 'Saving…' : 'Save name'}</button>
-      </form>
-    </Card>
-  );
-}
 
 function RateCard() {
   const [rate, setRate] = useState('');
@@ -108,17 +77,12 @@ function ApprovalsCard() {
 }
 
 export default function SettingsPage() {
-  const { user } = useAuth();
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-2">
-        <div className="space-y-6">
-          <ProfileCard />
-          {hasFullAccess(user) && <RateCard />}
-          {hasFullAccess(user) && <ApprovalsCard />}
-        </div>
-        <PasswordForm />
+      <div className="grid items-start gap-10 lg:grid-cols-2">
+        <ApprovalsCard />
+        <RateCard />
       </div>
     </>
   );
