@@ -112,3 +112,8 @@
 .mail-text ol { list-style: decimal; padding-left: 1.5em; margin-bottom: .75em; }
 .mail-text a { color: theme('colors.brand.DEFAULT'); text-decoration: underline; }
 .mail-text blockquote { border-left: 2px solid theme('colors.line.2'); padding-left: 12px; color: theme('colors.ink.2'); }
+
+/* The 3D soldier lies exactly over its picture (components/soldiers/LiveSoldier.js). */
+.soldier-stage { container-type: size; }
+.soldier-box { position: relative; height: 96%; aspect-ratio: 400 / 570; max-width: 100%; margin: 0 auto; }
+.soldier-box canvas { position: absolute; height: 100%; width: 100cqw; left: 50%; top: 2.33%; transform: translateX(-50%); touch-action: pan-y; }
