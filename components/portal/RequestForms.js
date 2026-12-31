@@ -4,7 +4,9 @@ import toast from 'react-hot-toast';
 import { portalAPI } from '../../lib/api';
 import { CORRECTION_REASONS, DESK_NAMES, EMPLOYEE_TOPICS, PAY_TOPICS, clock } from '../../lib/requests';
 import { plural, thisMonth } from '../../lib/people';
+import FilePick from '../documents/FilePick';
 import RecordForm from '../RecordForm';
+import { useUploads } from '../requests/ReplyForm';
 
 const linkField = (label) => ({ name: 'link', label, type: 'url', wide: true, optional: true, maxLength: 500, placeholder: 'https://', hint: 'For example a photo or message on Google Drive' });
 
@@ -61,15 +63,16 @@ export function SalaryQuestionForm({ month, onClose, onDone }) {
 }
 
 export function AskForm({ onClose, onDone }) {
+  const uploads = { hr: useUploads({ desk: 'hr' }), accounts: useUploads({ desk: 'accounts' }) };
   return (
     <RecordForm
       title="Ask HR or Accounts"
       submitLabel="Send"
-      initial={{ desk: 'hr', topic: 'employment_letter', title: '', text: '', link: '' }}
+      initial={{ desk: 'hr', topic: 'employment_letter', title: '', text: '', link: '', files: [] }}
       derive={(patch) => (patch.desk ? { topic: EMPLOYEE_TOPICS[patch.desk][0][0] } : {})}
       onClose={onClose}
-      onSave={async (form) => {
-        await portalAPI.ask(form);
+      onSave={async ({ files, ...form }) => {
+        await portalAPI.ask({ ...form, files: await uploads[form.desk]([['other', files]]) });
         toast.success(`Sent to ${DESK_NAMES[form.desk]}`);
         onDone();
       }}
@@ -78,7 +81,7 @@ export function AskForm({ onClose, onDone }) {
         { name: 'topic', label: 'About', options: EMPLOYEE_TOPICS[form.desk] },
         { name: 'title', label: 'What do you need', required: true, wide: true, maxLength: 120 },
         { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000 },
-        { ...linkField('Link to a file'), hint: undefined },
+        { name: 'files', wide: true, render: (f, set) => <FilePick compact multiple value={f.files} onChange={(files) => set({ files })} label="Add a file" /> },
       ] }]}
     />
   );

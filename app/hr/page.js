@@ -17,11 +17,13 @@ import PoliciesPanel from '../../components/hr/PoliciesPanel';
 import RecruitmentPanel from '../../components/hr/RecruitmentPanel';
 import RequestsPanel from '../../components/hr/RequestsPanel';
 import ShiftsPanel from '../../components/hr/ShiftsPanel';
+import PapersPanel from '../../components/documents/PapersPanel';
 import DeskPanel from '../../components/requests/DeskPanel';
 
 const PANELS = {
   dashboard: OverviewPanel,
   employees: EmployeesPanel,
+  documents: PapersPanel,
   attendance: AttendancePanel,
   leaves: LeavesPanel,
   shifts: ShiftsPanel,
@@ -37,7 +39,7 @@ const PANELS = {
   corrections: CorrectionsPanel,
   asks: () => <DeskPanel desk="hr" />,
 };
-const HR = ['recruitment', 'onboarding', 'offboarding', 'policies', 'kpis', 'asks'];
+const HR = ['documents', 'recruitment', 'onboarding', 'offboarding', 'policies', 'kpis', 'asks'];
 const TIME = ['attendance', 'leaves', 'shifts', 'devices'];
 const SALARY = ['payroll', 'requests', 'corrections'];
 

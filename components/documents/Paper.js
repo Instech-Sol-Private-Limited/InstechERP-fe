@@ -14,11 +14,13 @@ const cleanLook = (html) =>
     .replace(/@import[^;]*;?/gi, '')
     .replace(/url\((?!\s*['"]?data:)[^)]*\)/gi, 'none');
 
+export const lookHtml = (html, width, height) => `${cleanLook(html)}<style>section.docx{box-sizing:border-box!important;width:${width}mm!important;height:${height}mm!important;min-height:0!important;margin:0!important;box-shadow:none!important;background:none!important}</style>`;
+
 function WordLook({ html, width, height }) {
   const ref = useRef(null);
   useEffect(() => {
     const root = ref.current.shadowRoot || ref.current.attachShadow({ mode: 'open' });
-    root.innerHTML = `${cleanLook(html)}<style>:host{all:initial;display:block}section.docx{box-sizing:border-box!important;width:${width}mm!important;height:${height}mm!important;min-height:0!important;margin:0!important;box-shadow:none!important;background:none!important}</style>`;
+    root.innerHTML = `${lookHtml(html, width, height)}<style>:host{all:initial;display:block}</style>`;
   }, [html, width, height]);
   return <div ref={ref} />;
 }

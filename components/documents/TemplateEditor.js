@@ -8,6 +8,8 @@ import { ArrowLeft, Trash2 } from 'lucide-react';
 import { docTemplatesAPI } from '../../lib/api';
 import { takeImported } from '../../lib/documents/imported';
 import { errorText } from '../../lib/people';
+import { managesPaper } from '../../lib/roles';
+import { useAuth } from '../../contexts/AuthContext';
 import { usePaper } from '../../hooks/usePaper';
 import { useConfirm } from '../Confirm';
 import { LoadError, PageLoading } from '../ui';
@@ -20,6 +22,7 @@ const EMPTY = { type: 'doc', content: [{ type: 'paragraph' }] };
 // A template is used by others, so it is only saved when its author says so.
 export default function TemplateEditor({ id }) {
   const router = useRouter();
+  const { user } = useAuth();
   const confirm = useConfirm();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -138,7 +141,7 @@ export default function TemplateEditor({ id }) {
               <div className="space-y-4">
                 <label className="block"><span className="mb-1.5 block text-[13px] text-ink-2">Department</span><select value={form.area} onChange={(e) => set({ area: e.target.value })} className="input">{areas.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
                 <label className="block"><span className="mb-1.5 block text-[13px] text-ink-2">When to use it <span className="text-ink-3">(optional)</span></span><input value={form.note} maxLength={200} onChange={(e) => set({ note: e.target.value })} className="input" /></label>
-                <PaperSelect value={form.letterhead} list={list} onChange={(v) => set({ letterhead: v })} />
+                <PaperSelect value={form.letterhead} list={list} manages={managesPaper(user)} onChange={(v) => set({ letterhead: v })} />
                 {!isNew && (!template.standard || template.changed) && <button type="button" onClick={remove} className="btn-quiet -ml-3 px-3 text-bad hover:text-bad"><Trash2 size={16} strokeWidth={1.5} /> {template.standard ? 'Back to the standard text' : 'Delete this template'}</button>}
               </div>
             </Side>

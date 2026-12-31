@@ -1,19 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Check, Copy, FileDown, Lock, Unlock, Printer, Trash2 } from 'lucide-react';
+import { Check, FileDown, Printer, RotateCcw, Send, Unlock } from 'lucide-react';
 import { documentsAPI } from '../../lib/api';
 import { blanksIn } from '../../lib/documents/extensions';
-import { downloadWord } from '../../lib/documents/output';
+import { downloadWord, safeName } from '../../lib/documents/output';
+import { readFile } from '../../lib/mail';
 import { errorText, plural, shortDate } from '../../lib/people';
+import { managesPaper } from '../../lib/roles';
+import { useAuth } from '../../contexts/AuthContext';
 import { usePaper } from '../../hooks/usePaper';
 import { useConfirm } from '../Confirm';
-import { Badge, IconButton, LoadError, PageLoading } from '../ui';
+import { Badge, LoadError, PageLoading } from '../ui';
+import DocumentBar from './DocumentBar';
+import DocumentInfo from './DocumentInfo';
+import FileView, { NewFileForm } from './FileView';
+import History from './History';
 import PaperSelect from './PaperSelect';
 import PrintPages from './PrintPages';
+import SendForm from './SendForm';
 import Side from './Side';
 import Writer from './Writer';
 
@@ -21,6 +28,7 @@ const STATES = { saved: 'Saved', waiting: 'Saving…', failed: 'Not saved' };
 
 export default function DocumentEditor({ id }) {
   const router = useRouter();
+  const { user } = useAuth();
   const confirm = useConfirm();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -30,13 +38,15 @@ export default function DocumentEditor({ id }) {
   const [blanks, setBlanks] = useState([]);
   const [printing, setPrinting] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [panel, setPanel] = useState(null); // 'history', 'send' or 'file'
+  const [showing, setShowing] = useState(null); // an older version
   const editor = useRef(null);
   const pending = useRef({}); // what the server does not have yet
   const seen = useRef(null);
   const timer = useRef();
   const saving = useRef(null);
   const stuck = useRef(false); // somebody else's version is newer, so nothing may be sent any more
-  const { paper, list } = usePaper(letterhead);
+  const { paper, list } = usePaper(showing ? showing.letterhead : letterhead, id);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -170,29 +180,71 @@ export default function DocumentEditor({ id }) {
   const insert = (d) => {
     const lines = d.value.split('\n').flatMap((text, i) => [...(i ? [{ type: 'hardBreak' }] : []), ...(text ? [{ type: 'text', text }] : [])]);
     editor.current.chain().focus().insertContent(lines).run();
-    if (d.pay) change({ pay: true });
+    if (d.pay || d.prices) change({ ...(d.pay && { pay: true }), ...(d.prices && { prices: true }) });
   };
+
+  const copy = () => run(async () => { await save(); router.push(`/documents/${(await documentsAPI.copy(id)).data.data._id}`); }, 'This is the copy');
+  const openHistory = async () => { if (await save()) setPanel('history'); };
+  const restore = (number) => run(async () => { await documentsAPI.restore(id, number); setShowing(null); setPanel(null); await load(); }, `This is version ${number} again`);
+  const takeBack = async (s) => {
+    if (await confirm({ title: `Take it back from ${s.employee}?`, body: 'It is gone from their documents. An email that was sent stays with them.', action: 'Take back' })) run(async () => { await documentsAPI.takeBack(id, s._id); await load(); }, 'Taken back');
+  };
+  const openSend = async () => {
+    if (document_.kind === 'written' && !final && (!(await complete('Send anyway')) || !(await save()))) return;
+    setPanel('send');
+  };
+  const makeFile = async () => {
+    const { makePdf } = await import('../../lib/documents/pdf');
+    return readFile(await makePdf({ content: editor.current.getJSON(), labels: data.labels, paper }), `${safeName(name)}.pdf`);
+  };
+  const canSend = data.canSend && ['none', 'employee'].includes(document_.about) && !(document_.about === 'none' && document_.pay);
+  const panels = (
+    <>
+      {panel === 'history' && <History id={id} onShow={(v) => { setShowing(v); setPanel(null); }} onRestore={restore} onClose={() => setPanel(null)} />}
+      {panel === 'send' && <SendForm document={{ ...document_, name }} makeFile={document_.kind === 'written' ? makeFile : null} onSent={load} onClose={() => setPanel(null)} />}
+      {panel === 'file' && <NewFileForm id={id} seen={seen.current} onSaved={load} onClose={() => setPanel(null)} />}
+    </>
+  );
+  const details = async (form) => {
+    if (!(await save())) throw new Error('The last changes are not saved yet.');
+    await documentsAPI.save(id, { ...form, seen: seen.current });
+    await load();
+  };
+  const info = (above) => <DocumentInfo data={data} busy={busy} onDetails={details} onHistory={openHistory} onCopy={copy} onDelete={remove} onTakeBack={takeBack}>{above}</DocumentInfo>;
+
+  if (showing) {
+    return (
+      <div className="-mt-6">
+        <DocumentBar name={<h1 className="truncate px-1.5 text-[16px] font-semibold leading-8">{name}</h1>} note={<>Version {showing.number}, {shortDate(showing.updatedAt)}. You are looking at how it was.</>}>
+          <button type="button" disabled={busy} onClick={() => { setShowing(null); load(); }} className="btn-secondary">Back to now</button>
+          {editable && <button type="button" disabled={busy} onClick={() => restore(showing.number)} className="btn-primary"><RotateCcw size={16} strokeWidth={1.5} /> Go back to this version</button>}
+        </DocumentBar>
+        <Writer key={`version-${showing.number}`} content={showing.content} labels={data.labels} paper={paper} editable={false} />
+      </div>
+    );
+  }
+  if (document_.kind === 'file') return <>{panels}<FileView data={data} busy={busy} run={run} load={load} canSend={canSend} onSend={openSend} side={info()} /></>;
 
   return (
     <div className="-mt-6">
+      {panels}
       {printing && <PrintPages name={name} content={printing} labels={data.labels} paper={paper} onDone={() => setPrinting(null)} />}
-      <div className="-mx-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2.5 md:-mx-8 md:px-5">
-        <Link href="/documents" aria-label="All documents" title="All documents" className="btn-icon"><ArrowLeft size={18} strokeWidth={1.75} /></Link>
-        <div className="min-w-0 flex-1 basis-60">
-          <input aria-label="Name of the document" value={name} disabled={!editable} maxLength={140} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} className="h-8 w-full min-w-0 truncate rounded-md bg-transparent px-1.5 text-[16px] font-semibold hover:bg-canvas focus:bg-canvas focus:outline-none disabled:hover:bg-transparent" />
-          <p className="flex items-center gap-2 px-1.5 text-[13px] text-ink-3">
+      <DocumentBar
+        name={<input aria-label="Name of the document" value={name} disabled={!editable} maxLength={140} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} className="h-8 w-full min-w-0 truncate rounded-md bg-transparent px-1.5 text-[16px] font-semibold hover:bg-canvas focus:bg-canvas focus:outline-none disabled:hover:bg-transparent" />}
+        note={(
+          <>
             {document_.number}
             {final ? <Badge tone="good" dot>Final</Badge> : editable ? <span role="status" className={state === 'failed' ? 'font-medium text-bad' : ''}>{STATES[state]}</span> : <span>You can read this, not change it</span>}
             {state === 'failed' && <button type="button" onClick={() => (stuck.current ? load() : save())} className="link">{stuck.current ? 'Load the newer version' : 'Try again'}</button>}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {final && document_.canEdit && <button type="button" disabled={busy} onClick={() => run(async () => { await documentsAPI.reopen(id); await load(); }, 'You can change it again')} className="btn-quiet"><Unlock size={16} strokeWidth={1.5} /> Open for changes</button>}
-          {editable && <button type="button" disabled={busy} onClick={finish} className="btn-quiet"><Check size={16} strokeWidth={1.5} /> Mark as final</button>}
-          <button type="button" disabled={busy} onClick={word} className="btn-secondary"><FileDown size={16} strokeWidth={1.5} /> Word</button>
-          <button type="button" disabled={busy || !!printing} onClick={print} className="btn-primary"><Printer size={16} strokeWidth={1.5} /> Print or save as PDF</button>
-        </div>
-      </div>
+          </>
+        )}
+      >
+        {final && document_.canEdit && <button type="button" disabled={busy} onClick={() => run(async () => { await documentsAPI.reopen(id); await load(); }, 'You can change it again')} className="btn-quiet"><Unlock size={16} strokeWidth={1.5} /> Open for changes</button>}
+        {editable && <button type="button" disabled={busy} onClick={finish} className="btn-quiet"><Check size={16} strokeWidth={1.5} /> Mark as final</button>}
+        <button type="button" disabled={busy} onClick={word} className="btn-secondary"><FileDown size={16} strokeWidth={1.5} /> Word</button>
+        <button type="button" disabled={busy || !!printing} onClick={print} className={canSend ? 'btn-secondary' : 'btn-primary'}><Printer size={16} strokeWidth={1.5} /> Print or save as PDF</button>
+        {canSend && <button type="button" disabled={busy} onClick={openSend} className="btn-primary"><Send size={16} strokeWidth={1.5} /> Send</button>}
+      </DocumentBar>
       <Writer
         key={`${id}-${document_.updatedAt}-${document_.status}`}
         content={document_.content}
@@ -215,19 +267,12 @@ export default function DocumentEditor({ id }) {
                 ) : <p className="flex items-center gap-2 rounded-lg bg-brand-tint p-4 font-medium text-brand"><Check size={16} strokeWidth={2} /> No blanks left</p>}
               </div>
             )}
-            <Side title="Document">
-              <div className="space-y-4">
-                <PaperSelect value={letterhead} list={list} disabled={!editable} onChange={(v) => { setLetterhead(v); change({ letterhead: v }); }} />
-                <dl className="space-y-1.5 text-[13px]">
-                  {[['About', document_.recordName], ['Template', document_.templateName], ['Made by', document_.createdBy?.name], ['Made on', shortDate(document_.createdAt)], final && ['Final since', `${shortDate(document_.finalAt)}${document_.finalBy ? `, ${document_.finalBy.name}` : ''}`]].filter((row) => row && row[1]).map(([k, v]) => <div key={k} className="flex gap-3"><dt className="w-20 shrink-0 text-ink-3">{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>)}
-                </dl>
-                {document_.pay && <p className="flex gap-2 text-[13px] text-ink-2"><Lock size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" /> Holds a salary, so only people who may see salaries can open it.</p>}
-                <div className="flex items-center gap-1">
-                  <IconButton icon={Copy} label="Make a copy" disabled={busy} onClick={() => run(async () => { await save(); router.push(`/documents/${(await documentsAPI.copy(id)).data.data._id}`); }, 'This is the copy')} />
-                  {editable && <IconButton icon={Trash2} label="Delete this document" disabled={busy} onClick={remove} />}
-                </div>
-              </div>
-            </Side>
+            {info(
+              <>
+                <PaperSelect value={letterhead} list={list} manages={managesPaper(user)} own={document_.hasOwn} disabled={!editable} onChange={(v) => { setLetterhead(v); change({ letterhead: v }); }} />
+                {editable && <button type="button" onClick={async () => { if (await save()) setPanel('file'); }} className="link text-left text-[13px]">Upload a newer or signed copy</button>}
+              </>,
+            )}
             {editable && data.details.length > 0 && (
               <Side title="Details from the ERP" note="Click one to put it in the text">
                 <ul className="-mx-2">

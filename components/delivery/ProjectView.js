@@ -11,7 +11,7 @@ import { dayText, firstDeadline, hoursText, isLate, projectLink } from '../../li
 import { canManageProjects } from '../../lib/roles';
 import { STAGES, healthOptions, labelOf } from '../../lib/projects';
 import HealthBadge from '../HealthBadge';
-import { Badge, Blocks, LoadError, PageHeader, PageLoading, Stat, StatusBadge, Stats, Tabs } from '../ui';
+import { Badge, Blocks, Card, LoadError, PageHeader, PageLoading, Stat, StatusBadge, Stats, Tabs } from '../ui';
 import BriefView from './BriefView';
 import { ProjectChanges } from './ChangesPanel';
 import LaunchView from './LaunchView';
@@ -24,9 +24,11 @@ import TasksView from './TasksView';
 import TimelineForm from './TimelineForm';
 import TimelineView from './TimelineView';
 import UpdatesView from './UpdatesView';
+import RecordDocuments from '../documents/RecordDocuments';
 
 const NotesView = ({ id, load, sent }) => <NotesPanel key={sent} project={id} onChanged={load} />;
-const VIEWS = { overview: OverviewView, tasks: TasksView, plan: PlanView, timeline: TimelineView, notes: NotesView, brief: BriefView, changes: ProjectChanges, updates: UpdatesView, launch: LaunchView };
+const DocumentsView = ({ id, data }) => <Card title="Documents" description="Contracts, requirements and files of this project"><RecordDocuments about="project" record={id} name={data.project.name} write /></Card>;
+const VIEWS = { overview: OverviewView, tasks: TasksView, plan: PlanView, timeline: TimelineView, notes: NotesView, brief: BriefView, documents: DocumentsView, changes: ProjectChanges, updates: UpdatesView, launch: LaunchView };
 
 export default function ProjectView({ id }) {
   const { user } = useAuth();
@@ -39,7 +41,7 @@ export default function ProjectView({ id }) {
   if (!data) return <PageLoading />;
   const { project, plan, tasks, today, money, can } = data;
   // Running the work belongs to the project manager. BD follows it.
-  const allowed = can.run ? Object.keys(VIEWS) : ['overview', 'plan', 'timeline', 'notes', 'brief', 'updates'];
+  const allowed = can.run ? Object.keys(VIEWS) : ['overview', 'plan', 'timeline', 'notes', 'brief', 'documents', 'updates'];
   const view = allowed.includes(wanted) ? wanted : 'overview';
   const View = VIEWS[view];
   const open = tasks.filter((t) => t.status !== 'done');
@@ -86,7 +88,7 @@ export default function ProjectView({ id }) {
           label="Project sections"
           value={view}
           onChange={(v) => router.push(projectLink(id, v), { scroll: false })}
-          items={[['overview', 'Overview'], ['tasks', 'Tasks', open.length], ['plan', 'Plan'], ['timeline', 'Timeline'], ['notes', 'Requests', data.openNotes || undefined], ['brief', 'Brief'], ['changes', 'Scope changes', waiting || undefined], ['updates', 'Client updates'], ['launch', 'Launch']].filter(([key]) => allowed.includes(key))}
+          items={[['overview', 'Overview'], ['tasks', 'Tasks', open.length], ['plan', 'Plan'], ['timeline', 'Timeline'], ['notes', 'Requests', data.openNotes || undefined], ['brief', 'Brief'], ['documents', 'Documents'], ['changes', 'Scope changes', waiting || undefined], ['updates', 'Client updates'], ['launch', 'Launch']].filter(([key]) => allowed.includes(key))}
         />
         <View id={id} data={data} busy={busy} run={run} load={load} sent={sent} />
       </div>
