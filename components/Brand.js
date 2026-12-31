@@ -1,15 +1,20 @@
-// The mark alone, for places without room for the name.
-export const Mark = ({ className = 'h-9 w-9' }) => (
-  <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-    <path d="M6 5h11v4h-3v14h3v4H6v-4h3V9H6z" fill="currentColor" />
-    <rect x="20" y="19" width="8" height="8" rx="2" fill="#1FA97A" />
-  </svg>
-);
-
-export default function Brand({ className = '' }) {
+// Instech Sol's own mark, drawn after the logo on instechsol.com. `dark` is for dark backgrounds, `plain` in one colour.
+export const Mark = ({ dark, plain, className = 'h-6' }) => {
+  const line = dark || plain ? 'currentColor' : '#4B2E82';
+  const dot = plain ? 'currentColor' : dark ? '#6FE3B1' : '#40BA93';
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <Mark className="h-8 w-8" />
+    <svg viewBox="18 25 776 529" className={className} aria-hidden="true">
+      <path d="M74.5 228V331a165.5 166 0 0 0 331 0V247a166 166 0 0 1 332 0V276" fill="none" stroke={line} strokeWidth="112" strokeLinecap="round" />
+      <path d="M571.5 245V497" stroke={dot} strokeWidth="112" strokeLinecap="round" />
+      <circle cx="74.5" cy="81" r="56" fill={dot} />
+    </svg>
+  );
+};
+
+export default function Brand({ dark, className = '' }) {
+  return (
+    <span className={`inline-flex items-center gap-3 ${className}`}>
+      <Mark dark={dark} className="h-6 w-auto" />
       <span className="text-lg font-semibold leading-none tracking-tight">Instech ERP</span>
     </span>
   );
