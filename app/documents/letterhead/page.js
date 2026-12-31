@@ -70,7 +70,7 @@ export default function LetterheadPage() {
     <>
       {uploading && <UploadFile canPaper canText onSaved={load} onClose={() => setUploading(false)} />}
       {adjusting && <Adjust letterhead={adjusting} onClose={() => setAdjusting(null)} onSave={(form) => run(() => letterheadsAPI.update(adjusting._id, form), 'Saved')} />}
-      <PageHeader title="Letterhead" description="The company's own paper. Every document, invoice and letter can be written on it" actions={upload} />
+      <PageHeader title="Letterhead" description="The company's own paper. Only HR, admins and the Operations Manager can write on it" actions={upload} />
       {data.letterheads.length ? (
         <ul className="grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 xl:grid-cols-4">
           {data.letterheads.map((l) => <Letterhead key={l._id} letterhead={l} canUpload={data.canUpload} busy={busy} onAdjust={() => setAdjusting(l)} onDefault={() => run(() => letterheadsAPI.update(l._id, { isDefault: true }), `${l.name} is the company letterhead now`)} onRemove={() => remove(l)} />)}

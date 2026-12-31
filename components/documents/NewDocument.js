@@ -34,7 +34,7 @@ function Records({ about, disabled, onPick }) {
 }
 
 // Two questions at most: which template, and whom or what it is about. Either can be known already.
-export default function NewDocument({ about, record, template: wanted, onClose }) {
+export default function NewDocument({ about, record, template: wanted, request, onClose }) {
   const router = useRouter();
   const { data, failed, load } = useRecords(docTemplatesAPI.list);
   const [chosen, setChosen] = useState(wanted || null);
@@ -47,7 +47,7 @@ export default function NewDocument({ about, record, template: wanted, onClose }
     setBusy(true);
     setProblem('');
     try {
-      router.push(`/documents/${(await documentsAPI.create(body)).data.data._id}`);
+      router.push(`/documents/${(await documentsAPI.create({ ...body, request })).data.data._id}`);
     } catch (err) {
       setProblem(errorText(err, 'Could not make the document. Please try again.'));
       setBusy(false);

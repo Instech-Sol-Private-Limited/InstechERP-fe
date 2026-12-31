@@ -3,9 +3,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Paperclip, X } from 'lucide-react';
-import { mailAPI, mailTemplatesAPI } from '../../lib/api';
+import { documentsAPI, mailAPI, mailTemplatesAPI } from '../../lib/api';
 import { MAX_FILES, fileSize, readFile, signatureHtml } from '../../lib/mail';
 import { errorText, plural } from '../../lib/people';
+import { canSeeSalaries } from '../../lib/roles';
+import { useAuth } from '../../contexts/AuthContext';
+import PeopleField from '../requests/PeopleField';
 import { useConfirm } from '../Confirm';
 import { useDialog } from '../useDialog';
 import { Loading } from '../ui';
@@ -72,6 +75,24 @@ export default function Compose({ draft, boxes, title = 'New email', about, reco
   const confirm = useConfirm();
   const id = useId();
   const box = boxes.find((b) => b._id === boxId) || boxes[0];
+  // HR and Accounts pick employees by name. Several people do not see each other's addresses.
+  const { user } = useAuth();
+  const byName = canSeeSalaries(user);
+  const [people, setPeople] = useState(null);
+  const [chosen, setChosen] = useState(null);
+  useEffect(() => {
+    if (byName) documentsAPI.people().then((res) => setPeople(res.data.data.filter((p) => p.email))).catch(() => {});
+  }, [byName]);
+  const asPerson = (p) => ({ name: p.employeeName, address: p.email });
+  const person = about === 'employee' && people?.find((p) => p._id === record);
+  useEffect(() => { if (person) setForm((f) => (f.to.length ? f : { ...f, to: [asPerson(person)] })); }, [person]);
+  const addPeople = () => {
+    const found = people.filter((p) => chosen.includes(p._id)).map(asPerson);
+    const key = found.length > 1 ? 'bcc' : 'to';
+    set({ [key]: [...form[key], ...found.filter((p) => !form[key].some((v) => v.address.toLowerCase() === p.address.toLowerCase()))] });
+    if (key === 'bcc') setMore(true);
+    setChosen(null);
+  };
   const set = (patch) => { setDirty(true); setForm((f) => ({ ...f, ...patch })); };
   const isReply = !!form.inReplyTo;
 
@@ -149,7 +170,13 @@ export default function Compose({ draft, boxes, title = 'New email', about, reco
                 <select aria-label="From" value={box._id} onChange={(e) => setBoxId(e.target.value)} className="input h-8 border-0 px-0 hover:border-0">{boxes.map((b) => <option key={b._id} value={b._id}>{b.name} ({b.address})</option>)}</select>
               </div>
             )}
-            <PeopleInput label="To" autoFocus={!isReply} value={form.to} onChange={(to) => set({ to })} action={!more && <button type="button" onClick={() => setMore(true)} className="btn-quiet btn-sm">Cc, Bcc</button>} />
+            <PeopleInput label="To" autoFocus={!isReply} value={form.to} onChange={(to) => set({ to })} action={<>{people?.length > 0 && !chosen && <button type="button" onClick={() => setChosen([])} className="btn-quiet btn-sm">Employees</button>}{!more && <button type="button" onClick={() => setMore(true)} className="btn-quiet btn-sm">Cc, Bcc</button>}</>} />
+            {chosen && (
+              <div className="my-3 rounded-lg bg-canvas p-3">
+                <PeopleField people={people} chosen={chosen} onChange={setChosen} />
+                <div className="mt-3 flex flex-wrap items-center gap-2"><button type="button" disabled={!chosen.length} onClick={addPeople} className="btn-secondary btn-sm">Add</button><button type="button" onClick={() => setChosen(null)} className="btn-quiet btn-sm">Cancel</button>{chosen.length > 1 && <span className="text-[13px] text-ink-3">They go in Bcc, so nobody sees the other addresses</span>}</div>
+              </div>
+            )}
             {more && <PeopleInput label="Cc" value={form.cc} onChange={(cc) => set({ cc })} />}
             {more && <PeopleInput label="Bcc" value={form.bcc} onChange={(bcc) => set({ bcc })} />}
             <input aria-label="Subject" placeholder="Subject" maxLength={300} value={form.subject} onChange={(e) => set({ subject: e.target.value })} className="h-11 w-full bg-transparent text-base font-medium placeholder:font-normal placeholder:text-ink-3 focus:outline-none" />

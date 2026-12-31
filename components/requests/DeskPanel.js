@@ -6,30 +6,23 @@ import toast from 'react-hot-toast';
 import { Plus } from 'lucide-react';
 import { requestsAPI } from '../../lib/api';
 import { formatDay, localToday, plural, shortDate } from '../../lib/people';
-import { DESK_NAMES, EMPLOYEE_TOPICS, STAFF_TOPICS } from '../../lib/requests';
+import { DESK_NAMES, EMPLOYEE_TOPICS, STAFF_TOPICS, WANTED } from '../../lib/requests';
 import { useRecords } from '../../hooks/useRecords';
 import RecordForm from '../RecordForm';
-import { Badge, Card, Empty, LoadError, Loading, PageHeader, Person, SearchInput, Segmented } from '../ui';
+import { Badge, Card, Empty, LoadError, Loading, PageHeader, Person, Segmented } from '../ui';
+import PeopleField from './PeopleField';
 import ReplyForm from './ReplyForm';
 import Thread from './Thread';
 
 // The template for what an employee asks for.
 const LETTERS = { employment_letter: 'employment-letter', experience_letter: 'experience-letter', salary_certificate: 'salary-certificate' };
 
-function PeopleField({ people, chosen, onChange }) {
-  const [query, setQuery] = useState('');
-  const shown = people.filter((p) => `${p.employeeName} ${p.department || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const all = shown.length > 0 && shown.every((p) => chosen.includes(p._id));
-  const toggle = (id) => onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
-  const toggleAll = () => onChange(all ? chosen.filter((id) => !shown.some((p) => p._id === id)) : [...new Set([...chosen, ...shown.map((p) => p._id)])]);
+function WantedField({ chosen, onChange }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[13px] text-ink-2">Who{chosen.length > 0 && <span className="text-ink-3">, {chosen.length} chosen</span>}</legend>
-      <SearchInput value={query} onChange={setQuery} placeholder="Search name or department" className="sm:w-full" />
-      <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-line">
-        {shown.length > 1 && <label className="flex items-center gap-2.5 border-b border-line px-3 py-2 font-medium"><input type="checkbox" checked={all} onChange={toggleAll} /> {query ? 'Everyone found' : 'Everyone'}</label>}
-        {shown.map((p) => <label key={p._id} className="flex items-center gap-2.5 px-3 py-2"><input type="checkbox" checked={chosen.includes(p._id)} onChange={() => toggle(p._id)} /> {p.employeeName}{p.department && <span className="text-[13px] text-ink-3">{p.department}</span>}</label>)}
-        {!shown.length && <p className="px-3 py-4 text-ink-3">Nobody found</p>}
+      <legend className="mb-1.5 text-[13px] text-ink-2">Which documents <span className="text-ink-3">(they get a place to upload each)</span></legend>
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        {WANTED.filter(([key]) => key !== 'other').map(([key, label]) => <label key={key} className="flex items-center gap-2.5 py-1.5"><input type="checkbox" checked={chosen.includes(key)} onChange={() => onChange(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key])} /> {label}</label>)}
       </div>
     </fieldset>
   );
@@ -57,6 +50,7 @@ export default function DeskPanel({ desk }) {
   const rows = view === 'closed' ? data?.closed : of(view).sort((a, b) => Number(b.late) - Number(a.late));
   const close = () => setOpen(null);
   const { what, request } = open || {};
+  const wanted = (form) => (desk === 'hr' && form.topic === 'document' ? form.wants.map((k) => WANTED.find(([key]) => key === k)[1]).join(', ') : '');
   if (failed) return <LoadError what="the requests" onRetry={load} />;
   return (
     <>
@@ -66,21 +60,22 @@ export default function DeskPanel({ desk }) {
           title="Ask an employee"
           description="They get a notification and answer in their portal. Each person has their own request"
           submitLabel="Send"
-          initial={{ employees: [], topic: 'document', title: '', dueDate: '', text: '', link: '' }}
+          initial={{ employees: [], topic: 'document', wants: [], title: '', dueDate: '', text: '', link: '' }}
           onClose={close}
           onSave={async (form) => {
             if (!form.employees.length) { toast.error('Choose at least one person'); return false; }
-            const res = await requestsAPI.send(desk, form);
+            const res = await requestsAPI.send(desk, { ...form, title: form.title.trim() || `Please upload: ${wanted(form)}`.slice(0, 120) });
             toast.success(`Sent to ${plural(res.data.data.sent, 'person', 'people')}`);
             setView('with_employee');
             changed();
             return true;
           }}
-          sections={[{ fields: [
+          sections={(now) => [{ fields: [
             { name: 'employees', wide: true, render: (form, set) => <PeopleField people={data.people} chosen={form.employees} onChange={(employees) => set({ employees })} /> },
             { name: 'topic', label: 'What kind', options: STAFF_TOPICS },
             { name: 'dueDate', label: 'Needed by', type: 'date', min: localToday(), optional: true },
-            { name: 'title', label: 'What do you need', required: true, wide: true, maxLength: 120, placeholder: desk === 'hr' ? 'Copy of your CNIC' : 'Receipt for the July travel expense' },
+            desk === 'hr' && now.topic === 'document' && { name: 'wants', wide: true, render: (form, set) => <WantedField chosen={form.wants} onChange={(wants) => set({ wants })} /> },
+            { name: 'title', label: 'What do you need', ...(wanted(now) ? { optional: true } : { required: true }), wide: true, maxLength: 120, placeholder: wanted(now) ? `Please upload: ${wanted(now)}` : desk === 'hr' ? 'Your new home address' : 'Receipt for the July travel expense' },
             { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000 },
             { name: 'link', label: 'Link to a file', type: 'url', wide: true, optional: true, maxLength: 500, placeholder: 'https://' },
           ] }]}
@@ -113,11 +108,11 @@ export default function DeskPanel({ desk }) {
                     <Person name={r.employee?.employeeName || 'Former employee'} detail={r.employee?.designation} />
                     <p className="mt-2 break-words font-medium">{r.title}</p>
                     <p className="text-[13px] text-ink-3">{[topics[r.topic], r.askedBy === 'staff' ? `asked by ${r.createdBy?.name || 'a former user'}` : 'asked by the employee', shortDate(r.createdAt), r.dueDate && `needed by ${formatDay(r.dueDate)}`].filter(Boolean).join(', ')}</p>
-                    <Thread request={r} />
+                    <Thread request={r} staff />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Status request={r} />
-                    {view === 'with_staff' && !r.own && LETTERS[r.topic] && r.employee && <Link href={`/documents?about=employee&record=${r.employee._id}&template=${LETTERS[r.topic]}`} className="btn-secondary btn-sm">Write it</Link>}
+                    {view === 'with_staff' && !r.own && LETTERS[r.topic] && r.employee && <Link href={`/documents?about=employee&record=${r.employee._id}&template=${LETTERS[r.topic]}&request=${r._id}`} className="btn-secondary btn-sm">Write it</Link>}
                     {view !== 'closed' && (r.own ? <span className="text-[13px] text-ink-3">Your own, someone else handles it</span> : (
                       <>
                         <button type="button" onClick={() => setOpen({ what: 'cancelled', request: r })} className="btn-quiet btn-sm">Close</button>

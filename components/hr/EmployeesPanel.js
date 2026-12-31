@@ -143,6 +143,7 @@ export default function EmployeesPanel() {
           employee={opened}
           salary={showSalaries && money.show(opened.basicSalary, 'PKR')}
           canManage={canManage}
+          seesDocuments={canManage || user?.role === 'accountant'}
           onEdit={() => edit(opened)}
           onAccess={() => setAccess(opened)}
           onDelete={() => remove(opened)}

@@ -14,6 +14,7 @@ import { STAGES, labelOf } from '../../lib/projects';
 import { formatDay, toDateInput } from '../../lib/people';
 import { useConfirm } from '../Confirm';
 import Brief, { isEmptyBrief } from '../delivery/Brief';
+import { ProjectFiles } from './MyDocuments';
 import RecordForm from '../RecordForm';
 import { Badge, Blocks, Card, Empty, IconButton, LoadError, PageLoading, StatusBadge } from '../ui';
 
@@ -114,6 +115,7 @@ function ProjectPage({ id }) {
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <Card title="Brief" className="xl:col-span-2">{isEmptyBrief(brief) ? <p className="text-ink-3">Your project manager has not written it yet.</p> : <Brief brief={brief} />}</Card>
         <div className="space-y-6">
+          <ProjectFiles id={id} />
           <Card title="Milestones">{milestones.length ? <ul className="space-y-2.5">{milestones.map((m) => <li key={m.title} className="flex items-baseline justify-between gap-4"><span className={m.doneOn ? 'text-ink-3' : ''}>{m.title}</span><span className="shrink-0 text-[13px] text-ink-3">{m.doneOn ? 'Reached' : dayText(m.due)}</span></li>)}</ul> : <p className="text-ink-3">None yet.</p>}</Card>
           {missing.length > 0 && <Card title="Still coming from the client"><ul className="space-y-2.5">{missing.map((m) => <li key={m.title} className="flex items-baseline justify-between gap-4"><span>{m.title}</span><span className="shrink-0 text-[13px] text-ink-3">{dayText(m.due)}</span></li>)}</ul></Card>}
         </div>

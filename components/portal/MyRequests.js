@@ -88,6 +88,7 @@ export default function MyRequests({ asking, setAsking }) {
         <ReplyForm
           title={replying.title}
           description={`Your answer goes to ${DESK_NAMES[replying.desk]}`}
+          uploads={replying}
           onClose={() => setReplying(null)}
           onSave={async (f) => {
             await portalAPI.reply(replying._id, f);

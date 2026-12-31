@@ -21,6 +21,7 @@ import TimesheetTable from '../../components/TimesheetTable';
 import MyPolicies from '../../components/hr/MyPolicies';
 import MySteps from '../../components/hr/MySteps';
 import MyPayslips from '../../components/portal/MyPayslips';
+import MyDocuments from '../../components/portal/MyDocuments';
 import MyRequests from '../../components/portal/MyRequests';
 import { CorrectionForm } from '../../components/portal/RequestForms';
 import BdToday from '../../components/portal/BdToday';
@@ -264,7 +265,7 @@ function Leaves({ onChange, asking, setAsking, taken = {} }) {
   );
 }
 
-const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', requests: 'Requests', payslips: 'Payslips', expenses: 'Expenses', work: 'My work', policies: 'Policies', account: 'Account' };
+const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', requests: 'Requests', documents: 'My documents', payslips: 'Payslips', expenses: 'Expenses', work: 'My work', policies: 'Policies', account: 'Account' };
 
 export default function EmployeePortalPage() {
   const [tab, setTab] = useTab(Object.keys(TITLES), 'overview');
@@ -272,6 +273,7 @@ export default function EmployeePortalPage() {
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
   const [request, setRequest] = useState(null);
+  const [handing, setHanding] = useState(false);
   const [spending, setSpending] = useState(false);
   // My work opens its own form.
   useAddParam(() => ({ leaves: () => setAsking(true), expenses: () => setSpending(true), requests: () => setRequest('desk') })[tab]?.(), !!overview && tab !== 'work');
@@ -301,6 +303,7 @@ export default function EmployeePortalPage() {
         <button type="button" onClick={() => setRequest('desk')} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Ask HR or Accounts</button>
       </>
     ),
+    documents: <button type="button" onClick={() => setHanding(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Upload a document</button>,
     expenses: <button type="button" onClick={() => setSpending(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request an expense</button>,
   }[tab];
   return (
@@ -310,6 +313,7 @@ export default function EmployeePortalPage() {
       {tab === 'attendance' && <Timesheet />}
       {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} taken={overview.leaveDaysByType} />}
       {tab === 'requests' && <MyRequests asking={request} setAsking={setRequest} />}
+      {tab === 'documents' && <MyDocuments adding={handing} setAdding={setHanding} />}
       {tab === 'payslips' && <MyPayslips onAsked={() => setTab('requests')} />}
       {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}
       {tab === 'work' && <MyWork />}

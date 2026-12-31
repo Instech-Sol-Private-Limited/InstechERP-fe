@@ -6,6 +6,7 @@ import { Copy } from 'lucide-react';
 import { EMPLOYMENT_TYPES, nameIn } from '../../lib/hr';
 import { ROLE_LABELS } from '../../lib/nav';
 import { formatDay, shortDate } from '../../lib/people';
+import RecordDocuments from '../documents/RecordDocuments';
 import SidePanel from '../SidePanel';
 import { Avatar, IconButton, StatusBadge } from '../ui';
 
@@ -50,7 +51,7 @@ const copy = async (text) => {
 };
 
 // Everything on record about one person. `salary` is only given to people who may see it.
-export default function EmployeeProfile({ employee: e, salary, canManage, onEdit, onAccess, onDelete, onClose }) {
+export default function EmployeeProfile({ employee: e, salary, canManage, seesDocuments, onEdit, onAccess, onDelete, onClose }) {
   const account = e.portalAccount;
   return (
     <SidePanel
@@ -68,7 +69,7 @@ export default function EmployeeProfile({ employee: e, salary, canManage, onEdit
       footer={canManage && (
         <>
           <button type="button" onClick={onDelete} className="btn-quiet -ml-3 mr-auto px-3 text-bad hover:text-bad">Delete</button>
-          <Link href={`/documents?about=employee&record=${e._id}`} className="btn-secondary">Write a letter</Link>
+          {e.email && <Link href={`/email?about=employee&record=${e._id}`} className="btn-secondary">Email</Link>}
           {!account?.isStaff && !account?.waiting && <button type="button" onClick={onAccess} className="btn-secondary">Sign-in access</button>}
           <button type="button" data-autofocus onClick={onEdit} className="btn-primary">Edit</button>
         </>
@@ -88,6 +89,7 @@ export default function EmployeeProfile({ employee: e, salary, canManage, onEdit
             ['Last day', e.lastWorkingDay && shortDate(e.lastWorkingDay)],
           ]}
         />
+        {seesDocuments && <section><h3 className="mb-2 font-semibold">Documents</h3><RecordDocuments about="employee" record={e._id} name={e.employeeName} write /></section>}
         <Section
           title="Contact"
           empty="No phone or email yet."
