@@ -9,9 +9,9 @@ import { WaitingProvider } from '../contexts/WaitingContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
 import Brand from './Brand';
 import ChoosePassword from './ChoosePassword';
-import { approvalsAPI, mailAPI, requestsAPI, tasksAPI } from '../lib/api';
+import { approvalsAPI, bdAPI, mailAPI, requestsAPI, tasksAPI } from '../lib/api';
 import { rememberPage } from '../lib/recent';
-import { isPortalUser } from '../lib/roles';
+import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
 import CommandSearch from './CommandSearch';
 import CurrencyViewToggle from './CurrencyViewToggle';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
@@ -26,6 +26,7 @@ function useWaiting(user, pathname) {
   const [waiting, setWaiting] = useState({});
   const signedIn = !!user && !user.mustChangePassword;
   const approves = signedIn && !isPortalUser(user);
+  const sells = signedIn && (worksInBd(user) || runsAccounts(user));
   useEffect(() => {
     if (!signedIn) return undefined;
     const set = (href, count) => setWaiting((w) => ({ ...w, [href]: count }));
@@ -33,7 +34,9 @@ function useWaiting(user, pathname) {
     const approvals = () => approves && approvalsAPI.count().then((res) => set('/dashboard/approvals', res.data.data.waiting)).catch(() => {});
     const mail = () => mailAPI.count().then((res) => set('/email', res.data.data.unread)).catch(() => {});
     const requests = () => requestsAPI.count().then(({ data: { data: n } }) => { set('/portal?tab=requests', n.mine); set('/hr?tab=asks', n.hr); set('/accounts?tab=asks', n.accounts); }).catch(() => {});
+    const bd = () => sells && bdAPI.count().then(({ data: { data: n } }) => { set('/bd?tab=today', n.today); set('/accounts?tab=clients', n.confirm); }).catch(() => {});
     tasks();
+    bd();
     approvals();
     requests();
     mail();
@@ -41,13 +44,15 @@ function useWaiting(user, pathname) {
     window.addEventListener('tasks-changed', tasks);
     window.addEventListener('approvals-changed', approvals);
     window.addEventListener('mail-changed', mail);
+    window.addEventListener('approvals-changed', bd);
     return () => {
       window.removeEventListener('requests-changed', requests);
       window.removeEventListener('tasks-changed', tasks);
       window.removeEventListener('approvals-changed', approvals);
       window.removeEventListener('mail-changed', mail);
+      window.removeEventListener('approvals-changed', bd);
     };
-  }, [signedIn, approves, pathname]);
+  }, [signedIn, approves, sells, pathname]);
   return waiting;
 }
 
@@ -170,7 +175,7 @@ function BottomNav({ user, groups, activeHref, waiting, onMenu }) {
   const home = homeFor(user);
   const all = groups.flatMap((g) => g.items);
   const wanted = portal
-    ? ['/portal?tab=overview', user.role === 'employee' ? '/portal?tab=attendance' : '/portal?tab=work', '/portal?tab=leaves', '/portal?tab=requests']
+    ? user.role === 'bd' ? ['/portal?tab=overview', '/bd?tab=today', '/bd?tab=log', '/bd?tab=leads'] : ['/portal?tab=overview', user.role === 'employee' ? '/portal?tab=attendance' : '/portal?tab=work', '/portal?tab=leaves', '/portal?tab=requests']
     : ['/dashboard/approvals', '/tasks', '/email'];
   const icons = { '/dashboard/approvals': Inbox, '/tasks': ListChecks, '/email': Mail };
   const start = all.find((i) => i.href.split('?')[0] === home);
@@ -263,7 +268,7 @@ function Shell({ children }) {
             </div>
           </div>
         </header>
-        <main id="content" className={`mx-auto px-4 pb-24 pt-6 md:px-8 md:pt-8 lg:pb-8 ${isEmployee ? 'max-w-5xl' : 'max-w-[1440px]'}`}>
+        <main id="content" className={`mx-auto px-4 pb-24 pt-6 md:px-8 md:pt-8 lg:pb-8 ${isEmployee && pathname !== '/bd' ? 'max-w-5xl' : 'max-w-[1440px]'}`}>
           {allowed ? <WaitingProvider value={waiting}>{children}</WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
         </main>
       </div>

@@ -9,7 +9,7 @@ import RecordForm from '../RecordForm';
 import { Badge, Card, IconButton } from '../ui';
 
 // One list of the plan: milestones, what the client owes us, or risks. Ticking an item finishes it.
-export default function PlanItems({ id, data, busy, run, list, title, description, noun, fields, blank, detail, doneText, tick, empty }) {
+export default function PlanItems({ id, data, busy, run, list, title, description, noun, fields, blank, detail, doneText, tick, empty, badge }) {
   const confirm = useConfirm();
   const [editing, setEditing] = useState(null);
   const items = [...data.plan[list]].sort((a, b) => !!a.doneOn - !!b.doneOn || String(a.due || '9').localeCompare(String(b.due || '9')));
@@ -39,6 +39,7 @@ export default function PlanItems({ id, data, busy, run, list, title, descriptio
                 <p className={`break-words font-medium ${i.doneOn ? 'text-ink-3' : ''}`}>{i.title}</p>
                 <p className="break-words text-[13px] text-ink-3">{i.doneOn ? `${doneText} ${dayText(i.doneOn)}${i.doneBy?.name ? `, ${i.doneBy.name}` : ''}` : detail(i)}</p>
               </div>
+              {badge?.(i)}
               {!i.doneOn && i.due && i.due < data.today && <Badge tone="bad" dot>Overdue</Badge>}
               <div className="-my-1.5 flex shrink-0"><IconButton icon={Pencil} label={`Edit ${i.title}`} onClick={() => setEditing(i)} /><IconButton icon={Trash2} label={`Delete ${i.title}`} disabled={busy} onClick={() => remove(i)} /></div>
             </li>

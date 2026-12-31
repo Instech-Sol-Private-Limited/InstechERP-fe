@@ -6,6 +6,8 @@ import { useWaitingCounts } from '../contexts/WaitingContext';
 import { plural } from '../lib/people';
 
 const KINDS = [
+  ['/bd?tab=today', (n) => `${plural(n, 'thing')} to do in BD`],
+  ['/accounts?tab=clients', (n) => `${plural(n, 'client payment')} to confirm`],
   ['/dashboard/approvals', (n) => `${n} to approve`],
   ['/tasks', (n) => plural(n, 'task')],
   ['/portal?tab=requests', (n) => `${plural(n, 'question')} for you`],
@@ -15,9 +17,10 @@ const KINDS = [
 ];
 
 // The first thing on every home page: what waits for this person anywhere in the ERP. Stays away when that is nothing.
-export default function WaitingStrip({ className = '' }) {
+// `except` leaves out what the page itself already lists.
+export default function WaitingStrip({ className = '', except }) {
   const waiting = useWaitingCounts();
-  const rows = KINDS.filter(([href]) => waiting[href] > 0);
+  const rows = KINDS.filter(([href]) => waiting[href] > 0 && href !== except);
   if (!rows.length) return null;
   return (
     <section aria-label="Waiting for you" className={`flex flex-wrap items-center gap-2 ${className}`}>
