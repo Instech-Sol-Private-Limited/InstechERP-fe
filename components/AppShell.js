@@ -11,7 +11,7 @@ import { PicturesProvider } from '../contexts/PicturesContext';
 import { ShellProvider } from '../contexts/ShellContext';
 import Brand from './Brand';
 import ChoosePassword from './ChoosePassword';
-import { approvalsAPI, bdAPI, forgetCopies, mailAPI, requestsAPI, tasksAPI } from '../lib/api';
+import { approvalsAPI, bdAPI, forgetCopies, mailAPI, managementAPI, requestsAPI, tasksAPI } from '../lib/api';
 import { pinnedPages, togglePin } from '../lib/pins';
 import { rememberPage } from '../lib/recent';
 import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
@@ -38,7 +38,9 @@ function useWaiting(user, pathname) {
     const mail = () => mailAPI.count().then((res) => set('/email', res.data.data.unread)).catch(() => {});
     const requests = () => requestsAPI.count().then(({ data: { data: n } }) => { set('/portal?tab=requests', n.mine); set('/hr?tab=asks', n.hr); set('/accounts?tab=asks', n.accounts); }).catch(() => {});
     const bd = () => sells && bdAPI.count().then(({ data: { data: n } }) => { set('/bd?tab=today', n.today); set('/accounts?tab=clients', n.confirm); set('/accounts?tab=connects', n.connects); }).catch(() => {});
+    const reports = () => approves && managementAPI.count().then((res) => set('/management', res.data.data.waiting)).catch(() => {});
     tasks();
+    reports();
     bd();
     approvals();
     requests();
@@ -48,12 +50,14 @@ function useWaiting(user, pathname) {
     window.addEventListener('approvals-changed', approvals);
     window.addEventListener('mail-changed', mail);
     window.addEventListener('approvals-changed', bd);
+    window.addEventListener('approvals-changed', reports);
     return () => {
       window.removeEventListener('requests-changed', requests);
       window.removeEventListener('tasks-changed', tasks);
       window.removeEventListener('approvals-changed', approvals);
       window.removeEventListener('mail-changed', mail);
       window.removeEventListener('approvals-changed', bd);
+      window.removeEventListener('approvals-changed', reports);
     };
   }, [signedIn, approves, sells, pathname]);
   return waiting;

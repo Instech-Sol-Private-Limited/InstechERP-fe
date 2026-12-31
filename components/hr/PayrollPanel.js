@@ -12,6 +12,7 @@ import { useConfirm } from '../Confirm';
 import MonthPicker from '../MonthPicker';
 import RecordForm from '../RecordForm';
 import Payslip from './Payslip';
+import OpenPoints from './OpenPoints';
 import PrepareSalaries from './PrepareSalaries';
 import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, Person, SearchInput, Stat, StatusBadge, Stats } from '../ui';
 
@@ -193,6 +194,7 @@ export default function PayrollPanel() {
             <Stat label="Still to pay" value={money.show(total(unpaid), 'PKR', { round: true })} note={plural(unpaid.length, 'salary', 'salaries')} />
             <Stat label="Approval" value={run ? <StatusBadge status={run.status} /> : 'Not sent'} note={run ? <Link href="/hr?tab=requests" className="link relative">Open salary approvals</Link> : undefined} />
           </Stats>
+          {data && !signedOff && <OpenPoints key={month} month={month} />}
           {!!rows.length && !!missing.length && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Not on this sheet yet: {missing.slice(0, 6).map((e) => e.employeeName).join(', ')}{missing.length > 6 ? ` and ${missing.length - 6} more` : ''}</p>}
           <Card flush>
             <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">

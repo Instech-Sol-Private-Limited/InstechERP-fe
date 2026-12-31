@@ -17,6 +17,7 @@ import RecordForm from '../RecordForm';
 import { useSignInDetails } from './SignInDetails';
 import { Badge, Blocks, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, PageLoading, Person, Tabs } from '../ui';
 import { DueBadge } from './MySteps';
+import OpenWork from './OpenWork';
 import { SettlementBadge } from '../accounts/SettlementsPanel';
 
 const TEXT = {
@@ -228,7 +229,7 @@ function JourneyView({ journey: j, kind, busy, run }) {
                 <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                   <div className="min-w-0 basis-64 sm:flex-1">
                     <p className={`break-words ${s.doneAt ? 'text-ink-3' : ''}`}>{s.title}</p>
-                    <p className="text-[13px] text-ink-3">{nameIn(ASSIGNEES, s.assignee)}{s.assignee === 'manager' ? `, ${j.employee.manager?.name || 'no manager chosen'}` : ''}{s.doneAt ? `. Done by ${s.doneBy?.name || 'a former user'}, ${shortDate(s.doneAt)}` : ''}</p>
+                    <p className="text-[13px] text-ink-3">{nameIn(ASSIGNEES, s.assignee)}{s.assignee === 'manager' ? `, ${j.employee.manager?.name || 'no manager chosen'}` : ''}{s.doneAt ? `. ${s.bySystem ? 'Ticked by itself' : `Done by ${s.doneBy?.name || 'a former user'}`}, ${shortDate(s.doneAt)}` : ''}</p>
                     {s.note && <p className="mt-0.5 break-words text-[13px] text-ink-2">{s.note}</p>}
                   </div>
                   <DueBadge step={s} />
@@ -239,6 +240,7 @@ function JourneyView({ journey: j, kind, busy, run }) {
           </ul>
         </Card>
         <div className={`grid items-start gap-6 ${leaving ? 'lg:grid-cols-2' : ''}`}>
+          {leaving && j.status !== 'cancelled' && <OpenWork journey={j} />}
           <Assets journey={j} busy={busy} run={run} />
           {leaving && <ExitInterview journey={j} run={run} />}
           {leaving && j.status !== 'cancelled' && <SettlementCard settlement={j.settlement} />}
