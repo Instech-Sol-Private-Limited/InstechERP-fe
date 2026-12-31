@@ -37,7 +37,7 @@ export default function TasksView({ id, data, busy, run }) {
       </div>
       {tasks.length ? (
         <>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="filters">
             <select aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)} className="input w-auto max-w-full"><option value="">Everyone</option>{people.map(([key, name]) => <option key={key} value={key}>{name}</option>)}<option value="none">Nobody yet</option></select>
             {plan.milestones.length > 0 && <select aria-label="Milestone" value={milestone} onChange={(e) => setMilestone(e.target.value)} className="input w-auto max-w-full"><option value="">All milestones</option>{plan.milestones.map((m) => <option key={m._id} value={m._id}>{m.title}</option>)}</select>}
             <div className="ml-auto flex flex-wrap items-center gap-2">{data.project.status === 'active' && <Link href={`/development?tab=board&project=${id}`} className="btn-quiet">Sprints</Link>}{add}</div>

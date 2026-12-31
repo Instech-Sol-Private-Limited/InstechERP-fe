@@ -214,7 +214,7 @@ export default function EmployeesPanel() {
         <LoadError what="employees" onRetry={load} />
       ) : (
         <Card flush>
-          <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+          <div className="filters border-b border-line p-4">
             <SearchInput value={query} onChange={setQuery} placeholder="Search employees" />
             <Segmented label="Status" value={status} onChange={setStatus} items={[['active', rows ? `Active (${rows.filter((e) => e.status === 'active').length})` : 'Active'], ['former', 'Inactive'], ['', 'Everyone']]} />
           </div>

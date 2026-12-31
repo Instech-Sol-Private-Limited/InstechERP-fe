@@ -11,7 +11,7 @@ import { RequestStatus } from '../approvals';
 import MonthPicker from '../MonthPicker';
 import WaitingStrip from '../WaitingStrip';
 import Attention from './Attention';
-import { BarList, Card, Empty, LoadError, PageHeader, PageLoading, Person, Stat, Stats } from '../ui';
+import { BarList, Card, LoadError, PageHeader, PageLoading, Person, Stat, Stats } from '../ui';
 
 const STEPS = ['Prepared', 'Sent for approval', 'Approved', 'Paid'];
 const stepOf = (run, rows) => ({ submitted: 2, under_review: 2, amendment_requested: 1, approved: 3, paid: 4 })[run?.status] || (rows ? 1 : 0);
@@ -92,10 +92,10 @@ export default function OverviewPanel() {
       <div className="space-y-6">
         {user?.role === 'hr' && <WaitingStrip />}
         {runsHr(user) && <Attention />}
-        <Stats columns={showSalaries ? 4 : 2}>
+        <Stats columns={!showSalaries ? 2 : data.payrolls.length ? 4 : 3}>
           <Stat label="Active employees" value={data.employees.length} href="/hr?tab=employees" />
-          {showSalaries && <Stat label="Payroll" value={money.show(pkr(data.payrolls, 'netSalaryPKR', 'netSalary'), 'PKR', { round: true })} href="/hr?tab=payroll" />}
-          {showSalaries && <Stat label="Salaries still to pay" value={money.show(pkr(unpaid, 'netSalaryPKR', 'netSalary'), 'PKR', { round: true })} note={plural(unpaid.length, 'salary', 'salaries')} />}
+          {showSalaries && <Stat label="Payroll" value={data.payrolls.length ? money.show(pkr(data.payrolls, 'netSalaryPKR', 'netSalary'), 'PKR', { round: true }) : 'Not prepared'} href="/hr?tab=payroll" />}
+          {showSalaries && data.payrolls.length > 0 && <Stat label="Salaries still to pay" value={money.show(pkr(unpaid, 'netSalaryPKR', 'netSalary'), 'PKR', { round: true })} note={unpaid.length ? plural(unpaid.length, 'salary', 'salaries') : 'All paid'} />}
           <Stat label="Expenses" value={money.show(pkr(data.expenses, 'amountPKR', 'amount'), 'PKR', { round: true })} href="/hr?tab=expenses" />
         </Stats>
         <div className={`grid gap-6 ${seesTime && showSalaries ? 'xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
@@ -126,7 +126,7 @@ export default function OverviewPanel() {
                   </li>
                 ))}
               </ul>
-            ) : <Empty title="No requests waiting" />}
+            ) : <p className="px-5 py-6 text-ink-2">Everybody has an answer. New requests show up here.</p>}
           </Card>
         )}
       </div>

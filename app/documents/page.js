@@ -45,7 +45,7 @@ export default function DocumentsPage() {
       {adding && <NewDocument {...adding} onClose={() => setAdding(null)} />}
       {uploading && <FileForm info={data} onSaved={load} onClose={() => setUploading(false)} />}
       <PageHeader title="Documents" description="What you write from a template, and the files you upload" actions={<><button type="button" disabled={!data} onClick={() => setUploading(true)} className="btn-secondary"><Upload size={16} strokeWidth={1.5} /> Upload</button>{fresh}</>} />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="filters mb-4">
         <SearchInput value={query} onChange={setQuery} placeholder="Search name or number" />
         {used.length > 1 && <Segmented label="Department" value={area} onChange={setArea} items={[['all', 'All'], ...used.map((a) => [a.key, a.label])]} />}
       </div>

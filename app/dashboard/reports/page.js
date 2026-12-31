@@ -80,7 +80,7 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader title="Reports" description="Income, spending and hours for any week, month or year" actions={<button type="button" disabled={!data?.timeline?.length} onClick={download} className="btn-secondary"><Download size={16} strokeWidth={1.5} /> Download CSV</button>} />
-      <div className="mb-6 flex flex-wrap items-center gap-3">
+      <div className="filters mb-6">
         <Segmented label="Period" value={filters.periodType} onChange={(periodType) => set({ periodType })} items={[['weekly', 'This week'], ['monthly', 'Month'], ['annual', 'Year']]} />
         {filters.periodType === 'monthly' && <MonthPicker value={filters.month} onChange={(month) => set({ month })} />}
         {filters.periodType === 'annual' && <input type="number" aria-label="Year" min="2000" max="2099" value={filters.year} onChange={(e) => set({ year: e.target.value })} className="input h-9 w-28" />}
