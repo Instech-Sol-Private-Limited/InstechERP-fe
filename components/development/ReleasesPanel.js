@@ -132,7 +132,7 @@ export default function ReleasesPanel() {
         <DataTable
           label="Releases"
           rows={data.releases}
-          empty={<Empty title={id ? 'This release is not here any more' : 'No releases yet'} action={add}>Small releases that go out often break less, and are easier to take back.</Empty>}
+          empty={<Empty title={id ? 'This release is not here any more' : 'No releases yet'}>Small releases that go out often break less, and are easier to take back.</Empty>}
           columns={[
             { label: 'Release', cell: (r) => <span className="block min-w-0"><button type="button" onClick={() => router.push(devLink('releases', r._id))} className="stretch break-words text-left font-medium">{r.version}</button><span className="block text-[13px] text-ink-3">{r.project.name}{r.kind === 'hotfix' && ', hotfix'}</span></span> },
             { label: 'Tasks', right: true, cell: (r) => r.tasks.length },

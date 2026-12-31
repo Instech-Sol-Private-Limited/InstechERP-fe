@@ -9,10 +9,10 @@ import { useDialog } from '../useDialog';
 
 const TEXT = {
   waiting: (l) => ['Waiting for approval', `The ${ROLE_LABELS[l.role]} role can see more than an employee, so the Operations Manager or the Super Admin has to approve it. They get the one-time password and hand it over.`],
-  no_email: () => ['No login yet', 'There is no email on the record. Choose Portal access next to their name to add one. The login is made then.'],
-  bad_email: (l) => ['No login yet', `${l.email} is not a complete email address. Choose Portal access next to their name to correct it.`],
-  email_taken: (l) => ['No login yet', `${l.email} already belongs to another account. Choose Portal access next to their name and use another email.`],
-  failed: () => ['No login yet', 'The login could not be made. Choose Portal access next to their name to try again.'],
+  no_email: () => ['No login yet', 'There is no email on the record. Open their profile under Employees and choose Sign-in access to add one. The login is made then.'],
+  bad_email: (l) => ['No login yet', `${l.email} is not a complete email address. Open their profile under Employees and choose Sign-in access to correct it.`],
+  email_taken: (l) => ['No login yet', `${l.email} already belongs to another account. Open their profile under Employees, choose Sign-in access and use another email.`],
+  failed: () => ['No login yet', 'The login could not be made. Open their profile under Employees and choose Sign-in access to try again.'],
 };
 
 function Dialog({ name, login: l, onClose }) {

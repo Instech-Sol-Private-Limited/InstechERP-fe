@@ -64,13 +64,13 @@ export default function NotificationBell({ user }) {
           setOpen(!open);
           if (!open) load();
         }}
-        className="relative flex h-11 w-11 items-center justify-center rounded-lg bg-white/15 transition-colors hover:bg-white/25"
+        className="btn-quiet relative w-11 px-0 sm:w-10"
       >
         <Bell size={18} strokeWidth={1.75} />
-        {data.unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-[20px] rounded-md bg-white px-1 text-center text-[12px] font-semibold leading-5 text-ink">{data.unread > 99 ? '99+' : data.unread}</span>}
+        {data.unread > 0 && <span aria-hidden="true" className="absolute right-0 top-0 min-w-[18px] rounded-md bg-bad px-1 text-center text-[11px] font-semibold leading-[18px] text-white">{data.unread > 99 ? '99+' : data.unread}</span>}
       </button>
       {open && (
-        <section aria-label="Notifications" className="menu fixed inset-x-4 top-[72px] overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-[52px] sm:w-96">
+        <section aria-label="Notifications" className="menu fixed inset-x-4 top-[72px] overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96">
           <div className="flex h-12 items-center justify-between border-b border-line px-4">
             <h2 className="text-base">Notifications</h2>
             {data.unread > 0 && <button type="button" onClick={() => read()} className="link text-[13px]">Mark all as read</button>}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WITHOUT_CODE, opensArea } from '../../lib/designations';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -42,7 +42,7 @@ function TimeForm({ log, data, onClose, onSave }) {
   );
 }
 
-function Task({ task: t, today, busy, run, onTime }) {
+function Task({ task: t, today, busy, run, onTime, marked }) {
   const confirm = useConfirm();
   const { user } = useAuth();
   const [handing, setHanding] = useState(false);
@@ -58,7 +58,7 @@ function Task({ task: t, today, busy, run, onTime }) {
     if (text) update({ estimateHours: Number(text.replace(',', '.')) }, 'Estimate saved');
   };
   return (
-    <li className="px-5 py-4">
+    <li id={`task-${t._id}`} className={`scroll-mt-24 px-5 py-4 transition-colors duration-700 ${marked ? 'bg-brand-tint' : ''}`}>
       {handing && (
         <RecordForm
           title="Hand in"
@@ -127,11 +127,26 @@ function Work() {
   const { data, failed, busy, load, run } = useRecords(portalAPI.work);
   const [logging, setLogging] = useState(null);
   useAddParam(() => setLogging({}), !!data);
+  // The task that was picked on the home page is brought into view, and stands out for a moment.
+  const wanted = useSearchParams().get('task');
+  const [marked, setMarked] = useState(null);
+  const ready = !!data?.tasks.some((t) => t._id === wanted);
+  useEffect(() => {
+    if (!ready) return undefined;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(`task-${wanted}`)?.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+    setMarked(wanted);
+    const timer = setTimeout(() => setMarked(null), 2200);
+    return () => clearTimeout(timer);
+  }, [ready, wanted]);
+  const places = useRef(new Map());
   if (failed) return <LoadError what="your work" onRetry={load} />;
   if (!data) return <PageLoading />;
-  // What was sent back or is going on comes first, finished work last.
+  // What was sent back or is going on comes first, finished work last. A task then keeps its place, so nothing jumps away after Start.
   const order = { in_progress: 0, todo: 1, review: 2, done: 3 };
   const tasks = [...data.tasks].sort((a, b) => order[a.status] - order[b.status]);
+  tasks.forEach((t) => places.current.has(t._id) || places.current.set(t._id, places.current.size));
+  tasks.sort((a, b) => places.current.get(a._id) - places.current.get(b._id));
   const canLog = data.projects.length > 0 || tasks.some((t) => t.status !== 'done');
   const remove = async (l) => {
     if (await confirm({ title: 'Delete these hours?', body: `${l.taskTitle}, ${hoursText(l.hours)}` })) run(() => portalAPI.deleteTime(l._id), 'Deleted');
@@ -140,7 +155,7 @@ function Work() {
     <div className="space-y-6">
       {logging && <TimeForm log={logging} data={data} onClose={() => setLogging(null)} onSave={(form) => run(() => (logging._id ? portalAPI.updateTime(logging._id, form) : portalAPI.createTime(form)), 'Hours saved')} />}
       <Card title="Project tasks" description="Hand a task in when it is ready. Your project manager checks it." flush>
-        {tasks.length ? <ul className="divide-y divide-line border-t border-line">{tasks.map((t) => <Task key={t._id} task={t} today={data.today} busy={busy} run={run} onTime={setLogging} />)}</ul> : <Empty title="No tasks for you right now">Your project manager gives you tasks. They show up here.</Empty>}
+        {tasks.length ? <ul className="divide-y divide-line border-t border-line">{tasks.map((t) => <Task key={t._id} task={t} today={data.today} busy={busy} run={run} onTime={setLogging} marked={marked === t._id} />)}</ul> : <Empty title="No tasks for you right now">Your project manager gives you tasks. They show up here.</Empty>}
       </Card>
       {data.projects.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2">

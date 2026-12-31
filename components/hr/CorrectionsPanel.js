@@ -108,7 +108,7 @@ export default function CorrectionsPanel() {
               <Stat label="Still waiting for approval" value={report.open} />
               <Stat label="Because of the device" value={rows.filter((r) => r.reason === 'device').length} />
             </Stats>
-            <Card title={formatMonth(month)} action={!!fresh.length && <button type="button" disabled={busy} onClick={() => run(() => correctionsAPI.checked(fresh.map((r) => r._id)), 'Marked as checked')} className="btn-secondary btn-sm"><Check size={16} strokeWidth={1.5} /> Mark all as checked</button>} flush>
+            <Card title="Corrected days" action={!!fresh.length && <button type="button" disabled={busy} onClick={() => run(() => correctionsAPI.checked(fresh.map((r) => r._id)), 'Marked as checked')} className="btn-secondary btn-sm"><Check size={16} strokeWidth={1.5} /> Mark all as checked</button>} flush>
               <DataTable
                 label={`Corrections in ${formatMonth(month)}`}
                 rows={rows}

@@ -11,6 +11,7 @@ import { canManageProjects } from '../../../lib/roles';
 import { errorText, localToday, plural, shortDate, toDateInput } from '../../../lib/people';
 import { PLATFORMS, STAGES, isOverdue, labelOf } from '../../../lib/projects';
 import { useConfirm } from '../../../components/Confirm';
+import HealthBadge from '../../../components/HealthBadge';
 import RecordForm from '../../../components/RecordForm';
 import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, SearchInput, Stat, StatusBadge, Stats, Tabs } from '../../../components/ui';
 
@@ -31,7 +32,7 @@ function ProjectCards({ projects, linked, onLog }) {
               <h2 className="text-base">{<Link href={linked ? `/dashboard/projects/${p._id}` : `/delivery?tab=projects&open=${p._id}`} className="hover:underline">{p.name}</Link>}</h2>
               <p className="text-[13px] text-ink-3">{p.clientName || 'No client'}, {labelOf(PLATFORMS, p.platform)}</p>
             </div>
-            <StatusBadge status={p.healthStatus || 'on_track'} />
+            <HealthBadge project={p} />
           </div>
           <Blocks value={p.completionPercent} className="mt-4" />
           <dl className="mt-4 space-y-1.5">

@@ -94,7 +94,7 @@ export default function ReportsPage() {
           <Stats>
             <Stat label="Income" value={money.show(totals.incomePKR, 'PKR', { round: true })} note="After platform fees" />
             <Stat label={showSalaries ? 'Spent, with payroll' : 'Spent on expenses'} value={money.show((totals.expensesPKR || 0) + (totals.payrollPKR || 0), 'PKR', { round: true })} />
-            <Stat label={profitLabel} value={money.show(totals.profitPKR, 'PKR', { round: true })} tone={totals.profitPKR < 0 ? 'bad' : undefined} />
+            <Stat label={profitLabel} value={money.show(totals.profitPKR, 'PKR', { round: true })} tone={totals.profitPKR < 0 ? 'bad' : undefined} note={showSalaries && filters.periodType === 'monthly' && !totals.payrollPKR ? 'Salaries of this month are not paid yet' : undefined} />
             <Stat label="Hours logged" value={(totals.hours || 0).toFixed(1)} note={plural(totals.taskUpdates || 0, 'task update')} />
           </Stats>
           <Card title={`How ${period === 'This week' ? 'this week' : period} adds up`} description="Counts money that has moved; pending items are left out">
@@ -108,7 +108,7 @@ export default function ReportsPage() {
               ]}
             />
           </Card>
-          <div className={`grid items-start gap-6 ${showSalaries ? 'xl:grid-cols-3' : 'xl:grid-cols-2'}`}>
+          <div className={`grid gap-6 ${showSalaries ? 'xl:grid-cols-3' : 'xl:grid-cols-2'}`}>
             <Card
               title="Expenses"
               action={

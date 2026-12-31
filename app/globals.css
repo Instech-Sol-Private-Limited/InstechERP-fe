@@ -3,21 +3,20 @@
 @tailwind utilities;
 
 @layer base {
-  :root { --dept: #0F5138; --dept-tint: #DDF0E6; }
-  html { @apply bg-surface; }
+  html { @apply bg-canvas; }
   body {
-    @apply min-h-screen bg-surface font-sans text-sm font-normal text-ink antialiased;
+    @apply min-h-screen bg-canvas font-sans text-sm font-normal text-ink antialiased;
     font-variant-numeric: tabular-nums;
     overflow-x: clip;
   }
   h1, h2, h3 { @apply font-medium text-ink; }
-  h1 { letter-spacing: -.032em; text-wrap: balance; }
+  h1 { letter-spacing: -.022em; text-wrap: balance; }
   h2 { letter-spacing: -.012em; }
   ::selection { @apply bg-ink text-white; }
   :focus-visible { outline: 3px solid #2B62C9; outline-offset: 2px; }
-  .band :focus-visible { outline-color: #fff; }
+  .side :focus-visible { outline-color: #fff; outline-offset: -2px; }
   input, select, textarea { color-scheme: light; }
-  input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: var(--dept); }
+  input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: theme('colors.brand.DEFAULT'); }
   input[type='checkbox'], input[type='radio'] { @apply h-[18px] w-[18px]; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -26,65 +25,60 @@
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-line bg-surface; }
+  .card { @apply rounded-xl border border-line bg-surface shadow-card; }
 
-  /* A section of a page has no box: its text lines up with the page, and the space around it does the work. */
-  .flat { @apply -mx-5; }
+  /* The header of a card already draws the line above a list. */
   .flush > .border-t { border-top-width: 0; }
   .flush > .p-4 { padding-inline: 20px; }
-  .grid:has(> .flat), .grid:has(> * > .flat) { column-gap: 72px; }
+  /* A card in a card is a part of it, not another box. */
+  .card .card { @apply rounded-lg shadow-none; }
 
   /* 16px text on phones stops iOS from zooming into a focused field. */
   .input {
-    @apply h-11 w-full min-w-0 rounded-lg border-[1.5px] border-line-2 bg-surface px-3 text-base text-ink sm:text-sm
+    @apply h-11 w-full min-w-0 rounded-lg border border-line-2 bg-surface px-3 text-base text-ink sm:h-10 sm:text-sm
       placeholder:text-ink-3 transition-colors hover:border-ink-3
-      focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10
+      focus:border-brand focus:outline-none focus:ring-[3px] focus:ring-brand/15
       disabled:cursor-not-allowed disabled:bg-canvas disabled:text-ink-3 disabled:hover:border-line-2;
   }
-  textarea.input { @apply h-auto min-h-[88px] py-2.5; }
+  textarea.input { @apply h-auto min-h-[88px] py-2.5 sm:h-auto; }
   select.input {
     @apply cursor-pointer appearance-none pr-9;
     background: theme('colors.surface') url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235F646D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;
   }
 
   .btn {
-    @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-semibold
+    @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-medium sm:h-10
       transition-[background-color,color,transform] duration-150 active:scale-[.97]
       disabled:pointer-events-none disabled:opacity-50;
   }
-  .btn-primary { @apply btn bg-ink text-white hover:bg-[#2E333B]; }
-  .btn-secondary { @apply btn bg-canvas text-ink hover:bg-[#E6E8EB]; }
+  .btn-primary { @apply btn bg-brand text-white shadow-card hover:bg-brand-dark; }
+  .btn-secondary { @apply btn border border-line-2 bg-surface text-ink shadow-card hover:border-ink-3 hover:bg-canvas; }
   .btn-quiet { @apply btn text-ink-2 hover:bg-canvas hover:text-ink; }
   .btn-danger { @apply btn bg-bad text-white hover:bg-[#872A1E]; }
-  .btn-sm { @apply h-9 px-3 text-[14px]; }
-  .btn-icon { @apply btn-quiet h-10 w-10 px-0; }
+  .btn-sm { @apply h-9 px-3 text-[13px] sm:h-8; }
+  .btn-icon { @apply btn-quiet h-10 w-10 px-0 sm:h-9 sm:w-9; }
 
-  /* Buttons in the coloured band above a page. */
-  .band .btn-primary, .band .btn-secondary { @apply bg-white text-ink hover:bg-[color:var(--dept-tint)]; }
-  .band .btn-primary ~ .btn-secondary, .band .btn-secondary:has(~ .btn-primary), .band .btn-quiet, .band .btn-icon { @apply bg-white/15 text-white hover:bg-white/25; }
-  .band .input { @apply border-transparent; }
-
-  /* A small menu that opens from the band. */
+  /* A small menu that opens from the top bar. */
   .menu { @apply z-40 rounded-xl bg-surface font-normal text-ink shadow-float animate-rise; }
   .menu :focus-visible { outline-color: #2B62C9; outline-offset: -2px; }
 
-  .link { @apply font-semibold text-brand underline-offset-2 hover:underline; }
+  .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
 
   /* One table for every list. On phones each row becomes a small card, with two details next to each other. */
   .data-table { @apply block w-full text-left md:table; }
   .data-table thead { @apply hidden md:table-header-group; }
   .data-table tbody { @apply block divide-y divide-line md:table-row-group; }
   .data-table tr { @apply relative grid grid-cols-2 gap-x-4 gap-y-2.5 px-5 py-4 md:table-row; }
-  .data-table th { @apply whitespace-nowrap border-b border-line px-3 py-2.5 text-[14px] font-medium text-ink-3 first:pl-5 last:pr-5; }
-  .data-table td { @apply block min-w-0 break-words text-ink-2 md:table-cell md:px-3 md:py-3.5 md:text-left md:align-middle md:first:pl-5 md:last:pr-5; }
+  .data-table th { @apply whitespace-nowrap border-b border-line bg-[#FAFBFA] px-3 py-2.5 text-[13px] font-medium text-ink-3 first:pl-5 last:pr-5; }
+  .data-table td { @apply block min-w-0 break-words text-ink-2 md:table-cell md:px-3 md:py-3 md:text-left md:align-middle md:first:pl-5 md:last:pr-5; }
   .data-table td::before { content: attr(data-label); @apply block text-[13px] text-ink-3 md:hidden; }
   .data-table td:first-child { @apply col-span-2 text-ink; }
   .data-table td:first-child::before, .data-table td.actions::before { @apply hidden; }
   .data-table .right { @apply md:text-right; }
-  .data-table tbody tr { @apply md:transition-colors md:hover:bg-dept-tint; }
+  .data-table tbody tr { @apply md:transition-colors md:hover:bg-[#F8FAF9]; }
   .data-table td.actions { @apply col-span-2 md:w-px md:whitespace-nowrap md:text-right; }
   @media (max-width: 767px) {
-    .data-table td.nothing { display: none; }
+    .data-table td.nothing, .data-table td.wide { display: none; }
     .data-table td.actions > span > .btn-quiet:first-child { margin-left: -12px; }
     /* Buttons that are only icons sit next to the name. */
     .data-table tr:has(td.actions .btn-icon):not(:has(td.actions .btn-sm)) td.actions { position: absolute; right: 8px; top: 12px; z-index: 1; }
@@ -92,10 +86,15 @@
   }
   /* A wide table scrolls inside its card; the buttons of each row stay in view. */
   .data-table .actions { @apply md:sticky md:right-0 md:z-[1] md:bg-surface md:pl-2; }
-  .data-table tr:hover td.actions { @apply md:bg-dept-tint; }
+  .data-table tr:hover td.actions { @apply md:bg-[#F8FAF9]; }
+  .data-table th.actions { @apply md:bg-[#FAFBFA]; }
 
   /* Makes a whole row or card follow the link inside it. */
   .stretch::after { content: ''; @apply absolute inset-0; }
+}
+
+@media (max-width: 1023px) {
+  .toasts { bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
 }
 
 /* <Printable> is only for paper. */

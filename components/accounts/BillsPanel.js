@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, Plus, Trash2, X } from 'lucide-react';
 import { billsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
@@ -15,6 +15,7 @@ import { localToday, plural, sentence, shortDate, toDateInput } from '../../lib/
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Tabs } from '../ui';
+import RecordView from './RecordView';
 import { accountFields, useAccounts } from './money';
 
 const base = '/accounts?tab=bills';
@@ -123,6 +124,7 @@ export default function BillsPanel() {
   const [bill, setBill] = useState(null);
   const [vendor, setVendor] = useState(null);
   const [paying, setPaying] = useState(null);
+  const [viewing, setViewing] = useState(null);
   useAddParam(() => setBill({}), !!data);
   if (failed) return <LoadError what="bills" onRetry={load} />;
   if (!data) return <PageLoading />;
@@ -151,6 +153,7 @@ export default function BillsPanel() {
     if (await confirm({ title: `Delete ${b.title}?`, body: `${formatMoney(b.amount, b.currency)}${b.vendor ? ` from ${b.vendor}` : ''}. Only for a bill entered by mistake.` })) run(() => billsAPI.delete(b._id), 'Bill deleted');
   };
   const edit = (b) => setBill({ ...b, supplier: b.supplier?._id || '', date: toDateInput(b.date), dueDate: b.dueDate || localToday() });
+  const linkOf = (b) => /^https?:/.test(b.link || '') && <a href={b.link} target="_blank" rel="noreferrer" aria-label={`Open the file of ${b.title}`} title="Open the bill" className="btn-icon"><ExternalLink size={16} strokeWidth={1.5} /></a>;
   const add = view === 'suppliers'
     ? <button type="button" onClick={() => setVendor({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add supplier</button>
     : <button type="button" onClick={() => setBill({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add bill</button>;
@@ -159,6 +162,25 @@ export default function BillsPanel() {
     <>
       {bill && <BillForm bill={bill} vendors={vendors} onClose={() => setBill(null)} onSave={saveBill} />}
       {vendor && <VendorForm vendor={vendor} withholding={withholding} onClose={() => setVendor(null)} onSave={saveVendor} />}
+      {viewing && (
+        <RecordView
+          title={viewing.title}
+          onClose={() => setViewing(null)}
+          rows={[
+            ['Amount', formatMoney(viewing.amount, viewing.currency)],
+            ['Tax held back', viewing.taxWithheld > 0 && formatMoney(viewing.taxWithheld, viewing.currency)],
+            ['Paid on', shortDate(viewing.paidOn || viewing.date)],
+            ['Paid through', viewing.paymentMethod],
+            ['Supplier', viewing.vendor],
+            ['Bill number', viewing.billNumber],
+            ['Category', sentence(viewing.category)],
+            ['Date of the bill', shortDate(viewing.date)],
+            ['Pay by', viewing.dueDate && shortDate(viewing.dueDate)],
+            ['Approved by', viewing.approval?.status === 'approved' && viewing.approval.by?.name],
+            ['Note', viewing.note],
+          ]}
+        />
+      )}
       {paying && <PayForm bill={paying} withholdTax={withholdTax} withholding={withholding} onClose={() => setPaying(null)} onSave={async (form) => { await billsAPI.pay(paying._id, form); saved('Bill paid'); }} />}
       <PageHeader title="Bills" description={billLimit > 0 ? `Bills over ${formatMoney(billLimit, 'PKR')} need the Operations Manager's approval before you pay them` : "Every bill needs the Operations Manager's approval before you pay it"} actions={add} />
       <div className="space-y-6">
@@ -171,34 +193,37 @@ export default function BillsPanel() {
               rows={vendors}
               columns={[
                 { label: 'Supplier', cell: (v) => <span className="min-w-0"><span className="block font-medium">{v.name}</span><span className="block break-words text-[13px] text-ink-3">{[v.email, v.phone].filter(Boolean).join(', ') || 'No contact details'}</span></span> },
-                { label: 'What you buy', cell: (v) => (v.taxKind === 'none' ? '—' : withholding.find((w) => w.key === v.taxKind)?.label || '—') },
+                { label: 'What you buy', wide: true, cell: (v) => (v.taxKind === 'none' ? '—' : withholding.find((w) => w.key === v.taxKind)?.label || '—') },
                 { label: 'Taxpayers list', cell: (v) => (v.filer ? <Badge tone="good" dot>On the list</Badge> : <Badge>Not on the list</Badge>) },
                 { label: 'Pays within', cell: (v) => plural(v.payDays, 'day') },
                 { label: 'Status', cell: (v) => (v.archived ? 'Hidden' : 'In use') },
               ]}
-              actions={(v) => <IconButton icon={Pencil} label={`Edit ${v.name}`} onClick={() => setVendor(v)} />}
-              empty={<Empty title="No suppliers yet" action={add}>Hosting, internet, landlord, contractors. Their bank details and tax status are filled in for each bill.</Empty>}
+              onOpen={setVendor}
+              actions={(v) => <button type="button" onClick={() => setVendor(v)} className="btn-secondary btn-sm">Edit</button>}
+              empty={<Empty title="No suppliers yet">Hosting, internet, landlord, contractors. Their bank details and tax status are filled in for each bill.</Empty>}
             />
           ) : (
             <DataTable
               label={view === 'open' ? 'Bills to pay' : 'Paid bills'}
               rows={view === 'open' ? open : paid}
+              onOpen={view === 'open' ? edit : setViewing}
               columns={[
-                { label: 'Bill', cell: (b) => <span className="min-w-0"><span className="block break-words font-medium">{b.title}</span><span className="block break-words text-[13px] text-ink-3">{[b.vendor, b.billNumber && `no. ${b.billNumber}`].filter(Boolean).join(', ') || 'No supplier'}{b.link && /^https?:/.test(b.link) && <> <a href={b.link} target="_blank" rel="noreferrer" className="link">Open bill</a></>}</span>{b.approval?.status === 'rejected' && <span className="block break-words text-[13px] text-bad">{b.approval.comment}</span>}</span> },
-                { label: 'Category', cell: (b) => sentence(b.category) },
+                { label: 'Bill', cell: (b) => <span className="min-w-0"><span className="block break-words font-medium">{b.title}</span><span className="block break-words text-[13px] text-ink-3">{[b.vendor, b.billNumber && `no. ${b.billNumber}`].filter(Boolean).join(', ') || 'No supplier'}</span>{b.approval?.status === 'rejected' && <span className="block break-words text-[13px] text-bad">{b.approval.comment}</span>}</span> },
+                { label: 'Category', wide: true, cell: (b) => sentence(b.category) },
                 { label: 'Pay by', cell: (b) => <span className="whitespace-nowrap">{b.dueDate ? shortDate(b.dueDate) : 'No date'}</span> },
                 { label: 'Status', cell: (b) => <BillStatus bill={b} /> },
                 { label: 'Amount', right: true, cell: (b) => <span className="whitespace-nowrap"><span className="font-medium text-ink">{formatMoney(b.amount, b.currency)}</span>{b.taxWithheld > 0 && <span className="block text-[13px] text-ink-3">{formatMoney(b.taxWithheld, b.currency)} tax held back</span>}</span> },
               ]}
               actions={view === 'open' ? (b) => (
                 <>
-                  {b.approval?.status === 'waiting' && decides && <><button type="button" disabled={busy} onClick={() => answer(b, 'rejected')} className="btn-quiet btn-sm">Reject</button><button type="button" disabled={busy} onClick={() => answer(b, 'approved')} className="btn-primary btn-sm">Approve</button></>}
+                  {b.approval?.status === 'waiting' && decides && <><button type="button" disabled={busy} onClick={() => answer(b, 'approved')} className="btn-primary btn-sm">Approve</button><IconButton icon={X} label={`Reject ${b.title}`} disabled={busy} onClick={() => answer(b, 'rejected')} /></>}
                   {!['waiting', 'rejected'].includes(b.approval?.status) && <button type="button" disabled={busy} onClick={() => setPaying(b)} className="btn-secondary btn-sm">Pay</button>}
-                  <IconButton icon={Pencil} label={`Edit ${b.title}`} onClick={() => edit(b)} />
-                  <IconButton icon={Trash2} label={`Delete ${b.title}`} disabled={busy} onClick={() => remove(b)} />
+                  {(b.approval?.status === 'rejected' || (b.approval?.status === 'waiting' && !decides)) && <button type="button" onClick={() => edit(b)} className="btn-secondary btn-sm">Edit</button>}
+                  {linkOf(b)}
+                  {!(b.approval?.status === 'waiting' && decides) && <IconButton icon={Trash2} label={`Delete ${b.title}`} disabled={busy} onClick={() => remove(b)} />}
                 </>
-              ) : undefined}
-              empty={<Empty title={view === 'open' ? 'No bills to pay' : 'No paid bills yet'} action={view === 'open' && add}>{view === 'open' ? 'Add a bill when it arrives, and it shows up here until it is paid.' : 'Bills you paid in the last year are listed here.'}</Empty>}
+              ) : linkOf}
+              empty={<Empty title={view === 'open' ? 'No bills to pay' : 'No paid bills yet'}>{view === 'open' ? 'Add a bill when it arrives, and it shows up here until it is paid.' : 'Bills you paid in the last year are listed here.'}</Empty>}
             />
           )}
         </Card>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { expensesAPI } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useAddParam } from '../hooks/useTab';
@@ -12,6 +12,7 @@ import { errorText, formatMonth, localToday, sentence, shortDate, thisMonth, toD
 import { useConfirm } from './Confirm';
 import MonthPicker from './MonthPicker';
 import RecordForm from './RecordForm';
+import RecordView from './accounts/RecordView';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, SearchInput, Segmented, StatusBadge } from './ui';
 
 const CATEGORIES = ['software', 'office', 'salary', 'marketing', 'internet', 'equipment', 'tax', 'travel', 'utilities', 'rent', 'maintenance', 'other'];
@@ -34,6 +35,7 @@ export default function ExpensesPanel({ description, onChanged, children }) {
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('');
   const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const money = useMoney(rate);
   useAddParam(() => setEditing(blank()));
 
@@ -82,6 +84,8 @@ export default function ExpensesPanel({ description, onChanged, children }) {
       toast.error(errorText(err, 'Could not delete the expense'));
     }
   };
+  // What Accounts made can be read here, and changes on their own pages.
+  const open = (e) => (viaAccounts(e) ? setViewing(e) : setEditing({ ...blank(), ...e, date: toDateInput(e.date) || localToday() }));
   const add = <button type="button" onClick={() => setEditing(blank())} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add expense</button>;
 
   return (
@@ -114,6 +118,24 @@ export default function ExpensesPanel({ description, onChanged, children }) {
                 { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 300 },
               ],
             },
+          ]}
+        />
+      )}
+      {viewing && (
+        <RecordView
+          title={viewing.title}
+          note="This came through Accounts, so it changes there and not here."
+          onClose={() => setViewing(null)}
+          rows={[
+            ['Amount', money.show(viewing.amount, viewing.currency || 'PKR')],
+            ['Status', viewing.approval?.status === 'waiting' ? 'Waiting for approval' : sentence(viewing.status)],
+            ['Kind', ORIGIN[viewing.origin]],
+            ['Category', sentence(viewing.category)],
+            ['Date', shortDate(viewing.date)],
+            ['Paid to', viewing.vendor],
+            ['Paid by', viewing.paidBy],
+            ['Paid through', viewing.paymentMethod],
+            ['Note', viewing.note],
           ]}
         />
       )}
@@ -150,13 +172,14 @@ export default function ExpensesPanel({ description, onChanged, children }) {
                     { label: 'Expense', cell: (e) => <span className="block min-w-0"><span className="block font-medium">{e.title}</span><span className="text-[13px] text-ink-3">{ORIGIN[e.origin] || e.vendor || 'No supplier'}</span></span> },
                     { label: 'Category', cell: (e) => sentence(e.category) },
                     { label: 'Date', cell: (e) => <span className="whitespace-nowrap">{shortDate(e.date)}</span> },
-                    { label: 'Paid by', cell: (e) => <span>{e.paidBy || '—'}{e.paymentMethod && <span className="block text-[13px] text-ink-3">{e.paymentMethod}</span>}</span> },
+                    { label: 'Paid by', wide: true, cell: (e) => <span>{e.paidBy || '—'}{e.paymentMethod && <span className="block text-[13px] text-ink-3">{e.paymentMethod}</span>}</span> },
                     { label: 'Status', cell: (e) => (e.approval?.status === 'waiting' ? <Badge tone="warn" dot>Waiting for approval</Badge> : <StatusBadge status={e.status} />) },
                     { label: 'Amount', right: true, cell: (e) => <span className="font-medium text-ink">{money.show(e.amount, e.currency || 'PKR')}</span> },
                   ]}
-                  actions={(e) => !viaAccounts(e) && (
+                  onOpen={open}
+                  actions={(e) => (viaAccounts(e) ? <button type="button" onClick={() => open(e)} className="btn-secondary btn-sm">View</button> :
                     <>
-                      <IconButton icon={Pencil} label={`Edit ${e.title}`} onClick={() => setEditing({ ...blank(), ...e, date: toDateInput(e.date) || localToday() })} />
+                      <button type="button" onClick={() => open(e)} className="btn-secondary btn-sm">Edit</button>
                       <IconButton icon={Trash2} label={`Delete ${e.title}`} onClick={() => remove(e)} />
                     </>
                   )}

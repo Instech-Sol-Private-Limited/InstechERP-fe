@@ -157,7 +157,7 @@ export default function DevicesPanel() {
             {!data ? (
               <Loading />
             ) : !data.devices.length ? (
-              <Empty title="No devices yet" action={add}>Until there is one, employees check in from their portal.{!canSetUp && ' The Operations Manager or the Super Admin adds devices.'}</Empty>
+              <Empty title="No devices yet">Until there is one, employees check in from their portal.{!canSetUp && ' The Operations Manager or the Super Admin adds devices.'}</Empty>
             ) : (
               <ul className="divide-y divide-line">
                 {data.devices.map((d) => (

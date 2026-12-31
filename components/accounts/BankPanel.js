@@ -253,7 +253,7 @@ export default function BankPanel() {
               { label: 'Balance', right: true, cell: (a) => <span className={`whitespace-nowrap font-medium ${a.balance < 0 ? 'text-bad' : 'text-ink'}`}>{formatMoney(a.balance, a.currency)}{a.currency !== 'PKR' && <span className="block text-[13px] font-normal text-ink-3">{formatMoney(a.balancePKR, 'PKR')}</span>}</span> },
             ]}
             actions={(a) => <><IconButton icon={Pencil} label={`Edit ${a.name}`} onClick={() => setEditing(a)} /><IconButton icon={Trash2} label={`Delete ${a.name}`} disabled={busy} onClick={() => remove(a)} /></>}
-            empty={<Empty title="No accounts yet" action={add}>Add each bank account, wallet and cash box with its balance today. From then on, payments, bills and salaries keep it up to date.</Empty>}
+            empty={<Empty title="No accounts yet">Add each bank account, wallet and cash box with its balance today. From then on, payments, bills and salaries keep it up to date.</Empty>}
           />
           {data.accounts.length > active.length && <div className="border-t border-line p-3 text-center"><button type="button" onClick={() => setHidden((v) => !v)} className="btn-quiet btn-sm">{hidden ? 'Hide accounts not in use' : 'Show accounts not in use'}</button></div>}
         </Card>

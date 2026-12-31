@@ -65,7 +65,7 @@ function Paper({ invoice: i, company = {} }) {
   );
 }
 
-function PaymentForm({ invoice: i, onClose, onSave }) {
+export function PaymentForm({ invoice: i, onClose, onSave }) {
   const accounts = useAccounts();
   return (
     <RecordForm

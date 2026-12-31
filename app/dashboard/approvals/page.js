@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Plus } from 'lucide-react';
 import { approvalsAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { canSeeSalaries } from '../../../lib/roles';
 import { useAddParam, useTab } from '../../../hooks/useTab';
+import { useRecords } from '../../../hooks/useRecords';
 import { RequestRow } from '../../../components/approvals';
 import ExpenseRequests from '../../../components/ExpenseRequests';
 import { shortDate } from '../../../lib/people';
@@ -42,38 +43,26 @@ function DepartmentCard({ title, description, rows }) {
 
 export default function ApprovalsPage() {
   const [tab, setTab] = useTab(['waiting', 'others', 'mine'], 'waiting');
-  const [data, setData] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const { data, failed, load } = useRecords(approvalsAPI.list);
   const [kind, setKind] = useState('');
   const { user } = useAuth();
   const [asking, setAsking] = useState(false);
-  const load = useCallback(async () => {
-    setFailed(false);
-    try {
-      setData((await approvalsAPI.list()).data.data);
-    } catch {
-      setFailed(true);
-    }
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
-
   useAddParam(() => setAsking(true));
 
-  const all = data?.[tab] || [];
+  // Whoever has full access can answer a request that is with somebody else too.
+  const more = (data?.others || []).filter((r) => r.canDecide);
+  const rest = (data?.others || []).filter((r) => !r.canDecide);
+  const all = tab === 'waiting' ? [...(data?.waiting || []), ...more] : rest;
   const shown = all.length ? kind : '';
-  const rows = all.filter((r) => !shown || r.kind === shown);
+  const ofKind = (list) => list.filter((r) => !shown || r.kind === shown);
+  const rows = ofKind(tab === 'waiting' ? data?.waiting || [] : rest);
+  const also = tab === 'waiting' ? ofKind(more) : [];
   const kinds = KINDS.filter(([id]) => id !== 'payroll' || canSeeSalaries(user));
   const departments = tab === 'waiting' && !shown ? DEPARTMENTS.filter(([key]) => data?.[key]?.length) : [];
-  const ask = () => {
-    setAsking(true);
-    setTab('mine');
-  };
   return (
     <>
-      <PageHeader title="Approvals" description="Everything that needs an answer from you" actions={<button type="button" onClick={ask} className="btn-secondary"><Plus size={16} strokeWidth={1.5} /> Request an expense</button>} />
-      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'Waiting for you', data && data.waiting.length + (data.hr?.length || 0) + (data.accounts?.length || 0) + (data.projects?.length || 0) + (data.development?.length || 0)], ['others', 'Other requests', data?.others.length], ['mine', 'My expense requests']]} />
+      <PageHeader title="Approvals" description="Everything that needs an answer from you" actions={<Link href="/dashboard/approvals?tab=mine&add=1" className="btn-secondary"><Plus size={16} strokeWidth={1.5} /> Request an expense</Link>} />
+      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'To answer', data && data.waiting.length + more.length + (data.hr?.length || 0) + (data.accounts?.length || 0) + (data.projects?.length || 0) + (data.development?.length || 0)], ['others', 'Everything else', data && rest.length], ['mine', 'My expense requests']]} />
       {tab === 'mine' ? (
         <ExpenseRequests asking={asking} setAsking={setAsking} />
       ) : failed ? (
@@ -82,16 +71,21 @@ export default function ApprovalsPage() {
         <div className="space-y-4">
           {all.length > 0 && <Segmented label="Kind of request" value={shown} onChange={setKind} items={kinds} />}
           {departments.map(([key, title, description]) => <DepartmentCard key={key} title={title} description={description} rows={data[key]} />)}
-          {/* An empty list says nothing while a department above still waits for an answer. */}
-          {(!data || rows.length > 0 || !departments.length) && (
-            <Card flush>
+          {/* An empty list says nothing while something else still waits for an answer. */}
+          {(!data || rows.length > 0 || (!departments.length && !also.length)) && (
+            <Card title={also.length ? 'Waiting for you' : undefined} flush>
               {!data ? (
                 <Loading />
               ) : rows.length ? (
                 <ul className="divide-y divide-line">{rows.map((r) => <RequestRow key={r._id} request={r} onChanged={load} />)}</ul>
               ) : (
-                <Empty title={tab === 'waiting' ? 'Nothing waits for you' : 'No requests here'}>{tab === 'waiting' ? 'A request shows up here when it reaches your step.' : 'Requests you answered, or that are with someone else, are listed here.'}</Empty>
+                <Empty title={tab === 'waiting' ? 'Nothing to answer' : 'No requests here'}>{tab === 'waiting' ? 'A request shows up here when it reaches your step.' : 'Requests you answered, or that are with someone else, are listed here.'}</Empty>
               )}
+            </Card>
+          )}
+          {also.length > 0 && (
+            <Card title="You can also answer these" description="They are with somebody else right now, but you may answer for them" flush>
+              <ul className="divide-y divide-line">{also.map((r) => <RequestRow key={r._id} request={r} onChanged={load} />)}</ul>
             </Card>
           )}
         </div>

@@ -149,7 +149,7 @@ export default function Builder({ initial, catalog }) {
   return (
     <form onSubmit={save} noValidate>
       <button type="button" onClick={leave} className="mb-3 inline-flex items-center gap-1.5 rounded text-[13px] text-ink-3 transition-colors hover:text-ink"><ArrowLeft size={14} strokeWidth={1.5} /> Automations</button>
-      <h1 className="mb-6 text-[28px] leading-9">{initial?._id ? 'Edit automation' : 'New automation'}</h1>
+      <h1 className="mb-6 text-[26px] font-semibold leading-9">{initial?._id ? 'Edit automation' : 'New automation'}</h1>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <Field label="Name" className="mb-6"><input className="input" maxLength={80} placeholder="Welcome a new employee" value={name} onChange={(e) => setName(e.target.value)} /></Field>

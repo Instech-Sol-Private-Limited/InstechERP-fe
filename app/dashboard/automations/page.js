@@ -15,7 +15,7 @@ import { Card, Empty, IconButton, LoadError, PageHeader, PageLoading, Tabs } fro
 function Templates({ templates, triggers }) {
   const groups = [...new Set(templates.map((t) => t.group))];
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {groups.map((group) => (
         <section key={group} aria-label={group}>
           <h2 className="mb-3 text-base">{group}</h2>

@@ -9,7 +9,8 @@ import { useRecords } from '../../hooks/useRecords';
 import { formatMoney } from '../../lib/currency';
 import { dayText, firstDeadline, hoursText, isLate, projectLink } from '../../lib/delivery';
 import { canManageProjects } from '../../lib/roles';
-import { HEALTH, STAGES, labelOf } from '../../lib/projects';
+import { STAGES, healthOptions, labelOf } from '../../lib/projects';
+import HealthBadge from '../HealthBadge';
 import { Badge, Blocks, LoadError, PageHeader, PageLoading, Stat, StatusBadge, Stats, Tabs } from '../ui';
 import BriefView from './BriefView';
 import { ProjectChanges } from './ChangesPanel';
@@ -65,7 +66,7 @@ export default function ProjectView({ id }) {
             <button type="button" onClick={() => setForm('note')} className="btn-secondary">Send a note</button>
             <Link href={`/email?about=project&record=${id}`} className="btn-quiet">Write to the client</Link>
             {project.status !== 'active' && <StatusBadge status={project.status} />}
-            {can.run ? <>{choose('deliveryStage', 'Stage', STAGES)}{choose('healthStatus', 'Health', HEALTH)}</> : <><Badge>{labelOf(STAGES, project.deliveryStage)}</Badge>{project.status === 'active' && <StatusBadge status={project.healthStatus} />}</>}
+            {can.run ? <>{choose('deliveryStage', 'Stage', STAGES)}{choose('healthStatus', 'Health', healthOptions(overdue))}</> : <><Badge>{labelOf(STAGES, project.deliveryStage)}</Badge>{project.status === 'active' && <HealthBadge project={project} />}</>}
           </>
         }
       />

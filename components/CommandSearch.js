@@ -2,11 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FolderOpen, Search, Users } from 'lucide-react';
+import { FolderOpen, ListTodo, Search, Users } from 'lucide-react';
 import { actionsFor } from '../lib/actions';
-import { employeesAPI, projectsAPI } from '../lib/api';
+import { employeesAPI, portalAPI, projectsAPI } from '../lib/api';
 import { recentPages } from '../lib/recent';
-import { canManageProjects } from '../lib/roles';
+import { canManageProjects, isPortalUser } from '../lib/roles';
 import { useDialog } from './useDialog';
 
 const OFFICE = ['superadmin', 'operations_manager', 'admin', 'accountant', 'hr'];
@@ -38,7 +38,6 @@ const ALSO = {
   '/dashboard/designations': 'roles access permissions',
   '/dashboard/settings': 'exchange rate dollar approval steps',
   '/portal?tab=account': 'password picture photo address phone emergency salary designation profile',
-  '/portal?tab=account': 'password',
   '/dashboard/automations': 'workflow reminders',
 };
 
@@ -55,9 +54,12 @@ export default function CommandSearch({ user, groups, onClose }) {
     Promise.all([
       canManageProjects(user) || user.role === 'accountant' ? projectsAPI.list({ limit: 200 }).catch(() => none) : none,
       OFFICE.includes(user.role) ? employeesAPI.list().catch(() => none) : none,
-    ]).then(([p, e]) => {
+      isPortalUser(user) ? portalAPI.work().then((res) => res.data.data).catch(() => null) : null,
+    ]).then(([p, e, mine]) => {
       if (!current) return;
       setRecords([
+        ...(mine?.projects || []).map((x) => ({ href: `/portal?tab=work&project=${x._id}`, label: x.name, detail: 'My project', icon: FolderOpen })),
+        ...(mine?.tasks || []).filter((t) => t.status !== 'done').map((t) => ({ href: `/portal?tab=work&task=${t._id}`, label: t.title, detail: t.project.name, icon: ListTodo })),
         ...p.data.data.map((x) => ({ href: `/dashboard/projects/${x._id}`, label: x.name, detail: x.clientName || 'Project', icon: FolderOpen })),
         ...e.data.data.map((x) => ({ href: `/hr?tab=employees&q=${encodeURIComponent(x.employeeName)}`, label: x.employeeName, detail: x.designation || 'Employee', icon: Users })),
       ]);
@@ -77,7 +79,7 @@ export default function CommandSearch({ user, groups, onClose }) {
     .filter((r) => words.every((w) => `${r.label} ${r.detail} ${ALSO[r.href] || ''}`.toLowerCase().includes(w)))
     .sort((a, b) => b.label.toLowerCase().startsWith(words[0]) - a.label.toLowerCase().startsWith(words[0]));
   const sections = words.length
-    ? [['Pages', match(pages).slice(0, 8)], ['Projects and people', match(records).slice(0, 12)], ['Add something', match(actions)]]
+    ? [['Pages', match(pages).slice(0, 8)], ['Projects, tasks and people', match(records).slice(0, 12)], ['Add something', match(actions)]]
     : [['Opened lately', recent], ['Pages', pages], ['Add something', actions]];
   const results = sections.flatMap(([title, list]) => list.map((r, i) => ({ ...r, heading: i ? null : title })));
   const open = (item) => {
@@ -98,7 +100,7 @@ export default function CommandSearch({ user, groups, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/40 px-4 pt-[12vh] animate-fade" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/30 px-4 pt-[12vh] animate-fade" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label="Search" tabIndex={-1} className="w-full max-w-lg overflow-hidden rounded-xl bg-surface shadow-float animate-rise">
         <div className="relative border-b border-line">
           <Search size={18} strokeWidth={1.5} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-3" />

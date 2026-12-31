@@ -14,7 +14,7 @@ import Change from './requests/Change';
 import { Badge, Person, StatusBadge } from './ui';
 
 export const RequestStatus = ({ request }) =>
-  request.status === 'pending' ? <Badge tone="warn" dot>{request.stage === 'manager' ? 'With the manager' : request.stage ? `With ${stageLabel(request.stage)}` : 'Waiting'}</Badge> : <StatusBadge status={request.status} />;
+  request.status === 'pending' ? <Badge tone="warn" dot>{request.canDecide ? 'Waiting for you' : request.stage === 'manager' ? 'With the manager' : request.stage ? `With ${stageLabel(request.stage)}` : 'Waiting'}</Badge> : <StatusBadge status={request.status} />;
 
 // Who answered, and who is still to come.
 export function Steps({ request }) {
@@ -76,6 +76,7 @@ function SalaryAnswer({ request: r, onClose, onSave }) {
 export function RequestRow({ request: r, onChanged }) {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);
   const [answering, setAnswering] = useState(false);
   const [title, detail] = ABOUT[r.kind](r);
   const text = r.reason && r.kind === 'leave' ? r.reason : r.kind === 'payroll' ? r.details : r.note;
@@ -85,9 +86,9 @@ export function RequestRow({ request: r, onChanged }) {
     const next = data.data;
     toast.success(decision === 'rejected' ? (r.status === 'approved' ? 'Taken back' : 'Request rejected') : next.status === 'approved' ? 'Request approved' : `Approved. Now with ${stageLabel(next.stage)}`);
   };
-  const refresh = () => {
-    onChanged();
+  const refresh = async () => {
     window.dispatchEvent(new Event('approvals-changed'));
+    await onChanged();
   };
   const answer = async (decision) => {
     if (decision === 'approved' && r.kind === 'payroll' && !r.outcome?.side) return setAnswering(true);
@@ -102,36 +103,44 @@ export function RequestRow({ request: r, onChanged }) {
       if (!comment) return undefined;
     }
     setBusy(true);
+    // An answered request leaves the list at once, and comes back when the answer could not be saved.
+    setGone(r.status === 'pending');
     try {
-      await send(decision, comment);
+      await Promise.all([send(decision, comment), new Promise((done) => setTimeout(done, 220))]);
+      await refresh();
     } catch (err) {
       toast.error(errorText(err, 'Could not answer the request'));
-    } finally {
-      setBusy(false);
-      refresh();
+      setGone(false);
+      await refresh();
     }
+    setGone(false);
+    setBusy(false);
     return undefined;
   };
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
-      {answering && <SalaryAnswer request={r} onClose={() => setAnswering(false)} onSave={async ({ comment, side, amount }) => { await send('approved', comment, { side, amount }); refresh(); }} />}
-      <div className="min-w-0 max-w-3xl">
-        <Person name={nameOf(r)} detail={[r.employee?.designation, r.employee?.manager?.name && `${r.employee.manager.name}'s team`].filter(Boolean).join(', ') || undefined} />
-        <p className="mt-2 font-medium">{title}</p>
-        <p className="text-ink-2">{detail}</p>
-        {text && <p className="mt-1 whitespace-pre-wrap break-words text-ink-2">{text}</p>}
-        {r.kind === 'attendance' && <Change request={r} />}
-        {r.outcome?.side && <p className="mt-1 font-medium">{OUTCOME[r.outcome.side](r.outcome)}</p>}
-        {r.link && <a href={r.link} target="_blank" rel="noreferrer" className="link">Open proof</a>}
-        {r.receiptLink && <a href={r.receiptLink} target="_blank" rel="noreferrer" className="link">Open receipt</a>}
-        <Steps request={r} />
-        {!r.steps?.length && r.reviewedBy && <p className="mt-1 text-[13px] text-ink-3">Answered by {r.reviewedBy.name}{r.reviewComment ? `: ${r.reviewComment}` : ''}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <RequestStatus request={r} />
-        {(r.canDecide || r.canWithdraw) && <button type="button" disabled={busy} onClick={() => answer('rejected')} className="btn-secondary btn-sm">{r.canWithdraw ? 'Take back' : 'Reject'}</button>}
-        {r.canDecide && <button type="button" disabled={busy} onClick={() => answer('approved')} className="btn-primary btn-sm">{r.kind === 'payroll' && !r.outcome?.side ? 'Answer' : 'Approve'}</button>}
+    <li inert={gone ? '' : undefined} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${gone ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`}>
+      <div className="min-h-0 overflow-hidden">
+        <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
+          {answering && <SalaryAnswer request={r} onClose={() => setAnswering(false)} onSave={async ({ comment, side, amount }) => { await send('approved', comment, { side, amount }); refresh(); }} />}
+          <div className="min-w-0 max-w-3xl">
+            <Person name={nameOf(r)} detail={[r.employee?.designation, r.employee?.manager?.name && `${r.employee.manager.name}'s team`].filter(Boolean).join(', ') || undefined} />
+            <p className="mt-2 font-medium">{title}</p>
+            <p className="text-ink-2">{detail}</p>
+            {text && <p className="mt-1 whitespace-pre-wrap break-words text-ink-2">{text}</p>}
+            {r.kind === 'attendance' && <Change request={r} />}
+            {r.outcome?.side && <p className="mt-1 font-medium">{OUTCOME[r.outcome.side](r.outcome)}</p>}
+            {r.link && <a href={r.link} target="_blank" rel="noreferrer" className="link">Open proof</a>}
+            {r.receiptLink && <a href={r.receiptLink} target="_blank" rel="noreferrer" className="link">Open receipt</a>}
+            <Steps request={r} />
+            {!r.steps?.length && r.reviewedBy && <p className="mt-1 text-[13px] text-ink-3">Answered by {r.reviewedBy.name}{r.reviewComment ? `: ${r.reviewComment}` : ''}</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <RequestStatus request={r} />
+            {(r.canDecide || r.canWithdraw) && <button type="button" disabled={busy} onClick={() => answer('rejected')} className="btn-secondary btn-sm">{r.canWithdraw ? 'Take back' : 'Reject'}</button>}
+            {r.canDecide && <button type="button" disabled={busy} onClick={() => answer('approved')} className="btn-primary btn-sm">{r.kind === 'payroll' && !r.outcome?.side ? 'Answer' : 'Approve'}</button>}
+          </div>
+        </div>
       </div>
     </li>
   );

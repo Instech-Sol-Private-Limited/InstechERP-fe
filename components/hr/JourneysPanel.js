@@ -382,7 +382,7 @@ export default function JourneysPanel({ kind }) {
               { label: 'Progress', cell: (j) => <Blocks value={progress(j)} /> },
               { label: 'Status', cell: (j) => (j.status === 'completed' ? <Badge tone="good" dot>Completed</Badge> : j.status === 'cancelled' ? <Badge>Stopped</Badge> : lateSteps(j) ? <Badge tone="bad" dot>{plural(lateSteps(j), 'step')} overdue</Badge> : <Badge tone="info" dot>On time</Badge>) },
             ]}
-            empty={<Empty title={view === 'active' ? TEXT[kind].empty : 'Nothing here yet'} action={view === 'active' && add}>{view === 'active' ? TEXT[kind].help : null}</Empty>}
+            empty={<Empty title={view === 'active' ? TEXT[kind].empty : 'Nothing here yet'}>{view === 'active' ? TEXT[kind].help : null}</Empty>}
           />
         </Card>
       )}

@@ -31,7 +31,7 @@ export default function TodayPanel() {
           <Stat label="Won this month" value={stats.won} note={stats.won ? `Worth ${formatMoney(stats.wonValue)}` : undefined} href="/bd?tab=leads&show=won" />
           <Stat label="To ask clients for" value={formatMoney(stats.ready)} note={`${formatMoney(stats.requested)} asked, not paid yet`} href="/delivery?tab=milestones" />
         </Stats>
-        <div className={`grid items-start gap-6 ${manages ? 'xl:grid-cols-2' : ''}`}>
+        <div className={`grid gap-6 ${manages ? 'xl:grid-cols-2' : ''}`}>
           {manages && (
             <Card title="Logged today" action={<Link href="/bd?tab=log" className="link">Daily log</Link>} flush>
               <DataTable
