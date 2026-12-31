@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const HOLD = 220; // how long a finger rests on a card before it is lifted, so swiping still scrolls
+const NEAR = 240; // pixels
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Carries cards between lists with a mouse, a pen or a finger.
@@ -34,13 +35,22 @@ export function useDrag({ onDrop, allows }) {
     const at = { ...from };
     const box = card.getBoundingClientRect();
     let ghost = null;
+    let kept = [];
     let place = null;
     let frame = 0;
     let timer = 0;
 
+    // Just above or below a list still counts, so a short list is as easy to hit as a long one.
+    const near = () => {
+      const lists = [...(root.current?.querySelectorAll('[data-zone]') || [])].map((list) => {
+        const r = list.getBoundingClientRect();
+        return { list, beside: at.x < r.left || at.x > r.right, away: Math.max(r.top - at.y, at.y - r.bottom) };
+      });
+      return lists.filter((l) => !l.beside && l.away < NEAR).sort((a, b) => a.away - b.away)[0]?.list;
+    };
     // Where the card would land. Positions come from the layout, so cards that are still sliding do not confuse it.
     const find = () => {
-      const zone = document.elementFromPoint(at.x, at.y)?.closest('[data-zone]');
+      const zone = document.elementFromPoint(at.x, at.y)?.closest('[data-zone]') || near();
       if (!zone || !root.current?.contains(zone) || !now.current.allows(id, zone.dataset.zone)) return null;
       const cards = [...zone.querySelectorAll('[data-card]')].filter((c) => c.dataset.card !== id);
       const top = root.current.getBoundingClientRect().top;
@@ -69,6 +79,9 @@ export function useDrag({ onDrop, allows }) {
     const lift = () => {
       if (!card.isConnected) return stop();
       active.current.lifted = true;
+      // The lists keep their height while the card is in the air, or the board would shrink away from under it.
+      kept = [...(root.current?.querySelectorAll('[data-zone]') || [])].map((list) => [list, list.offsetHeight]);
+      kept.forEach(([list, height]) => { list.style.minHeight = `${height}px`; });
       ghost = card.cloneNode(true);
       ghost.removeAttribute('data-card');
       ghost.setAttribute('aria-hidden', 'true');
@@ -104,6 +117,7 @@ export function useDrag({ onDrop, allows }) {
       active.current = null;
       if (!ghost) return;
       ghost.remove();
+      kept.forEach(([list]) => { list.style.minHeight = ''; });
       setDrag(null);
       // Letting go of a card is not a click on it.
       const noClick = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
