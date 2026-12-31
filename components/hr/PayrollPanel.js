@@ -132,7 +132,6 @@ export default function PayrollPanel() {
     <>
       <PageHeader
         title="Payroll"
-        description={`Salary sheet for ${formatMonth(month)}`}
         actions={
           <>
             <MonthPicker value={month} onChange={setMonth} />
@@ -227,7 +226,7 @@ export default function PayrollPanel() {
                     <IconButton icon={Trash2} label={`Delete ${p.employeeName}'s salary`} onClick={() => remove(p)} />
                   </>
                 )}
-                empty={rows.length ? <Empty title="Nobody matches" /> : <Empty title={`No salaries for ${formatMonth(month)}`} action={missing.length ? prepare : add}>Let the ERP work out everyone&apos;s salary, check it, then send the sheet for approval.</Empty>}
+                empty={rows.length ? <Empty title="Nobody matches" /> : <Empty title={`No salaries for ${formatMonth(month)}`}>Let the ERP work out everyone&apos;s salary, check it, then send the sheet for approval.</Empty>}
               />
             )}
           </Card>

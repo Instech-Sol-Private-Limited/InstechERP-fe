@@ -15,13 +15,13 @@ export default function PortalAccessForm({ employee, onClose, onSaved, onLogin }
   const save = async ({ email, status, role, newPassword }) => {
     const res = await employeesAPI.portalAccount(employee._id, { email, ...(!fixed && { role }), ...(account && { status, newPassword }) });
     const login = res.data.data;
-    if (login.state === 'changed') toast.success('Portal access updated');
+    if (login.state === 'changed') toast.success('Sign-in access updated');
     else onLogin(employee.employeeName, login);
     onSaved();
   };
   return (
     <RecordForm
-      title={`Portal access for ${employee.employeeName}`}
+      title={`Sign-in access for ${employee.employeeName}`}
       description={fixed ? `Signs in as ${employee.designation}` : 'They sign in to see their own attendance, leave and work'}
       submitLabel={account ? 'Save changes' : 'Create login'}
       initial={{ email: account?.email || employee.email || '', newPassword: false, status: account?.status || 'active', role: account?.role || suggested }}

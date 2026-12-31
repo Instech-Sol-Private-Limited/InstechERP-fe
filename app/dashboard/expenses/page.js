@@ -33,7 +33,7 @@ export default function FinancePage() {
             {showSalaries && <Stat label="Paid salaries" value={money.show(stats.totalPayroll, 'PKR', { round: true })} note={<Link href="/hr?tab=payroll" className="link relative">Open payroll</Link>} />}
             {showSalaries && <Stat label="Salaries still to pay" value={money.show(stats.pendingPayroll, 'PKR', { round: true })} />}
           </Stats>
-          <div className="grid items-start gap-6 xl:grid-cols-3">
+          <div className="grid gap-6 xl:grid-cols-3">
             <Card title="Spending by month" className="xl:col-span-2">
               {months.length ? <MonthlyBars label="Expenses by month" data={months} height={240} axis={(v) => money.axis(v)} format={(v) => money.short(v)} series={[{ key: 'expenses', name: 'Expenses', color: SERIES.expenses }]} /> : <Empty title="No spending yet">Your months will line up here.</Empty>}
             </Card>

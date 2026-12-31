@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { loadFrom } from '../lib/api';
 import { errorText } from '../lib/people';
 
 // Loads a list, and runs changes that are followed by a fresh copy of it.
@@ -15,13 +16,18 @@ export function useRecords(fetcher) {
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      setData((await latest.current()).data.data);
+      setData((await loadFrom('new', () => latest.current())).data.data);
     } catch {
       setFailed(true);
     }
   }, []);
+  // What was here last time shows at once, until the answer of the server replaces it.
   useEffect(() => {
-    load();
+    let waiting = true;
+    loadFrom('old', () => latest.current()).then((res) => waiting && setData((now) => now ?? res.data.data)).catch(() => {});
+    load().finally(() => {
+      waiting = false;
+    });
   }, [load]);
 
   // Says whether it worked.

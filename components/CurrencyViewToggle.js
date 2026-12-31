@@ -3,7 +3,7 @@
 import { useCurrencyView } from '../hooks/useCurrencyView';
 import { Segmented } from './ui';
 
-const ITEMS = [['dual', 'Both'], ['USD', 'USD'], ['PKR', 'PKR']];
+const ITEMS = [['own', 'As entered'], ['dual', 'Both'], ['USD', 'USD'], ['PKR', 'PKR']];
 
 export default function CurrencyViewToggle() {
   const { currencyView, setCurrencyView } = useCurrencyView();

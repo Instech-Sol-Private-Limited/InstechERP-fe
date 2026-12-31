@@ -10,7 +10,8 @@ import { formatMoney } from '../../lib/currency';
 import { dayText, projectLink } from '../../lib/delivery';
 import { makesProjects, runsProjects } from '../../lib/roles';
 import { STAGES, labelOf } from '../../lib/projects';
-import { Badge, Blocks, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, SearchInput, Segmented, StatusBadge } from '../ui';
+import HealthBadge from '../HealthBadge';
+import { Badge, Blocks, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, SearchInput, Segmented } from '../ui';
 import ProjectView from './ProjectView';
 
 const REVIEW = { waiting: 'To review', question: 'Question for BD' };
@@ -31,7 +32,7 @@ export const ProjectTable = ({ rows, empty }) => (
       rows.some((p) => p.money) && { label: 'Received', cell: (p) => <Money m={p.money} /> },
       { label: 'Open tasks', right: true, cell: (p) => <span>{p.open}{p.overdue > 0 && <span className="block text-[13px] text-bad">{p.overdue} overdue</span>}</span> },
       { label: 'Deadline', cell: (p) => <span className={`whitespace-nowrap ${p.late ? 'text-bad' : ''}`}>{p.deadline ? dayText(p.deadline) : 'Not set'}</span> },
-      { label: 'Health', cell: (p) => (p.status === 'active' ? <StatusBadge status={p.healthStatus} /> : <Badge>{p.status[0].toUpperCase() + p.status.slice(1)}</Badge>) },
+      { label: 'Health', cell: (p) => <HealthBadge project={p} /> },
     ].filter(Boolean)}
   />
 );

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { LogIn, LogOut, Plus } from 'lucide-react';
 import { policiesAPI, portalAPI } from '../../lib/api';
 import { currentPosition } from '../../lib/location';
+import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
 import { useAddParam, useTab } from '../../hooks/useTab';
 import { LEAVE_TYPES, errorText, formatDay, formatMinutes, formatRange, formatTime, leaveLabel, localToday, plural, shiftDays, shiftHours, thisMonth } from '../../lib/people';
@@ -22,12 +23,14 @@ import MySteps from '../../components/hr/MySteps';
 import MyPayslips from '../../components/portal/MyPayslips';
 import MyRequests from '../../components/portal/MyRequests';
 import { CorrectionForm } from '../../components/portal/RequestForms';
+import BdToday from '../../components/portal/BdToday';
 import MyWork from '../../components/portal/MyWork';
 import NextTasks from '../../components/portal/NextTasks';
 import WaitingStrip from '../../components/WaitingStrip';
 import { Badge, Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
 function TodayCard({ overview, onChange }) {
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const row = overview.attendanceToday;
   const act = async (call, message) => {
@@ -42,29 +45,29 @@ function TodayCard({ overview, onChange }) {
       setBusy(false);
     }
   };
+  const checkOut = async () => {
+    const worked = Math.max(Math.floor((Date.now() - new Date(row.checkIn)) / 60000), 0);
+    if (await confirm({ title: 'Check out now?', body: `You worked ${formatMinutes(worked).replace(/(\d)([hm])/g, '$1 $2')} today.`, action: 'Check out', danger: false })) act(portalAPI.checkOut, 'Checked out');
+  };
   const canIn = !row && !overview.usesDevice;
   const canOut = row?.checkIn && !row.checkOut && !overview.usesDevice;
   return (
-    <section className="border-b border-line pb-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-[18px] leading-6">Today</h2>
-          {overview.shift && <p className="mt-0.5 text-ink-3">{overview.shift.name} shift, {shiftHours(overview.shift)}, {shiftDays(overview.shift)}</p>}
-        </div>
-        {row && <StatusBadge status={row.status} />}
-      </div>
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
+    <Card title={formatDay(overview.today)} description={overview.shift && `${overview.shift.name} shift, ${shiftHours(overview.shift)}, ${shiftDays(overview.shift)}`} action={row && <StatusBadge status={row.status} />}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5">
         <dl className="flex gap-10">
-          <div><dt className="text-[13px] text-ink-3">Checked in</dt><dd className="mt-0.5 text-[30px] font-medium leading-10 tracking-[-.03em]">{formatTime(row?.checkIn)}</dd></div>
-          <div><dt className="text-[13px] text-ink-3">Checked out</dt><dd className="mt-0.5 text-[30px] font-medium leading-10 tracking-[-.03em]">{formatTime(row?.checkOut)}</dd></div>
+          <div><dt className="text-[13px] text-ink-3">Checked in</dt><dd className="mt-0.5 text-[24px] font-semibold leading-8 tracking-[-.02em]">{formatTime(row?.checkIn)}</dd></div>
+          <div><dt className="text-[13px] text-ink-3">Checked out</dt><dd className="mt-0.5 text-[24px] font-semibold leading-8 tracking-[-.02em]">{formatTime(row?.checkOut)}</dd></div>
         </dl>
-        {canIn && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn h-12 w-full bg-dept px-6 text-base text-white hover:bg-ink sm:w-auto"><LogIn size={18} strokeWidth={1.5} /> Check in</button>}
-        {canOut && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkOut, 'Checked out')} className="btn h-12 w-full bg-dept px-6 text-base text-white hover:bg-ink sm:w-auto"><LogOut size={18} strokeWidth={1.5} /> Check out</button>}
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:items-center">
+          <Link href="/portal?tab=leaves&add=1" className="btn-quiet order-2 max-sm:flex-1 sm:order-1">Request leave</Link>
+          {canIn && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn-primary order-1 h-12 w-full px-6 text-base sm:order-2 sm:h-12 sm:w-auto"><LogIn size={18} strokeWidth={1.5} /> Check in</button>}
+          {canOut && <button type="button" disabled={busy} onClick={checkOut} className="btn-secondary order-1 max-sm:flex-1 sm:order-2"><LogOut size={16} strokeWidth={1.5} /> Check out</button>}
+        </div>
       </div>
       {row?.status === 'late' && row.lateMinutes > 0 && <p className="mt-4 text-ink-3">You checked in {formatMinutes(row.lateMinutes)} after your shift started.</p>}
       {overview.needsLocation && (canIn || canOut) && <p className="mt-4 text-[13px] text-ink-3">You need to be at the office. Your browser asks for your location, which is checked and not saved.</p>}
       {overview.usesDevice && <p className="mt-4 text-[13px] text-ink-3">Your times come from the attendance device. Checked out shows your latest scan.</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -92,19 +95,33 @@ function UnreadPolicies() {
   );
 }
 
+// A zero says nothing here, so only what counts is shown.
+function Figures({ overview: o }) {
+  const figures = [
+    ['Leave taken this year', o.leaveDaysThisYear, 'leaves', plural(o.leaveDaysThisYear || 0, 'day')],
+    ['Leave waiting for an answer', o.pendingLeaves, 'leaves'],
+    ['Projects you are on', o.activeAssignments, 'work'],
+  ].filter(([, value]) => value > 0);
+  if (!figures.length) return null;
+  return (
+    <Stats columns={Math.max(figures.length, 2)}>
+      {figures.map(([label, value, tab, text = value], i) => <Stat key={label} label={label} value={text} href={`/portal?tab=${tab}`} className={figures.length === 1 ? 'col-span-2' : figures.length === 3 && i === 2 ? 'col-span-2 lg:col-span-1' : ''} />)}
+    </Stats>
+  );
+}
+
 function Overview({ overview, reload }) {
+  const { user } = useAuth();
+  const sells = user?.role === 'bd';
   return (
     <div className="space-y-6">
       <TodayCard overview={overview} onChange={reload} />
-      <WaitingStrip />
+      {sells && <BdToday />}
+      <WaitingStrip except={sells ? '/bd?tab=today' : undefined} />
       <UnreadPolicies />
       <MySteps quiet />
       <NextTasks />
-      <Stats columns={3}>
-        <Stat label="Leave taken this year" value={plural(overview.leaveDaysThisYear || 0, 'day')} href="/portal?tab=leaves" />
-        <Stat label="Leave waiting for an answer" value={overview.pendingLeaves} href="/portal?tab=leaves" />
-        <Stat label="Projects you are on" value={overview.activeAssignments} href="/portal?tab=work" className="col-span-2 lg:col-span-1" />
-      </Stats>
+      <Figures overview={overview} />
       <Performance />
     </div>
   );
@@ -158,7 +175,7 @@ function Timesheet() {
   );
 }
 
-function Leaves({ onChange, asking, setAsking }) {
+function Leaves({ onChange, asking, setAsking, taken = {} }) {
   const confirm = useConfirm();
   const [rows, setRows] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -180,6 +197,7 @@ function Leaves({ onChange, asking, setAsking }) {
     load();
     onChange();
   };
+  const used = LEAVE_TYPES.filter(([type]) => taken[type] > 0).map(([type, label]) => `${label} ${plural(taken[type], 'day')}`).join(', ');
   const cancel = async (l) => {
     if (!(await confirm({ title: 'Cancel this leave request?', body: formatRange(l.startDate, l.endDate), action: 'Cancel request' }))) return;
     try {
@@ -204,7 +222,7 @@ function Leaves({ onChange, asking, setAsking }) {
           sections={(form) => [
             {
               fields: [
-                { name: 'type', label: 'Type', options: LEAVE_TYPES, wide: true },
+                { name: 'type', label: 'Type', options: LEAVE_TYPES, wide: true, hint: used ? `Taken this year: ${used}` : 'You took no leave this year yet' },
                 { name: 'startDate', label: 'First day', type: 'date', required: true },
                 { name: 'endDate', label: 'Last day', type: 'date', min: form.startDate, optional: true, hint: 'Leave empty for a single day' },
                 { name: 'reason', label: 'Reason', type: 'textarea', wide: true, optional: true, maxLength: 500 },
@@ -275,7 +293,6 @@ export default function EmployeePortalPage() {
   if (failed && !overview) return <LoadError what="your portal" onRetry={load} />;
   if (!overview) return <PageLoading />;
   const actions = {
-    overview: <Link href="/portal?tab=leaves" onClick={() => setAsking(true)} className="btn-secondary">Request leave</Link>,
     leaves: <button type="button" onClick={() => setAsking(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request leave</button>,
     requests: (
       <>
@@ -291,7 +308,7 @@ export default function EmployeePortalPage() {
       <PageHeader title={TITLES[tab]} actions={actions} />
       {tab === 'overview' && <Overview overview={overview} reload={load} />}
       {tab === 'attendance' && <Timesheet />}
-      {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} />}
+      {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} taken={overview.leaveDaysByType} />}
       {tab === 'requests' && <MyRequests asking={request} setAsking={setRequest} />}
       {tab === 'payslips' && <MyPayslips onAsked={() => setTab('requests')} />}
       {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}

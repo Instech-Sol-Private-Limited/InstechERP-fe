@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { developmentAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { dayText, isLate } from '../../lib/delivery';
-import { formatDay, plural } from '../../lib/people';
+import { plural } from '../../lib/people';
 import AttentionList from '../AttentionList';
 import RecordForm from '../RecordForm';
 import { Badge, Card, Empty, LoadError, PageHeader, PageLoading, Person, Stat, StatusBadge, Stats } from '../ui';
@@ -97,7 +97,7 @@ export default function TodayPanel() {
   if (!data) return <PageLoading />;
   return (
     <>
-      <PageHeader title={data.manages ? 'Development' : 'What to do next'} description={formatDay(data.today)} />
+      <PageHeader title={data.manages ? 'Development' : 'What to do next'} />
       <div className="space-y-6">{data.manages ? <Team data={data} /> : <Mine data={data} run={run} />}</div>
     </>
   );

@@ -1,44 +1,36 @@
 'use client';
 
-import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { ArrowLeft, Search, X } from 'lucide-react';
+import { ArrowLeft, Inbox, Search, X } from 'lucide-react';
 import { usePictures } from '../contexts/PicturesContext';
 import { useShell } from '../contexts/ShellContext';
 import { statusLabel, statusTone } from '../lib/people';
 
 const cx = (...parts) => parts.filter(Boolean).join(' ');
 
-// The band above the page already names it (AppShell), so a page only adds its buttons there and a hint below.
+// The top bar already names the page (AppShell), so a page only adds a hint and its buttons.
 // A record that was opened from a list has `back`: its own name is the title, in the page.
 export function PageHeader({ title, description, actions, back }) {
   const shell = useShell();
-  const inside = !!back || !shell;
-  const setInside = shell?.setInside;
-  useEffect(() => {
-    if (!inside || !setInside) return undefined;
-    setInside(true);
-    return () => setInside(false);
-  }, [inside, setInside]);
-  if (!inside) {
+  if (shell && !back) {
+    if (!actions && !description) return null;
     return (
-      <>
-        {actions && shell.slot && createPortal(actions, shell.slot)}
-        {description && !shell.home && <p className="mb-6 max-w-3xl text-ink-2">{description}</p>}
-      </>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="min-w-0 max-w-3xl flex-1 basis-72 text-ink-3 empty:hidden">{description}</p>
+        {actions && <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0">{actions}</div>}
+      </div>
     );
   }
   return (
-    <header className="mb-8">
+    <header className="mb-6">
       {back && (
-        <Link href={back.href} className="-ml-2 mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 font-medium text-ink-2 transition-colors hover:bg-canvas hover:text-ink">
+        <Link href={back.href} className="-ml-2 mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 font-medium text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink">
           <ArrowLeft size={16} strokeWidth={1.75} /> {back.label}
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
-          <h1 className="break-words text-[28px] leading-tight md:text-[34px]">{title}</h1>
+          <h1 className="break-words text-[24px] font-semibold leading-8 md:text-[28px] md:leading-9">{title}</h1>
           {description && <p className="mt-1.5 max-w-2xl text-ink-2">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -49,33 +41,33 @@ export function PageHeader({ title, description, actions, back }) {
 
 export function Card({ title, description, action, children, flush = false, className = '' }) {
   return (
-    <section className={cx('flat min-w-0', className)}>
+    <section className={cx('card min-w-0', className)}>
       {(title || action) && (
-        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-5 pb-2">
+        <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-2.5">
           <div className="min-w-0">
-            {title && <h2 className="text-[18px] leading-6">{title}</h2>}
-            {description && <p className="mt-0.5 text-[14px] text-ink-3">{description}</p>}
+            {title && <h2 className="text-[16px] font-semibold leading-6">{title}</h2>}
+            {description && <p className="text-[13px] text-ink-3">{description}</p>}
           </div>
           {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
         </div>
       )}
-      <div className={flush ? 'flush' : cx('px-5 pb-2', (title || action) && 'pt-5')}>{children}</div>
+      <div className={flush ? 'flush' : 'p-5'}>{children}</div>
     </section>
   );
 }
 
-// Key figures in one line, without boxes.
+// Key figures in one card, with a line between them.
 export function Stats({ children, columns = 4 }) {
   const grid = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' }[columns];
-  return <dl className={cx('grid grid-cols-2 gap-x-6 gap-y-6 pb-2 lg:gap-x-10', grid)}>{children}</dl>;
+  return <dl className={cx('card grid grid-cols-2 overflow-hidden', grid)}>{children}</dl>;
 }
 
 export function Stat({ label, value, note, href, tone, className = '' }) {
   return (
-    <div className={cx('group relative min-w-0', className)}>
-      <dt className="text-[14px] text-ink-2">{href ? <Link href={href} className="stretch underline-offset-4 group-hover:underline">{label}</Link> : label}</dt>
-      <dd className={cx('mt-0.5 break-words text-[24px] font-medium leading-8 tracking-[-.03em] lg:text-[30px] lg:leading-10', tone === 'bad' && 'text-bad')}>{value}</dd>
-      {note && <dd className="mt-0.5 text-[14px] text-ink-3">{note}</dd>}
+    <div className={cx('group relative min-w-0 p-4 shadow-[1px_1px_0_0_theme(colors.line.DEFAULT)] md:px-5', className)}>
+      <dt className="text-[13px] text-ink-2">{href ? <Link href={href} className="stretch underline-offset-4 group-hover:underline">{label}</Link> : label}</dt>
+      <dd className={cx('mt-1 break-words text-[20px] font-semibold leading-7 tracking-[-.02em] lg:text-[24px] lg:leading-8', tone === 'bad' && 'text-bad')}>{value}</dd>
+      {note && <dd className="mt-0.5 text-[13px] text-ink-3">{note}</dd>}
     </div>
   );
 }
@@ -90,8 +82,8 @@ const TONES = {
 // With `dot` it is the state of something, without it a small label.
 export function Badge({ tone = 'plain', dot = false, children }) {
   const [box, text] = TONES[tone] || TONES.plain;
-  if (dot) return <span className={cx('inline-flex items-center gap-2 whitespace-nowrap font-medium', text)}><span className="h-2 w-2 shrink-0 rounded-[3px] bg-current" aria-hidden="true" />{children}</span>;
-  return <span className={cx('inline-flex h-6 items-center whitespace-nowrap rounded-md px-2 text-[13px] font-medium', box, text)}>{children}</span>;
+  if (dot) return <span className={cx('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] font-medium', box, text)}><span className="h-1.5 w-1.5 shrink-0 rounded-[2px] bg-current" aria-hidden="true" />{children}</span>;
+  return <span className={cx('inline-flex h-[22px] items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium', box, text)}>{children}</span>;
 }
 export const StatusBadge = ({ status }) => <Badge tone={statusTone(status)} dot>{statusLabel(status)}</Badge>;
 
@@ -103,10 +95,10 @@ export function Blocks({ value = 0, label = 'Progress', className = '' }) {
     <span className={cx('inline-flex items-center gap-x-2', className)} role="img" aria-label={`${label}: ${percent}%`}>
       <span className="flex gap-[3px]" aria-hidden="true">
         {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} className={cx('h-[11px] w-[7px] rounded-[2.5px] sm:w-[11px] sm:rounded-[3px]', i < filled ? 'bg-dept' : 'bg-[#DFE2E6]')} />
+          <span key={i} className={cx('h-2.5 w-[7px] rounded-[2px]', i < filled ? 'bg-brand' : 'bg-[#E1E5E3]')} />
         ))}
       </span>
-      <span className="w-10 text-right text-[14px] text-ink-2" aria-hidden="true">{percent}%</span>
+      <span className="w-10 text-right text-[13px] text-ink-2" aria-hidden="true">{percent}%</span>
     </span>
   );
 }
@@ -114,7 +106,7 @@ export function Blocks({ value = 0, label = 'Progress', className = '' }) {
 const TINTS = ['#F3D9B1', '#C9DCF5', '#E3D3F2', '#CFE8D8', '#F5CFC7', '#D5E3B8', '#C8E6EA', '#F2D3E3'];
 const tintOf = (name) => TINTS[[...String(name || '')].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
 
-export function Avatar({ name, className = 'h-10 w-10 rounded-lg text-[13px]' }) {
+export function Avatar({ name, className = 'h-9 w-9 rounded-lg text-[12px]' }) {
   const picture = usePictures()[name];
   if (picture) return <img src={picture} alt="" className={cx('inline-block shrink-0 object-cover', className)} />; // eslint-disable-line @next/next/no-img-element
   const letters = String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
@@ -135,6 +127,7 @@ export function Person({ name, detail }) {
 
 export const Empty = ({ title, children, action }) => (
   <div className="px-6 py-12 text-center">
+    <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-tint text-brand" aria-hidden="true"><Inbox size={18} strokeWidth={1.75} /></span>
     <p className="font-medium text-ink">{title}</p>
     {children && <p className="mx-auto mt-1 max-w-sm text-ink-3">{children}</p>}
     {action && <div className="mt-4 flex justify-center">{action}</div>}
@@ -163,11 +156,12 @@ export const Loading = ({ rows = 4 }) => (
   </div>
 );
 
-// `columns`: { label, cell(row), right }. The first column names the row.
-export function DataTable({ columns, rows, actions, rowKey = (r) => r._id, empty, label }) {
+// `columns`: { label, cell(row), right, wide }. The first column names the row; a `wide` one stays away on phones.
+// With `onOpen` a click anywhere on a row opens it, and its name is a button for the keyboard.
+export function DataTable({ columns, rows, actions, onOpen, rowKey = (r) => r._id, empty, label }) {
   if (!rows.length) return empty || null;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-b-xl">
       <table className="data-table" aria-label={label}>
         <thead>
           <tr>
@@ -177,10 +171,10 @@ export function DataTable({ columns, rows, actions, rowKey = (r) => r._id, empty
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)}>
-              {columns.map((c) => {
-                const value = c.cell(row);
-                return <td key={c.label} data-label={c.label} className={cx(c.right && 'right', value === '—' && 'nothing')}>{value}</td>;
+            <tr key={rowKey(row)} className={onOpen ? 'cursor-pointer' : undefined} onClick={onOpen && ((e) => !e.target.closest('a, button, input, select, label, [role="dialog"]') && onOpen(row))}>
+              {columns.map((c, i) => {
+                const value = onOpen && !i ? <button type="button" onClick={() => onOpen(row)} className="block w-full rounded-md text-left">{c.cell(row)}</button> : c.cell(row);
+                return <td key={c.label} data-label={c.label} className={cx(c.right && 'right', c.wide && 'wide', value === '—' && 'nothing')}>{value}</td>;
               })}
               {actions && <td className="actions"><span className="relative inline-flex items-center gap-1">{actions(row)}</span></td>}
             </tr>
@@ -191,21 +185,21 @@ export function DataTable({ columns, rows, actions, rowKey = (r) => r._id, empty
   );
 }
 
-// Sections inside a page. `items`: [id, label, count?]. The pages of a department are the tabs in the band.
+// Sections inside a page. `items`: [id, label, count?]. The pages of a department are the tabs above the page.
 export function Tabs({ items, value, onChange, label = 'Sections', className = '' }) {
   return (
     <nav aria-label={label} className={cx('-mx-5 overflow-x-auto px-5 [scrollbar-width:none]', className)}>
-      <div className="flex min-w-max gap-1.5">
+      <div className="inline-flex min-w-max rounded-lg bg-ink/[.06] p-[3px]">
         {items.map(([id, text, count]) => (
           <button
             key={id}
             type="button"
             onClick={() => onChange(id)}
             aria-current={value === id ? 'page' : undefined}
-            className={cx('h-11 rounded-lg px-4 font-medium transition-colors', value === id ? 'bg-dept text-white' : 'bg-canvas text-ink hover:bg-[#E6E8EB]')}
+            className={cx('h-10 rounded-md px-3 text-[13px] font-medium transition-colors sm:h-[34px]', value === id ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink')}
           >
             {text}
-            {count !== undefined && <span className={cx('ml-1.5', value === id ? 'text-white/80' : 'text-ink-3')}>{count}</span>}
+            {count !== undefined && <span className={cx('ml-1.5', value === id ? 'text-brand' : '')}>{count}</span>}
           </button>
         ))}
       </div>
@@ -215,14 +209,14 @@ export function Tabs({ items, value, onChange, label = 'Sections', className = '
 
 export function Segmented({ items, value, onChange, label }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-canvas p-1">
+    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-ink/[.06] p-[3px]">
       {items.map(([id, text]) => (
         <button
           key={id}
           type="button"
           aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className={cx('h-9 whitespace-nowrap rounded-md px-3 text-[14px] font-medium transition-colors', value === id ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink')}
+          className={cx('h-10 whitespace-nowrap rounded-md px-3 text-[13px] font-medium sm:h-[34px] transition-colors', value === id ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink')}
         >
           {text}
         </button>
@@ -265,7 +259,7 @@ export function BarList({ rows, format, empty = 'Nothing recorded yet' }) {
             <span className="truncate text-ink-2">{r.label}</span>
             <span className="shrink-0 font-medium">{format(r.value)}</span>
           </div>
-          <div className="mt-1.5 h-2 rounded bg-[#DFE3E8]"><div className="h-full rounded bg-dept" style={{ width: `${Math.max((r.value / max) * 100, 1)}%` }} /></div>
+          <div className="mt-1.5 h-1.5 rounded bg-[#E7EBE9]"><div className="h-full rounded bg-brand" style={{ width: `${Math.max((r.value / max) * 100, 1)}%` }} /></div>
         </li>
       ))}
     </ul>

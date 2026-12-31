@@ -13,7 +13,7 @@ import { localToday, shortDate } from '../../lib/people';
 import { CURRENCIES } from '../../lib/projects';
 import RecordForm, { Field } from '../RecordForm';
 import { Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, SearchInput, Stat, StatusBadge, Stats, Tabs } from '../ui';
-import InvoiceView from './InvoiceView';
+import InvoiceView, { PaymentForm } from './InvoiceView';
 
 const VIEWS = { open: ['Unpaid', ['sent', 'part_paid', 'overdue']], drafts: ['Drafts', ['draft']], paid: ['Paid', ['paid']], void: ['Void', ['void']] };
 const blankLine = { text: '', quantity: 1, price: '' };
@@ -89,6 +89,7 @@ export default function InvoicesPanel() {
   const params = useSearchParams();
   const { data, failed, busy, load, run } = useRecords(invoicesAPI.list);
   const [editing, setEditing] = useState(null);
+  const [paying, setPaying] = useState(null);
   const [query, setQuery] = useState('');
   useAddParam(() => setEditing({}));
   if (failed) return <LoadError what="invoices" onRetry={load} />;
@@ -120,6 +121,7 @@ export default function InvoicesPanel() {
   return (
     <>
       {form}
+      {paying && <PaymentForm invoice={paying} onClose={() => setPaying(null)} onSave={async (values) => { await invoicesAPI.pay(paying._id, values); toast.success('Payment saved'); run(async () => {}); }} />}
       <PageHeader title="Invoices" description="What clients have to pay, and what they have paid" actions={add} />
       <div className="space-y-6">
         <Stats columns={3}>
@@ -134,15 +136,17 @@ export default function InvoicesPanel() {
           <DataTable
             label="Invoices"
             rows={rows}
+            onOpen={(i) => router.push(`${base}&open=${i._id}`)}
             columns={[
-              { label: 'Invoice', cell: (i) => <button type="button" onClick={() => router.push(`${base}&open=${i._id}`)} className="stretch min-w-0 text-left"><span className="block font-medium">{i.number || 'Draft'}</span><span className="block break-words text-[13px] text-ink-3">{i.clientName}</span></button> },
-              { label: 'Project', cell: (i) => i.project?.name || '—' },
-              { label: 'Date', cell: (i) => <span className="whitespace-nowrap">{shortDate(i.issueDate)}</span> },
+              { label: 'Invoice', cell: (i) => <span className="block min-w-0"><span className="block font-medium">{i.number || 'Draft'}</span><span className="block break-words text-[13px] text-ink-3">{i.clientName}</span></span> },
+              { label: 'Project', wide: true, cell: (i) => i.project?.name || '—' },
+              { label: 'Date', wide: true, cell: (i) => <span className="whitespace-nowrap">{shortDate(i.issueDate)}</span> },
               { label: view === 'paid' ? 'Paid on' : 'Due', cell: (i) => <span className="whitespace-nowrap">{shortDate(view === 'paid' ? i.paidOn : i.dueDate)}</span> },
               { label: 'Status', cell: (i) => <StatusBadge status={i.state} /> },
               { label: 'Total', right: true, cell: (i) => <span className="whitespace-nowrap font-medium text-ink">{formatMoney(i.total, i.currency)}</span> },
               ...(view === 'open' ? [{ label: 'Left to pay', right: true, cell: (i) => <span className="whitespace-nowrap">{formatMoney(i.left, i.currency)}</span> }] : []),
             ]}
+            actions={view === 'open' ? (i) => <button type="button" disabled={busy} onClick={() => setPaying(i)} className="btn-secondary btn-sm">Record payment</button> : view === 'drafts' ? (i) => <button type="button" onClick={() => setEditing(i)} className="btn-secondary btn-sm">Edit</button> : undefined}
             empty={<Empty title={query ? 'Nothing matches' : { open: 'No unpaid invoices', drafts: 'No drafts', paid: 'No paid invoices yet', void: 'No void invoices' }[view]} action={!query && view === 'open' && add}>{query ? null : 'Make an invoice from a project, send it as a PDF, and record the payment here.'}</Empty>}
           />
         </Card>

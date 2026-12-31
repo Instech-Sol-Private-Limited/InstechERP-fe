@@ -21,7 +21,7 @@ export default function NextTasks() {
           return (
             <li key={t._id} className="relative flex items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-canvas">
               <div className="min-w-0">
-                <Link href="/portal?tab=work" className="stretch break-words font-medium">{t.title}</Link>
+                <Link href={`/portal?tab=work&task=${t._id}`} className="stretch break-words font-medium">{t.title}</Link>
                 <p className="text-[13px] text-ink-3">{t.project.name}{t.due && <>, <span className={late ? 'text-bad' : ''}>{late ? 'was due' : 'due'} {dayText(t.due)}</span></>}</p>
               </div>
               <StatusBadge status={t.status} />

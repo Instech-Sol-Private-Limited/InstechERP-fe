@@ -112,7 +112,7 @@ export default function LoansPanel() {
                 {l.status !== 'given' && <IconButton icon={Trash2} label={`Delete ${l.employeeName}'s ${l.kind}`} disabled={busy} onClick={() => remove(l)} />}
               </>
             )}
-            empty={<Empty title="No advances or loans" action={add}>When someone needs money early, add it here. The Operations Manager approves it, and their next salaries are lower.</Empty>}
+            empty={<Empty title="No advances or loans">When someone needs money early, add it here. The Operations Manager approves it, and their next salaries are lower.</Empty>}
           />
         </Card>
       </div>

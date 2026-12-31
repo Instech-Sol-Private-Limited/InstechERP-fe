@@ -102,7 +102,7 @@ export default function ShiftsPanel() {
       {!data ? (
         <Card flush><Loading /></Card>
       ) : !shifts.length ? (
-        <Card flush><Empty title="No shifts yet" action={add}>Until you add one, everyone works Monday to Friday and nobody is marked late automatically.</Empty></Card>
+        <Card flush><Empty title="No shifts yet">Until you add one, everyone works Monday to Friday and nobody is marked late automatically.</Empty></Card>
       ) : (
         <div className="space-y-6">
           <Card flush>

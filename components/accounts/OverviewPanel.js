@@ -5,7 +5,7 @@ import { accountsAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { KIND_SHORT, readable } from '../../lib/accounts';
 import { formatMoney } from '../../lib/currency';
-import { formatDay, formatMonth, plural, sentence } from '../../lib/people';
+import { formatMonth, plural, sentence } from '../../lib/people';
 import AttentionList from '../AttentionList';
 import { Card, Empty, LoadError, PageHeader, PageLoading, Stat, Stats } from '../ui';
 
@@ -58,7 +58,7 @@ export default function OverviewPanel() {
   const { result } = data;
   return (
     <>
-      <PageHeader title="Accounts" description={formatDay(data.today)} />
+      <PageHeader title="Accounts" />
       <div className="space-y-6">
         <AttentionList items={data.items.map((i) => ({ ...i, detail: readable(i.detail) }))} />
         <Stats>
@@ -67,7 +67,7 @@ export default function OverviewPanel() {
           <Stat label="Bills to pay" value={pkr(sum(data.toPay))} href="/accounts?tab=bills" />
           <Stat label={`Profit in ${formatMonth(data.month)}`} value={pkr(result.profit)} tone={result.profit < 0 ? 'bad' : undefined} note="So far" />
         </Stats>
-        <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
           <Ages title="Unpaid invoices" rows={data.toReceive} href="/accounts?tab=invoices" empty="Clients have paid everything you invoiced." />
           <Ages title="Unpaid bills" rows={data.toPay} href="/accounts?tab=bills" empty="Every bill is paid." />
           <Budget rows={data.budget} month={data.month} />

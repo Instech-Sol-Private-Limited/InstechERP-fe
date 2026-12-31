@@ -14,11 +14,11 @@ const lineOf = (i) => {
 };
 
 // What a department has to act on: [{ title, detail, day, at, href, late }]. Stays away when there is nothing.
-export default function AttentionList({ items }) {
+export default function AttentionList({ items, title = 'Needs your attention', description, action }) {
   const [all, setAll] = useState(false);
   if (!items.length) return null;
   return (
-    <Card title="Needs your attention" action={items.length > SHOWN && <button type="button" onClick={() => setAll((v) => !v)} className="link">{all ? 'Show fewer' : `Show all ${items.length}`}</button>} flush>
+    <Card title={title} description={description} action={(items.length > SHOWN || action) && <>{items.length > SHOWN && <button type="button" onClick={() => setAll((v) => !v)} className="link">{all ? 'Show fewer' : `Show all ${items.length}`}</button>}{action}</>} flush>
       <ul className="divide-y divide-line border-t border-line">
         {(all ? items : items.slice(0, SHOWN)).map((i, n) => (
           <li key={`${i.href} ${n}`} className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 transition-colors hover:bg-canvas">

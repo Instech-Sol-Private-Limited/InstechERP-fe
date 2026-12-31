@@ -201,7 +201,7 @@ export default function RecruitmentPanel({ base }) {
               />
             </Card>
           </>
-        ) : <Card flush><Empty title="No positions yet" action={add}>{isHr ? 'Add the first one, or wait for a manager to ask for someone.' : 'HR checks your request, and the Operations Manager opens the position.'}</Empty></Card>}
+        ) : <Card flush><Empty title="No positions yet">{isHr ? 'Add the first one, or wait for a manager to ask for someone.' : 'HR checks your request, and the Operations Manager opens the position.'}</Empty></Card>}
       </div>
     </>
   );

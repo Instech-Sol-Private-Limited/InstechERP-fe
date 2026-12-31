@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from 'react';
 
-// The coloured band above every page. PageHeader puts its buttons there; null outside the shell.
-const ShellContext = createContext(null);
+// True inside the shell, whose top bar names the page.
+const ShellContext = createContext(false);
 export const ShellProvider = ShellContext.Provider;
 export const useShell = () => useContext(ShellContext);

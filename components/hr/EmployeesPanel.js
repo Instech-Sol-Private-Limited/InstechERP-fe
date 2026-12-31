@@ -1,71 +1,87 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { designationsAPI, employeesAPI, settingsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAddParam } from '../../hooks/useTab';
 import { useMoney } from '../../hooks/useMoney';
+import { useRecords } from '../../hooks/useRecords';
 import { ROLE_LABELS } from '../../lib/nav';
 import { PORTAL_ROLES, canSeeSalaries, hasFullAccess } from '../../lib/roles';
-import { errorText, plural, toDateInput } from '../../lib/people';
+import { errorText, toDateInput } from '../../lib/people';
 import { EMPLOYMENT_TYPES } from '../../lib/hr';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
+import EmployeeProfile from './EmployeeProfile';
 import PortalAccessForm from './PortalAccessForm';
 import { useSignInDetails } from './SignInDetails';
-import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, Person, SearchInput, Segmented, StatusBadge } from '../ui';
+import { Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, Person, SearchInput, Segmented, StatusBadge } from '../ui';
 
 const blank = {
   employeeName: '', contactNumber: '', email: '', cnic: '', designationRef: '', department: '', supervisor: '', manager: '', workLocation: '', dateOfJoining: '',
   deviceUserId: '', worksRemotely: false, bankName: '', bankAccountNumber: '', bankAccountTitle: '', basicSalary: '', status: 'active', employmentType: 'full_time', notes: '', address: '', birthday: '', emergencyName: '', emergencyPhone: '',
 };
 
+const matches = (e, text) => [e.employeeName, e.designation, e.department, e.email, e.contactNumber].join(' ').toLowerCase().includes(text.trim().toLowerCase());
+
+// How they sign in, in a word or two. The profile says it in full.
+const portalWord = (account) => {
+  if (!account) return ['No login', 'text-ink-3'];
+  if (account.waiting) return ['Waiting', 'font-medium text-warn'];
+  if (account.status !== 'active') return ['Turned off', 'text-ink-3'];
+  if (account.isStaff) return ['Staff'];
+  return account.mustChangePassword ? ['Not used yet', 'text-ink-3'] : ['Active'];
+};
+
 export default function EmployeesPanel() {
   const { user } = useAuth();
   const confirm = useConfirm();
+  const router = useRouter();
   const linked = useSearchParams().get('q');
   const showSalaries = canSeeSalaries(user);
   const canManage = user?.role !== 'accountant';
-  const [rows, setRows] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const { data: rows, failed, load } = useRecords(() => employeesAPI.list());
   const [rate, setRate] = useState();
   const [managers, setManagers] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [signInDetails, showLogin] = useSignInDetails();
   const [query, setQuery] = useState(linked || '');
   const [status, setStatus] = useState(linked ? '' : 'active');
+  const [openId, setOpenId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [access, setAccess] = useState(null);
   const money = useMoney(rate);
   useAddParam(() => setEditing(blank), canManage);
-  // Someone picked in the search shows up whatever their status.
+  // Someone picked in the search shows up whatever their status, with their profile open when it can only be them.
+  const answered = useRef(null);
   useEffect(() => {
-    if (!linked) return;
+    if (!linked) answered.current = null;
+    if (!linked || !rows || answered.current === linked) return;
+    answered.current = linked;
     setQuery(linked);
     setStatus('');
-  }, [linked]);
+    const named = rows.filter((e) => e.employeeName.toLowerCase() === linked.trim().toLowerCase());
+    const found = named.length ? named : rows.filter((e) => matches(e, linked));
+    if (found.length === 1) setOpenId(found[0]._id);
+  }, [linked, rows]);
+  // Without the name in the address, the same person can be picked again.
+  const closeProfile = () => {
+    setOpenId(null);
+    if (linked) router.replace('/hr?tab=employees', { scroll: false });
+  };
 
-  const load = useCallback(async () => {
-    setFailed(false);
-    try {
-      setRows((await employeesAPI.list()).data.data || []);
-    } catch {
-      setFailed(true);
-    }
-  }, []);
   useEffect(() => {
-    load();
     settingsAPI.currency().then((res) => setRate(res.data.data?.usdToPkrRate)).catch(() => {});
     if (!canManage) return;
     employeesAPI.managers().then((res) => setManagers(res.data.data)).catch(() => {});
     designationsAPI.list().then((res) => setDesignations(res.data.data)).catch(() => {});
-  }, [load, canManage]);
+  }, [canManage]);
 
   const shown = useMemo(
-    () => (rows || []).filter((e) => (!status || (status === 'active') === (e.status === 'active')) && [e.employeeName, e.designation, e.department, e.email, e.contactNumber].join(' ').toLowerCase().includes(query.trim().toLowerCase())),
+    () => (rows || []).filter((e) => (!status || (status === 'active') === (e.status === 'active')) && matches(e, query)),
     [rows, query, status],
   );
   // A manager whose login is turned off stays on the list of the people they still have.
@@ -99,27 +115,40 @@ export default function EmployeesPanel() {
     try {
       await employeesAPI.delete(e._id);
       toast.success('Employee deleted');
+      closeProfile();
       load();
     } catch (err) {
       toast.error(errorText(err, 'Could not delete the employee'));
     }
   };
+  const edit = (e) => setEditing({ ...blank, ...e, manager: e.manager?._id || '', formerManager: e.manager, dateOfJoining: toDateInput(e.dateOfJoining), basicSalary: e.basicSalary ?? '' });
+  const opened = rows?.find((e) => e._id === openId);
   const add = canManage && <button type="button" onClick={() => setEditing(blank)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add employee</button>;
 
   const columns = [
     { label: 'Employee', cell: (e) => <Person name={e.employeeName} detail={e.designation || 'No designation'} /> },
     { label: 'Department', cell: (e) => <span>{e.department || '—'}{e.manager && <span className="block text-[13px] text-ink-3">{e.manager.name}&apos;s team</span>}</span> },
-    { label: 'Contact', cell: (e) => <span className="break-words">{e.contactNumber || e.email || '—'}{e.contactNumber && e.email && <span className="block text-[13px] text-ink-3">{e.email}</span>}</span> },
-    { label: 'Bank', cell: (e) => <span>{e.bankName || '—'}{(e.bankAccountTitle || e.bankAccountNumber) && <span className="block text-[13px] text-ink-3">{e.bankAccountTitle || e.bankAccountNumber}</span>}</span> },
-    { label: 'Status', cell: (e) => <StatusBadge status={e.status} /> },
-    canManage && { label: 'Portal', cell: (e) => (e.portalAccount ? <Badge tone={e.portalAccount.waiting ? 'warn' : e.portalAccount.status === 'active' ? 'good' : 'plain'}>{e.portalAccount.waiting ? 'Waiting for approval' : e.portalAccount.status !== 'active' ? 'Turned off' : e.portalAccount.isStaff ? 'Staff account' : e.portalAccount.mustChangePassword ? 'Not signed in yet' : 'Can sign in'}</Badge> : <span className="text-ink-3">No login</span>) },
+    { label: 'Contact', wide: true, cell: (e) => <span className="break-words">{e.contactNumber || e.email || '—'}{e.contactNumber && e.email && <span className="block text-[13px] text-ink-3">{e.email}</span>}</span> },
+    status !== 'active' && { label: 'Status', cell: (e) => <StatusBadge status={e.status} /> },
+    canManage && { label: 'Portal', cell: (e) => { const [word, tone = ''] = portalWord(e.portalAccount); return <span className={`whitespace-nowrap ${tone}`}>{word}</span>; } },
     showSalaries && { label: 'Salary', right: true, cell: (e) => <span className="font-medium text-ink">{money.show(e.basicSalary, 'PKR')}</span> },
   ].filter(Boolean);
 
   return (
     <>
-      <PageHeader title="Employees" description={rows ? plural(rows.filter((e) => e.status === 'active').length, 'active employee') : undefined} actions={add} />
+      <PageHeader title="Employees" actions={add} />
       {signInDetails}
+      {opened && (
+        <EmployeeProfile
+          employee={opened}
+          salary={showSalaries && money.show(opened.basicSalary, 'PKR')}
+          canManage={canManage}
+          onEdit={() => edit(opened)}
+          onAccess={() => setAccess(opened)}
+          onDelete={() => remove(opened)}
+          onClose={closeProfile}
+        />
+      )}
       {access && <PortalAccessForm onLogin={showLogin} employee={access} onClose={() => setAccess(null)} onSaved={load} />}
       {editing && (
         <RecordForm
@@ -131,39 +160,49 @@ export default function EmployeesPanel() {
           derive={derive}
           sections={(form) => [
             {
-              title: 'Job',
               fields: [
                 { name: 'employeeName', label: 'Full name', required: true, wide: true, maxLength: 90 },
                 { name: 'designationRef', label: 'Designation', options: designationOptions(editing), required: !editing._id, hint: designationHint(form.designationRef) },
                 { name: 'department', label: 'Department', optional: true, list: 'departments', hint: departments.length ? `In use: ${departments.slice(0, 4).join(', ')}` : undefined },
                 { name: 'manager', label: 'Manager', options: managerOptions(editing), hint: editing.supervisor && !editing.manager ? `Supervisor on record: ${editing.supervisor}` : 'Approves their leave and expenses, and reviews their work' },
-                { name: 'workLocation', label: 'Work location', optional: true },
-                { name: 'dateOfJoining', label: 'Joining date', type: 'date', optional: true },
-                { name: 'employmentType', label: 'Type', options: EMPLOYMENT_TYPES },
-                { name: 'status', label: 'Status', options: [['active', 'Active'], ['inactive', 'Inactive'], ['terminated', 'Terminated']] },
+                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : 'They sign in with it. Their login is made as soon as you add them' },
+                showSalaries && { name: 'basicSalary', label: 'Monthly salary (PKR)', type: 'number' },
+                { name: 'dateOfJoining', label: 'Joining date', type: 'date', ...(editing._id ? { optional: true } : { required: true }) },
+                editing._id && { name: 'status', label: 'Status', options: [['active', 'Active'], ['inactive', 'Inactive'], ['terminated', 'Terminated']] },
               ],
             },
             {
-              title: 'Contact',
+              title: 'Contact and personal details',
+              about: 'Phone, CNIC, birthday, address, emergency contact',
+              more: true,
               fields: [
                 { name: 'contactNumber', label: 'Phone', type: 'tel', optional: true },
-                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : 'They sign in with it. Their login is made as soon as you add them' },
                 { name: 'cnic', label: 'CNIC', optional: true },
                 { name: 'birthday', label: 'Birthday', type: 'date', optional: true },
                 { name: 'address', label: 'Home address', wide: true, optional: true, maxLength: 300 },
                 { name: 'emergencyName', label: 'Emergency contact', optional: true, maxLength: 90, hint: 'They can fill these in under My account' },
                 { name: 'emergencyPhone', label: 'Emergency phone', type: 'tel', optional: true, maxLength: 40 },
-                { name: 'deviceUserId', label: 'Attendance device ID', optional: true, hint: 'The person ID on the fingerprint device' },
-                { name: 'worksRemotely', wide: true, render: (form, set) => <label className="flex items-center gap-2.5"><input type="checkbox" checked={!!form.worksRemotely} onChange={(e) => set({ worksRemotely: e.target.checked })} /> Works remotely, and can check in from the portal anywhere</label> },
               ],
             },
             {
-              title: showSalaries ? 'Salary and bank' : 'Bank',
+              title: 'Bank',
+              about: 'Where the salary goes',
+              more: true,
               fields: [
-                showSalaries && { name: 'basicSalary', label: 'Monthly salary (PKR)', type: 'number' },
                 { name: 'bankName', label: 'Bank', optional: true },
                 { name: 'bankAccountTitle', label: 'Account title', optional: true },
-                { name: 'bankAccountNumber', label: 'Account number', optional: true },
+                { name: 'bankAccountNumber', label: 'Account number', optional: true, wide: true },
+              ],
+            },
+            {
+              title: 'Work details',
+              about: 'Type of job, place, attendance device, notes',
+              more: true,
+              fields: [
+                { name: 'employmentType', label: 'Type', options: EMPLOYMENT_TYPES },
+                { name: 'workLocation', label: 'Work location', optional: true },
+                { name: 'deviceUserId', label: 'Attendance device ID', optional: true, wide: true, hint: 'The person ID on the fingerprint device' },
+                { name: 'worksRemotely', wide: true, render: (f, set) => <label className="flex items-center gap-2.5"><input type="checkbox" checked={!!f.worksRemotely} onChange={(e) => set({ worksRemotely: e.target.checked })} /> Works remotely, and can check in from the portal anywhere</label> },
                 { name: 'notes', label: 'Notes', type: 'textarea', wide: true, optional: true },
               ],
             },
@@ -176,7 +215,7 @@ export default function EmployeesPanel() {
         <Card flush>
           <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
             <SearchInput value={query} onChange={setQuery} placeholder="Search employees" />
-            <Segmented label="Status" value={status} onChange={setStatus} items={[['active', 'Active'], ['former', 'Inactive'], ['', 'Everyone']]} />
+            <Segmented label="Status" value={status} onChange={setStatus} items={[['active', rows ? `Active (${rows.filter((e) => e.status === 'active').length})` : 'Active'], ['former', 'Inactive'], ['', 'Everyone']]} />
           </div>
           {!rows ? (
             <Loading />
@@ -185,14 +224,9 @@ export default function EmployeesPanel() {
               label="Employees"
               rows={shown}
               columns={columns}
-              actions={canManage && ((e) => (
-                <>
-                  {!e.portalAccount?.isStaff && !e.portalAccount?.waiting && <IconButton icon={KeyRound} label={`Portal access for ${e.employeeName}`} onClick={() => setAccess(e)} />}
-                  <IconButton icon={Pencil} label={`Edit ${e.employeeName}`} onClick={() => setEditing({ ...blank, ...e, manager: e.manager?._id || '', formerManager: e.manager, dateOfJoining: toDateInput(e.dateOfJoining), basicSalary: e.basicSalary ?? '' })} />
-                  <IconButton icon={Trash2} label={`Delete ${e.employeeName}`} onClick={() => remove(e)} />
-                </>
-              ))}
-              empty={rows.length ? <Empty title="Nobody matches">Try another name, or choose Everyone.</Empty> : <Empty title="No employees yet" action={add}>Add your team to track attendance, leave and salaries.</Empty>}
+              onOpen={(e) => setOpenId(e._id)}
+              actions={canManage && ((e) => <IconButton icon={Pencil} label={`Edit ${e.employeeName}`} onClick={() => edit(e)} />)}
+              empty={rows.length ? <Empty title="Nobody matches">Try another name, or choose Everyone.</Empty> : <Empty title="No employees yet">Add your team to track attendance, leave and salaries.</Empty>}
             />
           )}
         </Card>

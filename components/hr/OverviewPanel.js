@@ -88,7 +88,7 @@ export default function OverviewPanel() {
 
   return (
     <>
-      <PageHeader title={showSalaries ? 'People and payroll' : 'People'} description={formatMonth(data.month)} actions={<MonthPicker value={month} onChange={setMonth} />} />
+      <PageHeader title={showSalaries ? 'People and payroll' : 'People'} actions={<MonthPicker value={month} onChange={setMonth} />} />
       <div className="space-y-6">
         {user?.role === 'hr' && <WaitingStrip />}
         {runsHr(user) && <Attention />}
@@ -98,7 +98,7 @@ export default function OverviewPanel() {
           {showSalaries && <Stat label="Salaries still to pay" value={money.show(pkr(unpaid, 'netSalaryPKR', 'netSalary'), 'PKR', { round: true })} note={plural(unpaid.length, 'salary', 'salaries')} />}
           <Stat label="Expenses" value={money.show(pkr(data.expenses, 'amountPKR', 'amount'), 'PKR', { round: true })} href="/hr?tab=expenses" />
         </Stats>
-        <div className={`grid items-start gap-6 ${seesTime && showSalaries ? 'xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
+        <div className={`grid gap-6 ${seesTime && showSalaries ? 'xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
           {seesTime && (
             <Card title="Today" action={<Link href="/hr?tab=attendance" className="link">Open attendance</Link>}>
               <dl className="grid grid-cols-2 gap-4">

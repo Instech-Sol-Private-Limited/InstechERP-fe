@@ -3,16 +3,16 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { LogOut, Menu, Search, X } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, Search, Star, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { WaitingProvider } from '../contexts/WaitingContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
 import { PicturesProvider } from '../contexts/PicturesContext';
 import { ShellProvider } from '../contexts/ShellContext';
-import Brand, { Mark } from './Brand';
+import Brand from './Brand';
 import ChoosePassword from './ChoosePassword';
-import { approvalsAPI, bdAPI, mailAPI, requestsAPI, tasksAPI } from '../lib/api';
-import { formatDay, localToday } from '../lib/people';
+import { approvalsAPI, bdAPI, forgetCopies, mailAPI, requestsAPI, tasksAPI } from '../lib/api';
+import { pinnedPages, togglePin } from '../lib/pins';
 import { rememberPage } from '../lib/recent';
 import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
 import CommandSearch from './CommandSearch';
@@ -72,52 +72,82 @@ function useActiveHref(groups) {
   return (sections.find((i) => /tab=(overview|dashboard|today)$/.test(i.href)) || sections[0])?.href;
 }
 
-const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`min-w-[20px] rounded-md px-1 text-center text-[12px] font-semibold leading-5 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
+const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`min-w-[20px] rounded-md px-1 text-center text-[11px] font-semibold leading-5 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
 const sumOf = (group, waiting) => group.items.reduce((n, item) => n + (waiting[item.href] || 0), 0);
 
-// One place for each department. Its pages are the tabs above the page.
-function Rail({ groups, group, waiting, home }) {
+const sideRow = (active) => `flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${active ? 'bg-white/[.14] text-white' : 'text-white/75 hover:bg-white/[.07] hover:text-white'}`;
+
+// Every page has one place. A department opens under its name; the one with the open page is open from the start.
+function Side({ groups, group, activeHref, waiting, home, pins }) {
   const nav = useRef(null);
+  const [open, setOpen] = useState(group?.title);
   useEffect(() => {
-    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  }, [group]);
+    setOpen(group?.title);
+  }, [group?.title, activeHref]);
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [activeHref]);
+  const pinned = pins.map((href) => groups.flatMap((g) => g.items).find((i) => i.href === href)).filter(Boolean);
+  const count = (n) => <Waiting count={n} className="ml-auto bg-brand-light text-brand-dark" />;
   return (
-    <nav ref={nav} aria-label="Departments" className="sticky top-0 hidden h-screen flex-col gap-1 overflow-y-auto border-r border-line px-2 py-3 [scrollbar-width:none] lg:flex">
-      <Link href={home} aria-label="Instech ERP, home" className="mb-1 flex h-12 shrink-0 items-center justify-center rounded-lg text-ink"><Mark /></Link>
-      {groups.map((g) => (
-        <Link
-          key={g.title}
-          href={g.items[0].href}
-          title={g.title}
-          aria-current={g === group ? 'true' : undefined}
-          className={`relative flex h-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[13px] font-medium leading-4 transition-[background-color,color,transform] active:scale-[.97] ${g === group ? 'bg-dept text-white' : 'text-ink-2 hover:bg-canvas hover:text-ink'}`}
-        >
-          <g.icon size={20} strokeWidth={1.75} />
-          {g.name}
-          <Waiting count={sumOf(g, waiting)} className="absolute right-3 top-1 bg-ink text-white" />
-        </Link>
-      ))}
+    <nav ref={nav} aria-label="All pages" className="side sticky top-0 hidden h-screen flex-col gap-0.5 overflow-y-auto bg-brand-dark px-3 pb-6 text-white [scrollbar-width:none] lg:flex">
+      <Link href={home} aria-label="Instech ERP, home" className="mb-2 flex h-16 shrink-0 items-center rounded-lg px-2"><Brand /></Link>
+      {pinned.length > 0 && (
+        <div className="mb-2 flex flex-col gap-0.5 border-b border-white/10 pb-2">
+          {pinned.map((i) => <Link key={i.href} href={i.href} className={sideRow(false)}><Star size={16} strokeWidth={1.75} className="mx-px shrink-0 text-brand-light" /><span className="truncate">{i.label}</span>{count(waiting[i.href])}</Link>)}
+        </div>
+      )}
+      {groups.map((g) => {
+        const icon = <g.icon size={18} strokeWidth={1.75} className={`shrink-0 ${g === group ? 'text-brand-light' : ''}`} />;
+        if (g.items.length === 1) {
+          const [item] = g.items;
+          return <Link key={g.title} href={item.href} aria-current={item.href === activeHref ? 'page' : undefined} className={sideRow(item.href === activeHref)}>{icon}<span className="truncate">{g.name}</span>{count(waiting[item.href])}</Link>;
+        }
+        const shown = open === g.title;
+        return (
+          <div key={g.title} className="flex flex-col">
+            <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : g.title)} className={sideRow(false)}>
+              {icon}
+              <span className={`truncate ${g === group ? 'text-white' : ''}`}>{g.name}</span>
+              {!shown && count(sumOf(g, waiting))}
+              <ChevronDown size={14} strokeWidth={2} className={`shrink-0 opacity-60 transition-transform duration-200 ${shown ? 'rotate-180' : ''} ${!shown && sumOf(g, waiting) ? '' : 'ml-auto'}`} />
+            </button>
+            <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+              <ul className={`min-h-0 overflow-hidden ${shown ? '' : 'invisible'}`}>
+                {g.items.map((item) => (
+                  <li key={item.href} className="py-px pl-[21px]">
+                    <Link href={item.href} aria-current={item.href === activeHref ? 'page' : undefined} className={`flex h-[34px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors ${item.href === activeHref ? 'bg-white/[.14] text-white' : 'text-white/70 hover:bg-white/[.07] hover:text-white'}`}>
+                      <span className="truncate">{item.tab}</span>
+                      {count(waiting[item.href])}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
 }
 
-// The pages of the open department.
+// On a phone: the other pages of the open department, without opening the menu.
 function DepartmentTabs({ group, activeHref, waiting }) {
   const nav = useRef(null);
   useEffect(() => {
-    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    nav.current.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [activeHref]);
   return (
-    <nav ref={nav} aria-label={group.title} className="-mx-3 flex min-w-0 max-w-full gap-1 overflow-x-auto px-0.5 pt-1 [scrollbar-width:none]">
+    <nav ref={nav} aria-label={group.title} className="flex gap-5 overflow-x-auto border-b border-line bg-surface px-5 [scrollbar-width:none] lg:hidden">
       {group.items.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={item.href === activeHref ? 'page' : undefined}
-          className={`flex h-11 shrink-0 items-center gap-2 rounded-t-xl px-3.5 font-medium transition-colors ${item.href === activeHref ? 'bg-white text-ink' : 'hover:bg-white/15'}`}
+          className={`flex h-11 shrink-0 items-center gap-1.5 border-b-2 font-medium transition-colors ${item.href === activeHref ? 'border-brand text-brand' : 'border-transparent text-ink-2'}`}
         >
           {item.tab}
-          <Waiting count={waiting[item.href]} className={item.href === activeHref ? 'bg-dept text-white' : 'bg-white text-ink'} />
+          <Waiting count={waiting[item.href]} className="bg-brand-tint text-brand" />
         </Link>
       ))}
     </nav>
@@ -136,13 +166,13 @@ function MobileMenu({ user, groups, activeHref, waiting, onSignOut, onClose }) {
       <nav aria-label="All pages" className="space-y-6 px-5 pt-2">
         {groups.map((g) => (
           <section key={g.title}>
-            <h2 className="mb-1.5 flex items-center gap-2 text-base"><span className="h-3 w-3 rounded" style={{ backgroundColor: g.colour }} aria-hidden="true" /> {g.title}</h2>
+            <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><g.icon size={18} strokeWidth={1.75} className="text-brand" /> {g.title}</h2>
             <ul className="-mx-2 grid grid-cols-2 gap-x-2">
               {g.items.map((item) => (
                 <li key={item.href} className="min-w-0">
-                  <Link href={item.href} onClick={onClose} aria-current={item.href === activeHref ? 'page' : undefined} className={`flex h-11 items-center gap-2 rounded-lg px-2 ${item.href === activeHref ? 'bg-canvas font-semibold' : 'text-ink-2'}`}>
+                  <Link href={item.href} onClick={onClose} aria-current={item.href === activeHref ? 'page' : undefined} className={`flex h-11 items-center gap-2 rounded-lg px-2 ${item.href === activeHref ? 'bg-brand-tint font-semibold text-brand' : 'text-ink-2'}`}>
                     <span className="truncate">{item.tab}</span>
-                    <Waiting count={waiting[item.href]} className="ml-auto bg-ink text-white" />
+                    <Waiting count={waiting[item.href]} className="ml-auto bg-brand text-white" />
                   </Link>
                 </li>
               ))}
@@ -153,7 +183,7 @@ function MobileMenu({ user, groups, activeHref, waiting, onSignOut, onClose }) {
           <Avatar name={user.name} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{user.name}</p>
-            <p className="truncate text-[14px] text-ink-3">{user.designation || ROLE_LABELS[user.role]}</p>
+            <p className="truncate text-[13px] text-ink-3">{user.designation || ROLE_LABELS[user.role]}</p>
           </div>
           <button type="button" onClick={onSignOut} className="btn-secondary"><LogOut size={16} strokeWidth={1.75} /> Sign out</button>
         </div>
@@ -163,17 +193,18 @@ function MobileMenu({ user, groups, activeHref, waiting, onSignOut, onClose }) {
 }
 
 // What people open most stays within reach of a thumb. The menu has the rest.
-const FIRST = ['Home', 'Approvals', 'BD', 'Development', 'My account', 'Projects', 'Accounts', 'People and HR'];
-function BottomNav({ groups, group, waiting, onMenu }) {
-  const items = FIRST.map((title) => groups.find((g) => g.title === title)).filter(Boolean).slice(0, 4);
+const FIRST = ['Home', 'Approvals', 'Projects', 'Accounts', 'People and HR', 'Attendance and leave', 'BD', 'Development', 'My team', 'My account'];
+const FIRST_IN_PORTAL = ['Home', 'BD', 'Development', 'My account'];
+function BottomNav({ user, groups, group, waiting, onMenu }) {
+  const items = (isPortalUser(user) ? FIRST_IN_PORTAL : FIRST).map((title) => groups.find((g) => g.title === title)).filter(Boolean).slice(0, 4);
   const elsewhere = groups.reduce((n, g) => n + (items.includes(g) ? 0 : sumOf(g, waiting)), 0);
-  const look = (active) => `relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[12px] font-medium leading-4 ${active ? 'bg-dept text-white' : 'text-ink-2'}`;
-  const badge = (count) => <Waiting count={count} className="absolute left-1/2 top-0.5 ml-1 bg-ink text-white" />;
+  const look = (active) => `relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[12px] font-medium leading-4 ${active ? 'text-brand' : 'text-ink-3'}`;
+  const badge = (count) => <Waiting count={count} className="absolute left-1/2 top-0.5 ml-1 bg-brand text-white" />;
   return (
     <nav aria-label="Most used" className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t border-line bg-surface px-1.5 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] lg:hidden">
       {items.map((g) => (
         <Link key={g.title} href={g.items[0].href} aria-current={g === group ? 'true' : undefined} className={look(g === group)}>
-          <g.icon size={20} strokeWidth={1.75} /> <span className="max-w-full truncate">{g.name.replace('My account', 'Account').replace('Development', 'Dev')}</span>
+          <g.icon size={20} strokeWidth={1.75} /> <span className="max-w-full truncate">{g.name.replace('My account', 'Account').replace('Development', 'Dev').replace('Attendance and leave', 'Attendance')}</span>
           {badge(sumOf(g, waiting))}
         </Link>
       ))}
@@ -196,6 +227,7 @@ function Shell({ children }) {
   const { user, loading, logout, retry, updateUser } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [pins, setPins] = useState([]);
   const groups = useMemo(() => navFor(user), [user]);
   const activeHref = useActiveHref(groups);
   const allowed = !!user && canOpen(user, pathname);
@@ -203,10 +235,10 @@ function Shell({ children }) {
   const group = groups.find((g) => g.items.some((i) => i.href === activeHref));
   const item = group?.items.find((i) => i.href === activeHref);
   const home = group?.title === 'Home' && group.items[0] === item;
-  // PageHeader puts the buttons of a page in this element, and says when a page has its own title.
-  const [slot, setSlot] = useState(null);
-  const [inside, setInside] = useState(false);
-  const shell = useMemo(() => ({ slot, home, setInside }), [slot, home]);
+
+  useEffect(() => {
+    if (user) setPins(pinnedPages(user));
+  }, [user]);
 
   useEffect(() => {
     if (user && allowed && activeHref) rememberPage(user, activeHref);
@@ -230,49 +262,52 @@ function Shell({ children }) {
   }, [user]);
 
   const signOut = () => {
+    forgetCopies();
     logout();
     router.push('/login');
   };
   if (user?.mustChangePassword) return <ChoosePassword user={user} onDone={() => updateUser({ mustChangePassword: false })} onSignOut={signOut} />;
 
-  const tabs = group?.items.length > 1;
-  const named = !inside && !home && item;
+  const pinned = pins.includes(activeHref);
   return (
     <PicturesProvider on={!!user}>
-    <div className="lg:grid lg:grid-cols-[104px_minmax(0,1fr)]" style={group && { '--dept': group.colour, '--dept-tint': group.tint }}>
+    <div className="lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
       <a href="#content" className="btn-primary fixed left-4 top-4 z-[80] -translate-y-20 focus:translate-y-0">Skip to content</a>
-      {user ? <Rail groups={groups} group={group} waiting={waiting} home={homeFor(user)} /> : <div className="hidden lg:block" />}
+      {user ? <Side groups={groups} group={group} activeHref={activeHref} waiting={waiting} home={homeFor(user)} pins={pins} /> : <div className="hidden min-h-screen bg-brand-dark lg:block" />}
       {menuOpen && user && <MobileMenu user={user} groups={groups} activeHref={activeHref} waiting={waiting} onSignOut={signOut} onClose={() => setMenuOpen(false)} />}
       {searchOpen && <CommandSearch user={user} groups={groups} onClose={() => setSearchOpen(false)} />}
 
       <div className="min-w-0">
-        <header className="band bg-dept px-5 text-white transition-colors duration-200 md:px-8 xl:px-11">
-          <div className="flex items-center gap-2 py-3.5 sm:gap-2.5">
-            <button type="button" onClick={() => setSearchOpen(true)} disabled={!user} className="flex h-11 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-xl bg-white/15 px-3.5 font-medium transition-colors hover:bg-white/25">
-              <Search size={18} strokeWidth={1.75} className="shrink-0" /> <span className="truncate">Find anything<span className="hidden sm:inline">, or add something</span></span>
-              <kbd className="ml-auto hidden font-sans text-[14px] text-white/85 sm:block">Ctrl K</kbd>
-            </button>
-            <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
-              {user && <NewMenu user={user} />}
-              {user && <NotificationBell user={user} />}
-              {user && <ProfileMenu user={user} onSignOut={signOut} />}
+        <header className="sticky top-0 z-30 border-b border-line bg-surface">
+          <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-5 md:px-8">
+            <div className="group/title flex min-w-0 flex-1 items-center gap-1.5">
+              <div className="min-w-0">
+                {!home && group?.items.length > 1 && <p className="truncate text-[12px] leading-4 text-ink-3 max-lg:hidden">{group.title}</p>}
+                {item && <h1 className="truncate text-[17px] font-semibold leading-6 md:text-[20px]">{home ? <><span className="max-sm:hidden">{greeting()}</span><span className="sm:hidden">Hello</span>, {user.name.split(' ')[0]}</> : item.label}</h1>}
+              </div>
+              {item && !home && (
+                <button type="button" aria-pressed={pinned} aria-label={pinned ? 'Take this page out of my shortcuts' : 'Add this page to my shortcuts'} title={pinned ? 'Take out of my shortcuts' : 'Add to my shortcuts'} onClick={() => setPins(togglePin(user, activeHref))} className={`btn-icon hidden shrink-0 self-end lg:inline-flex ${pinned ? 'text-brand' : 'opacity-0 focus-visible:opacity-100 group-hover/title:opacity-100'}`}>
+                  <Star size={16} strokeWidth={1.75} fill={pinned ? 'currentColor' : 'none'} />
+                </button>
+              )}
             </div>
-          </div>
-          {home && <div className="pb-5 pt-3"><h1 className="text-[28px] leading-tight text-white md:text-[38px]">{greeting()}, {user.name.split(' ')[0]}</h1><p className="mt-1.5">{formatDay(localToday())}</p></div>}
-          {named && tabs && <h1 className="sr-only">{item.label}</h1>}
-          <div className={`flex gap-x-6 gap-y-2 md:flex-row ${tabs ? 'flex-col-reverse md:flex-wrap-reverse md:items-start' : 'flex-col pb-5 pt-3 md:items-end md:justify-between'}`}>
-            {named && !tabs && <h1 className="text-[28px] leading-tight text-white md:text-[38px]">{item.label}</h1>}
-            {tabs && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
-            <div ref={setSlot} className={`flex shrink-0 flex-wrap items-center gap-2 empty:hidden ${tabs ? 'md:ml-auto md:pb-2' : ''}`} />
+            <button type="button" aria-label="Find anything" onClick={() => setSearchOpen(true)} disabled={!user} className="flex h-11 w-11 shrink-0 items-center justify-center gap-2.5 rounded-lg text-ink-3 transition-colors hover:bg-ink/[.07] sm:h-10 md:w-64 md:justify-start md:bg-canvas md:px-3">
+              <Search size={17} strokeWidth={1.75} className="shrink-0" /> <span className="hidden md:inline">Find anything</span>
+              <kbd className="ml-auto hidden rounded border border-line-2 bg-surface px-1.5 font-sans text-[12px] leading-5 md:block">Ctrl K</kbd>
+            </button>
+            {user && <NewMenu user={user} />}
+            {user && <NotificationBell user={user} />}
+            {user && <ProfileMenu user={user} onSignOut={signOut} />}
           </div>
         </header>
-        <main id="content" className="max-w-[1420px] px-5 pb-28 pt-7 md:px-8 lg:pb-16 xl:px-11">
-          <ShellProvider value={shell}>
-            {allowed ? <WaitingProvider value={waiting}>{children}</WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+        {group?.items.length > 1 && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
+        <main id="content" className="mx-auto max-w-[1440px] px-5 pb-28 pt-6 md:px-8 lg:pb-16">
+          <ShellProvider value>
+            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{children}</div></WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
           </ShellProvider>
         </main>
       </div>
-      {user && <BottomNav groups={groups} group={group} waiting={waiting} onMenu={() => setMenuOpen(true)} />}
+      {user && <BottomNav user={user} groups={groups} group={group} waiting={waiting} onMenu={() => setMenuOpen(true)} />}
     </div>
     </PicturesProvider>
   );

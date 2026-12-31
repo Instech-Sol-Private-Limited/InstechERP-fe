@@ -33,9 +33,9 @@ function Facts({ rows }) {
     <dl className="grid grid-cols-2 gap-x-5 gap-y-5 sm:gap-x-8">
       {rows.filter(Boolean).map(([label, value, note]) => (
         <div key={label} className="min-w-0">
-          <dt className="text-[14px] text-ink-3">{label}</dt>
+          <dt className="text-[13px] text-ink-3">{label}</dt>
           <dd className={`break-words ${value ? 'font-medium' : 'text-ink-3'}`}>{value || 'Not added yet'}</dd>
-          {note && <dd className="text-[14px] text-ink-3">{note}</dd>}
+          {note && <dd className="text-[13px] text-ink-3">{note}</dd>}
         </div>
       ))}
     </dl>
@@ -65,8 +65,8 @@ function PictureButtons({ has }) {
   return (
     <>
       <input ref={input} type="file" accept="image/*" onChange={choose} className="hidden" aria-label="Your picture" />
-      <button type="button" disabled={saving} onClick={() => input.current.click()} className="btn bg-white text-ink hover:bg-dept-tint"><Camera size={17} strokeWidth={1.75} /> {saving ? 'Saving…' : has ? 'Change picture' : 'Add your picture'}</button>
-      {has && <button type="button" disabled={saving} onClick={() => change(() => accountAPI.removePicture(), 'Picture removed')} className="btn bg-white/15 text-white hover:bg-white/25">Remove</button>}
+      <button type="button" disabled={saving} onClick={() => input.current.click()} className="btn-secondary"><Camera size={17} strokeWidth={1.75} /> {saving ? 'Saving…' : has ? 'Change picture' : 'Add your picture'}</button>
+      {has && <button type="button" disabled={saving} onClick={() => change(() => accountAPI.removePicture(), 'Picture removed')} className="btn-quiet">Remove</button>}
     </>
   );
 }
@@ -75,7 +75,7 @@ function Salary({ data }) {
   const [shown, setShown] = useState(false);
   return (
     <Card title="Salary" action={<button type="button" aria-pressed={shown} onClick={() => setShown(!shown)} className="btn-quiet btn-sm">{shown ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />} {shown ? 'Hide' : 'Show'}</button>}>
-      <p className="text-[30px] font-medium leading-10 tracking-[-.03em]">{!data.salary ? 'Not set yet' : shown ? formatMoney(data.salary, 'PKR') : 'Rs ••••••'}</p>
+      <p className="text-[24px] font-semibold leading-8 tracking-[-.02em]">{!data.salary ? 'Not set yet' : shown ? formatMoney(data.salary, 'PKR') : 'Rs ••••••'}</p>
       <p className="text-ink-3">Base salary each month, before tax</p>
       <div className="mt-5"><Facts rows={[['Paid to', data.bank && `${data.bank.name || 'Account'} ending in ${data.bank.ending}`, data.bank?.title]]} /></div>
       <Link href="/portal?tab=payslips" className="btn-secondary mt-5">My payslips</Link>
@@ -103,7 +103,7 @@ export default function MyAccount() {
     load();
   };
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {editing && (
         <RecordForm
           title="Edit your details"
@@ -124,17 +124,17 @@ export default function MyAccount() {
           ].filter(Boolean)}
         />
       )}
-      <section className="flex flex-col gap-6 rounded-xl bg-dept p-6 text-white sm:flex-row sm:items-center md:p-8">
-        <Avatar name={user.name} className="h-28 w-28 rounded-xl text-[34px]" />
-        <div className="min-w-0 flex-1">
-          <h2 className="break-words text-[26px] leading-8 text-white md:text-[32px] md:leading-10">{user.name}</h2>
-          <p className="mt-1">{job?.designation || ROLE_LABELS[user.role]}</p>
-          <div className="mt-4 flex flex-wrap gap-2"><PictureButtons has={!!pictures[user.name]} /></div>
+      <section className="card flex flex-wrap items-center gap-5 p-5">
+        <Avatar name={user.name} className="h-20 w-20 rounded-xl text-[26px]" />
+        <div className="min-w-0 flex-1 basis-44">
+          <h2 className="break-words text-[20px] font-semibold leading-7">{user.name}</h2>
+          <p className="text-ink-2">{job?.designation || ROLE_LABELS[user.role]}</p>
         </div>
+        <div className="flex flex-wrap gap-2"><PictureButtons has={!!pictures[user.name]} /></div>
       </section>
 
-      <div className="grid items-start gap-10 lg:grid-cols-2">
-        <div className="space-y-10">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
           <Card title={job ? 'My job' : 'My login'} action={!personal && edit}>
             <Facts
               rows={job ? [
@@ -148,7 +148,7 @@ export default function MyAccount() {
                 ['Work location', job.workLocation || 'Office'],
               ] : [['Role in the ERP', ROLE_LABELS[user.role]], ['Since', shortDate(user.createdAt)], ['Email', user.email]]}
             />
-            {job && <p className="mt-5 text-[14px] text-ink-3">HR keeps this part. {job.active && <Link href="/portal?tab=requests&add=1" className="link">Ask for a change</Link>}</p>}
+            {job && <p className="mt-5 text-[13px] text-ink-3">HR keeps this part. {job.active && <Link href="/portal?tab=requests&add=1" className="link">Ask for a change</Link>}</p>}
           </Card>
           {personal && (
             <Card title="Personal details" action={edit}>
@@ -162,11 +162,11 @@ export default function MyAccount() {
                     ['CNIC', data.hasCnic && 'HR has it'],
                   ]}
                 />
-                <p className="mt-5 text-[14px] text-ink-3">Only you, HR and the management see these details.</p>
+                <p className="mt-5 text-[13px] text-ink-3">Only you, HR and the management see these details.</p>
             </Card>
           )}
         </div>
-        <div className="space-y-10">
+        <div className="space-y-6">
           {job && <Salary data={data} />}
           {job && worksInDevelopment(user) && (
             <Card title="My skills" action={<Link href="/development?tab=skills" className="link">Add or change</Link>} flush>
@@ -174,7 +174,7 @@ export default function MyAccount() {
                 <ul className="divide-y divide-line">
                   {data.skills.map((s) => (
                     <li key={s._id} className="flex items-center justify-between gap-4 px-5 py-3">
-                      <span className="min-w-0 break-words font-medium">{s.name}<span className="block text-[14px] font-normal text-ink-3">{LEVELS[s.confirmed ?? s.level]}</span></span>
+                      <span className="min-w-0 break-words font-medium">{s.name}<span className="block text-[13px] font-normal text-ink-3">{LEVELS[s.confirmed ?? s.level]}</span></span>
                       {s.level > 0 && <Badge tone={s.confirmed === null ? 'warn' : 'good'} dot>{s.confirmed === null ? 'To confirm' : 'Confirmed'}</Badge>}
                     </li>
                   ))}
@@ -185,7 +185,7 @@ export default function MyAccount() {
           {!!data.assets?.length && (
             <Card title="Company property I have" flush>
               <ul className="divide-y divide-line">
-                {data.assets.map((a) => <li key={a._id} className="flex items-center justify-between gap-4 px-5 py-3"><span className="min-w-0 break-words font-medium">{a.name}{a.tag && <span className="block text-[14px] font-normal text-ink-3">{a.tag}</span>}</span><span className="shrink-0 text-[14px] text-ink-3">Since {shortDate(a.givenOn)}</span></li>)}
+                {data.assets.map((a) => <li key={a._id} className="flex items-center justify-between gap-4 px-5 py-3"><span className="min-w-0 break-words font-medium">{a.name}{a.tag && <span className="block text-[13px] font-normal text-ink-3">{a.tag}</span>}</span><span className="shrink-0 text-[13px] text-ink-3">Since {shortDate(a.givenOn)}</span></li>)}
               </ul>
             </Card>
           )}

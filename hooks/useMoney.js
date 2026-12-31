@@ -23,7 +23,7 @@ export function useMoney(rate = DEFAULT_USD_TO_PKR) {
     short: (amount, currency = 'PKR') => moneyParts(amount, currency, rate, view, true)[0],
     // For chart axes: $4K or Rs 1.2M.
     axis: (amount, currency = 'PKR') => {
-      const shown = view === 'dual' ? currency : view;
+      const shown = ['own', 'dual'].includes(view) ? currency : view;
       const value = shown === 'PKR' ? toPKR(amount, currency, rate) : toUSD(amount, currency, rate);
       return `${shown === 'PKR' ? 'Rs ' : '$'}${value.toLocaleString('en', { notation: 'compact', maximumFractionDigits: 1 })}`;
     },

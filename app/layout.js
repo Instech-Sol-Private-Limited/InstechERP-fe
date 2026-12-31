@@ -1,7 +1,8 @@
 import localFont from 'next/font/local';
-import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '../contexts/AuthContext';
 import { ConfirmProvider } from '../components/Confirm';
+import Frame from '../components/Frame';
+import Toasts from '../components/Toasts';
 import './globals.css';
 
 // The fonts are in the repository, so a build never depends on Google Fonts being reachable.
@@ -17,15 +18,8 @@ export default function RootLayout({ children }) {
     <html lang="en" className={sans.variable}>
       <body>
         <AuthProvider>
-          <ConfirmProvider>{children}</ConfirmProvider>
-          <Toaster
-            position="top-center"
-            toastOptions={{
-              style: { background: '#15171B', color: '#FFFFFF', borderRadius: '12px', fontSize: '14px', padding: '12px 16px', fontWeight: 600 },
-              success: { iconTheme: { primary: '#1FA97A', secondary: '#15171B' } },
-              error: { duration: 6000, iconTheme: { primary: '#E5806F', secondary: '#15171B' } },
-            }}
-          />
+          <ConfirmProvider><Frame>{children}</Frame></ConfirmProvider>
+          <Toasts />
         </AuthProvider>
       </body>
     </html>

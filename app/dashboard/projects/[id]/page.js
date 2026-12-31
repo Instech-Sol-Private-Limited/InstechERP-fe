@@ -11,11 +11,12 @@ import { useMoney } from '../../../../hooks/useMoney';
 import { useTab } from '../../../../hooks/useTab';
 import { canManageProjects } from '../../../../lib/roles';
 import { errorText, localToday, plural, shortDate, toDateInput } from '../../../../lib/people';
-import { CURRENCIES, HEALTH, PLATFORMS, PRIORITIES, PROJECT_STATUSES, STAGES, isOverdue, labelOf } from '../../../../lib/projects';
+import { CURRENCIES, PLATFORMS, PRIORITIES, PROJECT_STATUSES, STAGES, healthOptions, isOverdue, labelOf } from '../../../../lib/projects';
 import { useConfirm } from '../../../../components/Confirm';
+import HealthBadge from '../../../../components/HealthBadge';
 import ManagerPicker from '../../../../components/ManagerPicker';
 import RecordForm, { Field, FieldGrid } from '../../../../components/RecordForm';
-import { Badge, BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, Stat, StatusBadge, Stats, Tabs } from '../../../../components/ui';
+import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, Stat, StatusBadge, Stats, Tabs } from '../../../../components/ui';
 
 function PaymentForm({ project, onClose, onSaved }) {
   const hourly = project.type === 'hourly';
@@ -88,7 +89,7 @@ function DeliveryControls({ project, onSave, saving }) {
           <input type="range" min="0" max="100" disabled={saving} value={percent} onChange={(e) => setPercent(e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={commit} className="w-full" />
         </label>}
         {select('deliveryStage', 'Stage', STAGES, 'development')}
-        {select('healthStatus', 'Health', HEALTH, 'on_track')}
+        {select('healthStatus', 'Health', healthOptions(isOverdue(project)), 'on_track')}
         {select('status', 'Status', PROJECT_STATUSES, 'active')}
       </div>
     </Card>
@@ -104,24 +105,32 @@ function ProjectSettings({ project, onSave, saving }) {
     onSave({ ...form, ...numbers, deadline: form.deadline || null });
   };
   const price = project.type === 'hourly' ? { name: 'hourlyRate', label: `Hourly rate (${form.currency})` } : { name: 'fixedAmount', label: `Fixed amount (${form.currency})` };
+  const groups = [
+    ['About', [
+      { name: 'name', label: 'Project name', required: true, maxLength: 100 },
+      { name: 'clientName', label: 'Client name' },
+      { name: 'deadline', label: 'Deadline', type: 'date' },
+      { name: 'priority', label: 'Priority', options: PRIORITIES },
+      { name: 'description', label: 'Description', type: 'textarea', wide: true, maxLength: 1000 },
+    ]],
+    ['Price and fees', [
+      { ...price, type: 'number' },
+      { name: 'currency', label: 'Currency', options: CURRENCIES },
+      { name: 'serviceFeePercent', label: 'Platform fee, %', type: 'number', max: 100 },
+      { name: 'taxPercent', label: 'Tax, %', type: 'number', max: 100 },
+    ]],
+  ];
   return (
     <form onSubmit={submit} className="max-w-3xl">
       <Card title="Project settings">
-        <FieldGrid
-          form={form}
-          set={(patch) => setForm((f) => ({ ...f, ...patch }))}
-          fields={[
-            { name: 'name', label: 'Project name', required: true, maxLength: 100 },
-            { name: 'clientName', label: 'Client name' },
-            { ...price, type: 'number' },
-            { name: 'currency', label: 'Currency', options: CURRENCIES },
-            { name: 'serviceFeePercent', label: 'Platform fee, %', type: 'number', max: 100 },
-            { name: 'taxPercent', label: 'Tax, %', type: 'number', max: 100 },
-            { name: 'deadline', label: 'Deadline', type: 'date' },
-            { name: 'priority', label: 'Priority', options: PRIORITIES },
-            { name: 'description', label: 'Description', type: 'textarea', wide: true, maxLength: 1000 },
-          ]}
-        />
+        <div className="space-y-6">
+          {groups.map(([title, fields]) => (
+            <fieldset key={title} className="min-w-0">
+              <legend className="mb-3 font-semibold">{title}</legend>
+              <FieldGrid form={form} set={(patch) => setForm((f) => ({ ...f, ...patch }))} fields={fields} />
+            </fieldset>
+          ))}
+        </div>
         <div className="mt-5 flex justify-end"><button disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save changes'}</button></div>
       </Card>
     </form>
@@ -239,10 +248,8 @@ export default function ProjectDetailPage() {
         description={[project.clientName || 'No client', labelOf(PLATFORMS, project.platform), project.type === 'hourly' ? `${money.text(project.hourlyRate, currency)} an hour` : `${money.text(project.fixedAmount, currency)} fixed`].join(', ')}
         actions={
           <>
-            {overdue && <Badge tone="bad" dot>Overdue</Badge>}
-            <StatusBadge status={project.status} />
-            <StatusBadge status={project.healthStatus || 'on_track'} />
-            {canManage && <Link href={`/delivery?tab=projects&open=${id}`} className="btn-secondary ml-2">Plan and tasks</Link>}
+            <HealthBadge project={project} />
+            {canManage && <Link href={`/delivery?tab=projects&open=${id}`} className="btn-secondary">Plan and tasks</Link>}
             <button type="button" onClick={() => setAdding(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add payment</button>
           </>
         }
@@ -307,8 +314,8 @@ export default function ProjectDetailPage() {
                 { label: 'Date', cell: (p) => <span><span className="whitespace-nowrap font-medium">{shortDate(p.date)}</span>{(p.note || p.paymentMethod) && <span className="block text-[13px] text-ink-3">{p.note || p.paymentMethod}</span>}</span> },
                 { label: 'Hours', right: true, cell: (p) => (p.hours ? `${p.hours} h` : '—') },
                 { label: 'Amount', right: true, cell: (p) => cell(p, 'amount') },
-                { label: 'Fee', right: true, cell: (p) => cell(p, 'feeAmount') },
-                { label: 'Tax', right: true, cell: (p) => cell(p, 'taxAmount') },
+                { label: 'Fee', right: true, wide: true, cell: (p) => cell(p, 'feeAmount') },
+                { label: 'Tax', right: true, wide: true, cell: (p) => cell(p, 'taxAmount') },
                 { label: 'You keep', right: true, cell: (p) => <span className="font-medium text-ink">{cell(p, 'netAmount')}</span> },
                 { label: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
               ]}
