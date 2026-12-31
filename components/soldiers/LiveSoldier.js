@@ -1,20 +1,22 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Hand, ScanFace } from 'lucide-react';
+import { Box, Hand, ScanFace } from 'lucide-react';
 import { createSoldier } from '../../lib/soldierKit';
 import { RANKS, SUITS } from '../../lib/soldiers';
 import { Figure, glow } from './Figure';
 
-// The soldier in 3D, over its picture. The picture stays wherever 3D does not work.
-export default function LiveSoldier({ person, look, picture, rank, suit, close = false, tools = true, className = 'h-[440px] md:h-[560px]' }) {
+// The soldier's picture, and on request the same soldier in 3D over it. Drawing in 3D is heavy work for a computer,
+// so it never starts by itself. The picture stays wherever 3D does not work.
+export default function LiveSoldier({ person, look, picture, rank, suit, close = false, live3d = false, tools = true, className = 'h-[440px] md:h-[560px]' }) {
   const canvas = useRef(null);
   const stage = useRef(null);
   const wanted = useRef(null);
   const [state, setState] = useState('loading');
   const [face, setFace] = useState(close);
-  const known = person || look;
-  wanted.current = { person: known, rank, suit };
+  const [asked, setAsked] = useState(live3d);
+  const known = asked && (person || look);
+  wanted.current = { person: person || look, rank, suit };
 
   useEffect(() => {
     if (!known) return undefined;
@@ -54,10 +56,17 @@ export default function LiveSoldier({ person, look, picture, rank, suit, close =
           {known && <canvas ref={canvas} className={live ? '' : 'invisible'} aria-label="Soldier in 3D. Drag or use the arrow keys to turn, press Enter to salute." />}
         </div>
       </div>
+      {tools && !live && (person || look) && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" disabled={known && state === 'loading'} onClick={() => { setState('loading'); setAsked(true); }} className="btn-secondary"><Box size={17} strokeWidth={1.75} /> {known && state === 'loading' ? 'Getting ready…' : 'See it in 3D'}</button>
+          {known && state === 'flat' && <span role="status" className="text-[13px] text-ink-3">3D does not work in this browser.</span>}
+        </div>
+      )}
       {tools && live && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={face} onClick={() => setFace(!face)} className="btn-secondary"><ScanFace size={17} strokeWidth={1.75} /> {face ? 'See all of it' : 'See the face'}</button>
           <button type="button" onClick={() => stage.current?.salute()} className="btn-secondary"><Hand size={17} strokeWidth={1.75} /> Salute</button>
+          <button type="button" onClick={() => { setFace(false); setAsked(false); }} className="btn-quiet">Back to the picture</button>
           <span className="text-[13px] text-ink-3">Drag to turn</span>
         </div>
       )}

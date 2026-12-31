@@ -11,7 +11,8 @@ export { PEOPLE, RANKS, SUITS };
 const KEEP = 4;            // finished soldiers kept in memory, so going back to a suit is instant
 const SWEEP = .85;         // seconds for a change of suit
 const SALUTE = [.55, .8, .65]; // up, hold, down
-const RATIOS = [2, 1.5, 1.25, 1, .75];
+const RATIOS = [1.5, 1.25, 1, .75];
+const REST = 5, STOP = 12;  // seconds without a touch: first half the frames, then none until somebody comes back
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const index = (list, v) => { const i = typeof v === 'string' && isNaN(v) ? list.findIndex(n => n.toLowerCase() === v.toLowerCase()) : Number(v); if (!(i >= 0 && i < list.length)) throw new Error(`stage: "${v}" is not one of ${list.join(', ')}`); return i | 0; };
 /* let the browser paint and answer input between heavy steps */
@@ -19,7 +20,7 @@ let turnStart = 0; const pause = (force) => { if (force !== true && performance.
 
 export async function createStage(canvas, { person = 'smith', rank = 0, suit = 0, base } = {}) {
   setAssets(base ?? new URL('./assets/', import.meta.url).href);
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setClearColor(0, 0); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = VIEW.ex;
   const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false; const lights = addLights(scene);
   const camera = new THREE.PerspectiveCamera(VIEW.fov, VIEW.aspect, .5, 30); camera.position.set(...VIEW.pos); camera.lookAt(...VIEW.look); camera.updateMatrixWorld();
@@ -127,14 +128,15 @@ export async function createStage(canvas, { person = 'smith', rank = 0, suit = 0
   function tick(now) {
     frame = 0; if (dead || lost || !current || !visible || !onPage) return; const gap = now - last; last = now; const dt = clamp(gap / 1000, 0, .05); sweepStep = clamp(gap / 1000, 0, .2);
     if (calm.matches && !busy() && !dirty) return; // nothing moves: nothing to draw
+    if (rested > STOP && !busy() && !dirty) return; // nobody is playing with it: leave the computer alone
     frame = requestAnimationFrame(tick);
     // standing still for a while: 30 frames a second are enough for breathing, and kinder to a laptop's battery
     rested += dt; if (busy() || pointer?.fresh) { rested = 0; if (pointer) pointer.fresh = false; }
-    if (rested > 5 && (count ^= 1)) { clock += dt; return; }
+    if (rested > REST && (count ^= 1)) { clock += dt; return; }
     if (building && usual > 45 && now - drawn < 900) { clock += dt; return; } // a slow machine: leave the time to the build
     if (!building) usual += (Math.min(gap, 1000) - usual) * .15; drawn = now;
-    clock += dt; draw(rested > 5 ? dt * 2 : dt);
-    if (rested <= 5 && gap < 400) { watch.ms += gap; if (++watch.frames >= 45) { const mean = watch.ms / watch.frames; watch.ms = watch.frames = 0; slow = mean > 23 ? slow + 1 : 0; if (slow >= 2 && level < RATIOS.length - 1) { slow = 0; do level++; while (level < RATIOS.length - 1 && RATIOS[level] >= (devicePixelRatio || 1)); if (level >= 3) shadowSize(512); resize(); } } }
+    clock += dt; draw(rested > REST ? dt * 2 : dt);
+    if (rested <= REST && gap < 400) { watch.ms += gap; if (++watch.frames >= 45) { const mean = watch.ms / watch.frames; watch.ms = watch.frames = 0; slow = mean > 23 ? slow + 1 : 0; if (slow >= 2 && level < RATIOS.length - 1) { slow = 0; do level++; while (level < RATIOS.length - 1 && RATIOS[level] >= (devicePixelRatio || 1)); if (level >= 2) shadowSize(512); resize(); } } }
   }
   function shadowSize(n) { for (const l of [lights.key, lights.rim]) if (l.shadow.mapSize.x !== n) { l.shadow.mapSize.set(n, n); l.shadow.radius = n < 1024 ? 1.8 : 3.2; l.shadow.map?.dispose(); l.shadow.map = null; } }
   function wake() { if (!frame && !dead && !lost && current && visible && onPage) { last = performance.now(); frame = requestAnimationFrame(tick); } }
@@ -148,7 +150,7 @@ export async function createStage(canvas, { person = 'smith', rank = 0, suit = 0
   on(canvas, 'pointermove', e => { if (!drag || e.pointerId !== drag.id) return; if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; if (!drag.moved) { drag.moved = true; drag.last = e.clientX; } const d = (e.clientX - drag.last) / Math.max(160, canvas.clientWidth) * 3.6, dt = Math.max(.004, (e.timeStamp - drag.time) / 1000); turnGoal += d; speed = speed * .6 + d / dt * .4; drag.last = e.clientX; drag.time = e.timeStamp; wake(); });
   const drop = e => { if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; canvas.style.cursor = 'grab'; if (e.timeStamp - d.time > 90 || calm.matches) speed = 0; speed = clamp(speed, -7, 7); if (!d.moved && e.type === 'pointerup') salute(); wake(); };
   on(canvas, 'pointerup', drop); on(canvas, 'pointercancel', drop);
-  on(window, 'pointermove', e => { if (e.pointerType === 'mouse') { pointer = { x: e.clientX, y: e.clientY, fresh: true }; } }, { passive: true }); on(document.documentElement, 'pointerleave', () => { pointer = null; }); on(window, 'blur', () => { pointer = null; });
+  on(window, 'pointermove', e => { if (e.pointerType !== 'mouse') return; const b = canvas.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) { pointer = null; return; } pointer = { x: e.clientX, y: e.clientY, fresh: true }; rested = 0; wake(); }, { passive: true }); on(document.documentElement, 'pointerleave', () => { pointer = null; }); on(window, 'blur', () => { pointer = null; });
   on(canvas, 'keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const step = e.shiftKey ? Math.PI / 4 : Math.PI / 12; if (e.key === 'ArrowLeft') turnGoal -= step; else if (e.key === 'ArrowRight') turnGoal += step; else if (e.key === 'Home') turnGoal = Math.round(turn / (2 * Math.PI)) * 2 * Math.PI; else if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) salute(); } else return; speed = 0; e.preventDefault(); wake(); });
   on(calm, 'change', () => { dirty = true; wake(); }); on(document, 'visibilitychange', () => { onPage = !document.hidden; onPage ? wake() : endSweep(); }); onPage = !document.hidden;
   const seen = new IntersectionObserver(l => { visible = l.at(-1).isIntersecting; visible ? wake() : endSweep(); }), sized = new ResizeObserver(resize); seen.observe(canvas); sized.observe(canvas);
