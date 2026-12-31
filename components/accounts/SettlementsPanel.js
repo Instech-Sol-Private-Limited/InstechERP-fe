@@ -72,7 +72,7 @@ function Statement({ settlement: s }) {
   );
   return (
     <article className="text-sm text-ink">
-      <h1 className="font-display text-2xl">Final settlement</h1>
+      <h1 className="text-2xl">Final settlement</h1>
       <p className="mt-2 font-medium">{s.employeeName}</p>
       <p className="text-ink-2">{[s.designation, `last working day ${formatDay(s.lastDay)}`, `monthly salary ${pkr(s.basicSalary)}`].filter(Boolean).join(', ')}</p>
       {part('add', 'Paid to the employee', paid)}

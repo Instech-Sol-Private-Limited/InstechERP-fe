@@ -68,7 +68,7 @@ export default function BriefView(props) {
       {!empty && (
         <Printable>
           <article className="text-sm">
-            <h1 className="font-display text-2xl">{project.name}</h1>
+            <h1 className="text-2xl">{project.name}</h1>
             <p className="mb-6 text-ink-2">{[project.clientName && `For ${project.clientName}`, plan.agreedOn ? `Agreed on ${dayText(plan.agreedOn)}` : 'Please check and confirm'].filter(Boolean).join('. ')}</p>
             <Brief brief={plan.brief} printed />
             {plan.milestones.length > 0 && <section className="mt-5 break-inside-avoid"><h3 className="text-[13px] font-normal text-ink-3">Milestones</h3><ul className="mt-1 space-y-1">{plan.milestones.map((m) => <li key={m._id} className="flex justify-between gap-6 border-b border-line py-1"><span>{m.title}</span><span>{dayText(m.due)}</span></li>)}</ul></section>}

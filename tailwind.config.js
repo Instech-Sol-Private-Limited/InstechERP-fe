@@ -4,25 +4,30 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['var(--font-display)', 'Georgia', 'serif'],
+        display: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
-      // The Instech website's ink, paper and green. Colours are named for their job,
-      // so a page never picks its own shade.
+      // Plus Jakarta Sans reads best a little heavier than most fonts.
+      fontWeight: { normal: '500', medium: '650', semibold: '700' },
+      fontSize: { sm: ['15px', '1.5'] },
+      // Colours are named for their job, so a page never picks its own shade.
+      // `dept` is the colour of the open department (lib/nav.js); AppShell sets it.
       colors: {
-        canvas: '#F7F6F3',
+        canvas: '#F4F5F6',
         surface: '#FFFFFF',
-        ink: { DEFAULT: '#15171B', 2: '#454950', 3: '#666B73' },
-        paper: '#F2EFE9',
-        line: { DEFAULT: '#E7E4DD', 2: '#D3CFC5' },
-        brand: { DEFAULT: '#11734F', dark: '#0D5A3E', bright: '#1FA97A', light: '#5FD3A6', tint: '#E6F2EC' },
-        warn: { DEFAULT: '#855408', tint: '#FBF0DA' },
-        bad: { DEFAULT: '#A33325', tint: '#FBEAE6' },
-        info: { DEFAULT: '#3B548B', tint: '#E9EDF6' },
+        ink: { DEFAULT: '#15171B', 2: '#454950', 3: '#5F646D' },
+        paper: '#FFFFFF',
+        line: { DEFAULT: '#E3E5E8', 2: '#C9CDD3' },
+        dept: { DEFAULT: 'var(--dept)', tint: 'var(--dept-tint)' },
+        brand: { DEFAULT: '#0F6B47', dark: '#0F5138', bright: '#1FA97A', light: '#6FE3B1', tint: '#DDF0E6' },
+        warn: { DEFAULT: '#80500A', tint: '#FBF0DA' },
+        bad: { DEFAULT: '#A9301F', tint: '#FBEAE6' },
+        info: { DEFAULT: '#2F56A6', tint: '#E9EDF6' },
       },
+      borderRadius: { md: '8px', lg: '11px', xl: '16px' },
       boxShadow: {
-        card: '0 1px 2px rgba(21,23,27,.04)',
-        float: '0 12px 40px rgba(21,23,27,.16)',
+        card: '0 1px 4px rgba(11,26,20,.12)',
+        float: '0 14px 44px rgba(11,26,20,.18)',
       },
       transitionTimingFunction: { out: 'cubic-bezier(.2,.7,.2,1)' },
       keyframes: {
