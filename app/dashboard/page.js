@@ -11,6 +11,7 @@ import { toPKR } from '../../lib/currency';
 import { canManageProjects, canSeeSalaries, hasFullAccess } from '../../lib/roles';
 import { formatDay, formatMonth, formatRange, localToday, plural, shiftMonth, shortDate, thisMonth } from '../../lib/people';
 import { isOverdue, needsHelp } from '../../lib/projects';
+import FounderHome from '../../components/founder/Home';
 import HealthBadge from '../../components/HealthBadge';
 import WaitingStrip from '../../components/WaitingStrip';
 import { MonthlyBars, SERIES } from '../../components/charts';
@@ -20,7 +21,13 @@ const SHOWN = 5;
 const LIST = 'divide-y divide-line';
 const rows = (promise) => promise.then((res) => res.data.data || []).catch(() => []);
 
+// Whoever runs the company has a home page of their own.
 export default function DashboardPage() {
+  const { user } = useAuth();
+  return hasFullAccess(user) ? <FounderHome /> : <OfficeDashboard />;
+}
+
+function OfficeDashboard() {
   const { user } = useAuth();
   const showSalaries = canSeeSalaries(user);
   const [data, setData] = useState(null);
@@ -73,10 +80,10 @@ export default function DashboardPage() {
     attendance: (r) => ['corrected their attendance', formatDay(r.date)],
     payroll: (r) => ['asked about their salary', formatMonth(r.month)],
   };
-  const waitingRuns = data.runs.filter((r) => (hasFullAccess(user) ? ['submitted', 'under_review', 'approved'] : ['amendment_requested']).includes(r.status));
+  const waitingRuns = data.runs.filter((r) => r.status === 'amendment_requested');
   const today = localToday();
   const requests = [
-    ...waitingRuns.map((r) => ({ id: r._id, href: '/hr?tab=requests', title: `${formatMonth(r.month)} salary sheet`, detail: r.status === 'approved' ? 'Approved, not marked as paid yet' : r.status === 'amendment_requested' ? 'Changes were requested' : `Waiting for your approval, ${plural(r.employeeCount, 'person', 'people')}`, answer: ['submitted', 'under_review'].includes(r.status) })),
+    ...waitingRuns.map((r) => ({ id: r._id, href: '/hr?tab=requests', title: `${formatMonth(r.month)} salary sheet`, detail: 'Changes were requested' })),
     ...waiting.map((r) => {
       const [what, detail] = asked[r.kind](r);
       return { id: r._id, href: '/dashboard/approvals', title: `${r.employee?.employeeName || r.requesterName || 'Someone'} ${what}`, detail, answer: true };
