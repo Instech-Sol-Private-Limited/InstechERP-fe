@@ -113,10 +113,10 @@
 .mail-text a { color: theme('colors.brand.DEFAULT'); text-decoration: underline; }
 .mail-text blockquote { border-left: 2px solid theme('colors.line.2'); padding-left: 12px; color: theme('colors.ink.2'); }
 
-/* The 3D soldier lies exactly over its picture (components/soldiers/LiveSoldier.js). */
-.soldier-stage { container-type: size; }
-.soldier-box { position: relative; height: 96%; aspect-ratio: 400 / 570; max-width: 100%; margin: 0 auto; }
-.soldier-box canvas { position: absolute; height: 100%; width: 100cqw; left: 50%; top: 2.33%; transform: translateX(-50%); touch-action: pan-y; }
+/* The 3D avatar lies exactly over its picture (components/avatars/LiveAvatar.js). */
+.avatar-stage { container-type: size; }
+.avatar-box { position: relative; height: 96%; aspect-ratio: 400 / 570; max-width: 100%; margin: 0 auto; }
+.avatar-box canvas { position: absolute; height: 100%; width: 100cqw; left: 50%; top: 2.33%; transform: translateX(-50%); touch-action: pan-y; }
 
 /* The text of a letter, contract or form. The same on the screen, on paper and (lib/documents/word.js) in Word.
    Only the space below things is set, never above, so pages can be measured exactly. */
