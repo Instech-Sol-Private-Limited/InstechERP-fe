@@ -10,6 +10,7 @@ const KINDS = [
   ['/accounts?tab=clients', (n) => `${plural(n, 'client payment')} to confirm`],
   ['/accounts?tab=connects', (n) => `${plural(n, 'connects purchase')} to log`],
   ['/dashboard/approvals', (n) => `${n} to approve`],
+  ['/management', (n) => `${plural(n, 'report or request', 'reports and requests')} to answer`],
   ['/tasks', (n) => plural(n, 'task')],
   ['/portal?tab=requests', (n) => `${plural(n, 'question')} for you`],
   ['/hr?tab=asks', (n) => `${plural(n, 'request')} to HR`],

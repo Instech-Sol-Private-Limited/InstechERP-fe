@@ -9,6 +9,7 @@ import { startText } from '../../../lib/automations';
 import { errorText, formatMoment, plural } from '../../../lib/people';
 import { useTab } from '../../../hooks/useTab';
 import { useConfirm } from '../../../components/Confirm';
+import Flows from '../../../components/automations/Flows';
 import Runs from '../../../components/automations/Runs';
 import { Card, Empty, IconButton, LoadError, PageHeader, PageLoading, Tabs } from '../../../components/ui';
 
@@ -36,7 +37,7 @@ function Templates({ templates, triggers }) {
 
 export default function AutomationsPage() {
   const confirm = useConfirm();
-  const [tab, setTab] = useTab(['all', 'ready', 'history'], 'all');
+  const [tab, setTab] = useTab(['flows', 'all', 'ready', 'history'], 'flows');
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
@@ -54,7 +55,10 @@ export default function AutomationsPage() {
 
   if (failed) return <LoadError what="automations" onRetry={load} />;
   if (!data) return <PageLoading />;
-  const { list, catalog } = data;
+  const { catalog } = data;
+  const list = data.list.filter((a) => !a.flow);
+  const flows = new Set(catalog.flows.flatMap((g) => g.rows.map((r) => r.key)));
+  const templates = catalog.templates.filter((t) => !flows.has(t.key));
   const actionLabel = (key) => catalog.actions.find((a) => a.key === key)?.label.toLowerCase() || 'a step that no longer exists';
 
   const toggle = async (a) => {
@@ -80,8 +84,9 @@ export default function AutomationsPage() {
   return (
     <>
       <PageHeader title="Automations" description="When something happens in the ERP, the next steps happen by themselves" actions={<Link href="/dashboard/automations/new" className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New automation</Link>} />
-      <Tabs className="mb-6" label="Automations" value={tab} onChange={setTab} items={[['all', 'Your automations', list.length], ['ready', 'Ready-made', catalog.templates.length], ['history', 'History']]} />
-      {tab === 'ready' && <Templates templates={catalog.templates} triggers={catalog.triggers} />}
+      <Tabs className="mb-6" label="Automations" value={tab} onChange={setTab} items={[['flows', 'Between departments', flows.size], ['all', 'Your automations', list.length], ['ready', 'Ready-made', templates.length], ['history', 'History']]} />
+      {tab === 'ready' && <Templates templates={templates} triggers={catalog.triggers} />}
+      {tab === 'flows' && <Flows groups={catalog.flows} list={data.list} onToggle={toggle} />}
       {tab === 'history' && <Card flush><Runs /></Card>}
       {tab === 'all' && (
         <Card flush>
