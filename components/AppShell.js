@@ -304,7 +304,7 @@ function Shell({ children }) {
       <a href="#content" className="btn-primary fixed left-4 top-4 z-[80] -translate-y-20 focus:translate-y-0">Skip to content</a>
       {user ? <Side groups={groups} group={group} activeHref={activeHref} waiting={waiting} home={homeFor(user)} pins={pins} /> : <div className="hidden min-h-screen bg-brand-dark lg:block" />}
       {menuOpen && user && <MobileMenu user={user} groups={groups} activeHref={activeHref} waiting={waiting} onSignOut={signOut} onClose={() => setMenuOpen(false)} />}
-      {searchOpen && <CommandSearch user={user} groups={groups} onClose={() => setSearchOpen(false)} />}
+      {searchOpen && user && <CommandSearch user={user} groups={groups} onClose={() => setSearchOpen(false)} />}
 
       <div className="min-w-0">
         <header className="sticky top-0 z-30 border-b border-line bg-surface">
@@ -333,12 +333,12 @@ function Shell({ children }) {
         {group?.items.length > 1 && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
         <main id="content" className="mx-auto max-w-[1440px] px-5 pb-28 pt-6 md:px-8 lg:pb-16">
           <ShellProvider value>
-            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeCard user={user} cards={cards.on} />}{children}</div></WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeCard user={user} cards={cards.on} />}{children}</div></WaitingProvider> : !loading && !user && localStorage.getItem('token') ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
           </ShellProvider>
         </main>
       </div>
       {user && <BottomNav user={user} groups={groups} group={group} waiting={waiting} onMenu={() => setMenuOpen(true)} />}
-      {ai?.ask && <AskAi key={user._id} groups={groups} href={activeHref} title={item?.label || ''} why={ai.why} />}
+      {user && ai?.ask && <AskAi key={user._id} groups={groups} href={activeHref} title={item?.label || ''} why={ai.why} />}
     </div>
     </PicturesProvider>
   );
