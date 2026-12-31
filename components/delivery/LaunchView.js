@@ -55,7 +55,7 @@ function HandoverForm({ data, onClose, onSave }) {
   const { plan } = data;
   return (
     <RecordForm
-      title="Handover"
+      title="Delivery to the client"
       initial={{ acceptedOn: plan.acceptedOn || '', supportUntil: plan.supportUntil || '', rating: plan.rating || '', feedback: plan.feedback || '', lessons: plan.lessons || '' }}
       onClose={onClose}
       onSave={onSave}
@@ -81,10 +81,10 @@ export default function LaunchView({ id, data, busy, run }) {
   const facts = [['Delivered', plan.deliveredOn && `${dayText(plan.deliveredOn)}${plan.deliveredLate ? ', after the deadline' : ''}`], ['Accepted by the client', plan.acceptedOn ? dayText(plan.acceptedOn) : 'Not yet'], ['Free support until', plan.supportUntil ? dayText(plan.supportUntil) : 'Not set'], ['Rating', plan.rating ? `${plan.rating} of 5` : 'Not given'], ['What they said', plan.feedback], ['What we do differently', plan.lessons]].filter(([, value]) => value);
   return (
     <div className="grid items-start gap-6 xl:grid-cols-3">
-      {editing && <HandoverForm data={data} onClose={() => setEditing(false)} onSave={(form) => run(() => deliveryAPI.saveHandover(id, form), 'Handover saved')} />}
+      {editing && <HandoverForm data={data} onClose={() => setEditing(false)} onSave={(form) => run(() => deliveryAPI.saveHandover(id, form), 'Saved')} />}
       <Checklist id={id} data={data} busy={busy} run={run} />
       {plan.deliveredOn ? (
-        <Card title="Handover" action={<button type="button" onClick={() => setEditing(true)} className="btn-secondary btn-sm">Edit</button>}>
+        <Card title="Delivery to the client" action={<button type="button" onClick={() => setEditing(true)} className="btn-secondary btn-sm">Edit</button>}>
           <dl className="space-y-3">{facts.map(([label, value]) => <div key={label}><dt className="text-[13px] text-ink-3">{label}</dt><dd className="whitespace-pre-line break-words">{value}</dd></div>)}</dl>
         </Card>
       ) : (

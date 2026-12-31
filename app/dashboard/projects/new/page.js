@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Plus, X } from 'lucide-react';
-import { deliveryAPI } from '../../../../lib/api';
+import { deliveryAPI, leadsAPI } from '../../../../lib/api';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useRecords } from '../../../../hooks/useRecords';
 import { MONEY_UNITS, SOURCES, inDays } from '../../../../lib/bd';
@@ -65,7 +65,13 @@ function MilestoneRows({ form, set, plans }) {
   );
 }
 
-// The project sheet. BD fills it in after winning a client, and the project manager reviews it.
+// What the project manager will ask for when it is left out. The backend looks for the same things.
+const missing = (form) => [
+  [form.manager, 'who runs it'], [form.included.trim(), 'what is included'], [form.excluded.trim(), 'what is not included'], [form.milestones.some((m) => m.title && m.due), 'the milestones'],
+  [form.deadline, 'the deadline'], [form.channel.trim(), 'where to talk to the client'], [form.access.trim(), 'who has the logins'],
+].flatMap(([there, name]) => (there ? [] : [name]));
+
+// The handover. BD fills it in after winning a client, now or in parts, and the project manager reviews it.
 function Sheet({ data }) {
   const router = useRouter();
   const { user } = useAuth();
@@ -77,6 +83,7 @@ function Sheet({ data }) {
     startDate: today, deadline: '', priority: 'medium', manager: managers.length === 1 ? managers[0]._id : '', bd: '', source: 'returning', tags: '',
     overview: '', included: '', excluded: '', website: '', channel: '', technology: '', access: '', notes: '', links: lead?.scopeLink ? `Scope ${lead.scopeLink}` : '',
     from: '', milestones: [{ title: 'Full payment', amount: lead?.value || '', due: '' }],
+    ...lead?.draft,
   });
   const set = (patch) => setForm((f) => {
     const next = { ...f, ...patch };
@@ -90,25 +97,37 @@ function Sheet({ data }) {
     if (patch.type === 'fixed' && !next.milestones.length) next.milestones = [{ title: 'Full payment', amount: next.price, due: next.deadline }];
     return next;
   });
+  const later = async () => {
+    setSaving(true);
+    try {
+      await leadsAPI.saveDraft(lead._id, form);
+      toast.success('Saved. Continue under Handovers');
+      router.push('/bd?tab=handovers');
+    } catch (err) {
+      toast.error(errorText(err, 'Could not save it'));
+      setSaving(false);
+    }
+  };
   const submit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
       const { included, excluded, links, tags, ...rest } = form;
       const res = await deliveryAPI.create({ ...rest, lead: lead?._id, included: toLines(included), excluded: toLines(excluded), links: toLinks(links), tags: tags.split(',').map((t) => t.trim()).filter(Boolean) });
-      toast.success(form.manager ? 'Created. The project manager has been asked to review it' : 'Created. Operations chooses a project manager');
+      toast.success(form.manager ? 'Handed over. The project manager has been asked to review it' : 'Handed over. Operations chooses a project manager');
       router.push(projectLink(res.data.data._id));
     } catch (err) {
-      toast.error(errorText(err, 'Could not create the project'));
+      toast.error(errorText(err, 'Could not hand it over'));
       setSaving(false);
     }
   };
   const grid = (fields) => <FieldGrid form={form} set={set} fields={fields} />;
   const back = lead ? { href: `/bd?tab=leads&open=${lead._id}`, label: lead.clientName } : { href: '/delivery?tab=projects', label: 'Projects' };
   const hourly = form.type === 'hourly';
+  const gaps = missing(form);
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={lead ? `New project for ${lead.clientName}` : 'New project'} description="The project manager reviews it, and everybody works from it" back={back} />
+      <PageHeader title={lead ? `Hand over ${lead.clientName}` : manages ? 'New project' : 'Hand over a project'} description="The project manager starts from what you write here, and you both follow the same project" back={back} />
       <form onSubmit={submit} className="space-y-6">
         <Card title="Project">
           {grid([
@@ -134,6 +153,8 @@ function Sheet({ data }) {
             { name: 'overview', label: 'What the client needs', type: 'textarea', rows: 4, required: true, wide: true, maxLength: 6000 },
             { name: 'included', label: 'What is included', type: 'textarea', rows: 5, optional: true, wide: true, hint: 'One page or feature on each line' },
             { name: 'excluded', label: 'What is not included', type: 'textarea', optional: true, wide: true, hint: 'One on each line. It prevents arguments later' },
+            { name: 'channel', label: 'Where to talk to the client', wide: true, optional: true, maxLength: 120, placeholder: 'Upwork, WhatsApp, email' },
+            { name: 'access', label: 'Who has the logins', wide: true, optional: true, maxLength: 300, hint: 'Say who to ask. Never write passwords here' },
             { name: 'links', label: 'Links', type: 'textarea', wide: true, optional: true, hint: 'One on each line, such as: Figma https://…' },
           ])}
           <details className="mt-5">
@@ -141,10 +162,8 @@ function Sheet({ data }) {
             <div className="mt-4">
               {grid([
                 { name: 'clientEmail', label: "Client's email", type: 'email', optional: true, maxLength: 120 },
-                { name: 'channel', label: 'Where to talk to the client', optional: true, maxLength: 120, placeholder: 'Upwork, WhatsApp, email' },
                 { name: 'website', label: 'Website', optional: true, maxLength: 300 },
                 { name: 'technology', label: 'Technology', optional: true, maxLength: 120, placeholder: 'WordPress, Shopify, Next.js' },
-                { name: 'access', label: 'Who has the logins', wide: true, optional: true, maxLength: 300, hint: 'Say who to ask. Never write passwords here' },
                 { name: 'notes', label: 'Notes for the team', type: 'textarea', wide: true, optional: true, maxLength: 3000, placeholder: 'What the client is like, what was promised in calls' },
                 { name: 'priority', label: 'Priority', options: PRIORITIES },
                 { name: 'serviceFeePercent', label: 'Platform fee, %', type: 'number', max: 100, hint: 'Filled in from the platform' },
@@ -154,9 +173,11 @@ function Sheet({ data }) {
             </div>
           </details>
         </Card>
-        <div className="flex justify-end gap-2">
-          <Link href={back.href} className="btn-secondary">Cancel</Link>
-          <button disabled={saving} className="btn-primary">{saving ? 'Creating…' : 'Create project'}</button>
+        {gaps.length > 0 && <p className="text-ink-2"><span className="font-medium text-ink">Still missing:</span> {gaps.join(', ')}. You can hand it over without, but the project manager will ask.</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link href={back.href} className="btn-quiet">Cancel</Link>
+          {lead?.status === 'won' && <button type="button" disabled={saving} onClick={later} className="btn-secondary">Save for later</button>}
+          <button disabled={saving} className="btn-primary">{saving ? 'Saving…' : lead || !manages ? 'Hand over' : 'Create project'}</button>
         </div>
       </form>
     </div>
@@ -166,7 +187,7 @@ function Sheet({ data }) {
 function NewProject() {
   const lead = useSearchParams().get('lead');
   const { data, failed, load } = useRecords(() => deliveryAPI.newProject(lead));
-  if (failed) return <LoadError what="the form. The client may already have a project" onRetry={load} />;
+  if (failed) return <LoadError what="the form. The client may already be handed over" onRetry={load} />;
   if (!data) return <PageLoading />;
   return <Sheet data={data} />;
 }

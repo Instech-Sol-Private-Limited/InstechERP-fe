@@ -21,7 +21,7 @@ export default function TodayPanel() {
   const manages = runsBd(user);
   return (
     <>
-      <PageHeader title="Business development" description={formatDay(data.today)} actions={<><Link href="/dashboard/projects/new" className="btn-secondary">New project</Link><Link href="/bd?tab=log&add=1" className="btn-primary">Log a proposal</Link></>} />
+      <PageHeader title="Business development" description={formatDay(data.today)} actions={<><Link href="/bd?tab=handovers" className="btn-secondary">Handovers</Link><Link href="/bd?tab=log&add=1" className="btn-primary">Log a proposal</Link></>} />
       <div className="space-y-6">
         <WaitingStrip except="/bd?tab=today" />
         {data.items.length ? <AttentionList items={data.items} /> : <Card><p className="text-ink-2">Nothing to follow up or ask for today.</p></Card>}
@@ -29,7 +29,7 @@ export default function TodayPanel() {
           <Stat label="Proposals today" value={stats.sentToday} note={`${stats.sentMonth} this month`} href="/bd?tab=log" />
           <Stat label="Open leads" value={stats.open} href="/bd?tab=leads" />
           <Stat label="Won this month" value={stats.won} note={stats.won ? `Worth ${formatMoney(stats.wonValue)}` : undefined} href="/bd?tab=leads&show=won" />
-          <Stat label="To ask clients for" value={formatMoney(stats.ready)} note={`${formatMoney(stats.requested)} asked, not paid yet`} href="/delivery?tab=projects" />
+          <Stat label="To ask clients for" value={formatMoney(stats.ready)} note={`${formatMoney(stats.requested)} asked, not paid yet`} href="/delivery?tab=milestones" />
         </Stats>
         <div className={`grid items-start gap-6 ${manages ? 'xl:grid-cols-2' : ''}`}>
           {manages && (
@@ -45,7 +45,7 @@ export default function TodayPanel() {
               />
             </Card>
           )}
-          <Card title="Next payments" description="By the date their work should be finished" action={<Link href="/delivery?tab=projects" className="link">Projects</Link>} flush>
+          <Card title="Next payments" description="By the date their work should be finished" action={<Link href="/delivery?tab=milestones" className="link">Milestone tracker</Link>} flush>
             <DataTable
               label="Next payments"
               rows={data.next}

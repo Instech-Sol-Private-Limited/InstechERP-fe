@@ -56,7 +56,7 @@ function List() {
           <SearchInput value={query} onChange={setQuery} placeholder="Search projects or clients" />
           <div className="max-w-full overflow-x-auto"><Segmented label="Which projects" items={SHOW} value={show} onChange={setShow} /></div>
         </div>
-        <ProjectTable rows={rows} empty={<Empty title={data.length ? 'No projects here' : 'No projects yet'}>{data.length ? undefined : runsProjects(user) ? 'BD or the Operations Manager gives you projects. They show up here.' : 'When a client says yes, press "Won" on the lead. The project shows up here.'}</Empty>} />
+        <ProjectTable rows={rows} empty={<Empty title={data.length ? 'No projects here' : 'No projects yet'}>{data.length ? undefined : runsProjects(user) ? 'BD or the Operations Manager gives you projects. They show up here.' : 'When a client says yes, press "Won" on the lead and hand the project over. It shows up here.'}</Empty>} />
       </Card>
     </>
   );

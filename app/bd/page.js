@@ -3,6 +3,7 @@
 import { useAuth } from '../../contexts/AuthContext';
 import { useTab } from '../../hooks/useTab';
 import { runsBd } from '../../lib/roles';
+import HandoversPanel from '../../components/bd/HandoversPanel';
 import IncentivesPanel from '../../components/bd/IncentivesPanel';
 import LeadsPanel from '../../components/bd/LeadsPanel';
 import LogPanel from '../../components/bd/LogPanel';
@@ -12,7 +13,7 @@ import SettingsPanel from '../../components/bd/SettingsPanel';
 import TodayPanel from '../../components/bd/TodayPanel';
 import { Tabs } from '../../components/ui';
 
-const EVERYONE = { today: TodayPanel, log: LogPanel, leads: LeadsPanel };
+const EVERYONE = { today: TodayPanel, log: LogPanel, leads: LeadsPanel, handovers: HandoversPanel };
 const MANAGERS = { month: MonthPanel, money: MoneyPanel, settings: SettingsPanel };
 // One place in the menu for whoever runs BD.
 const RESULTS = [['month', 'Month and KPIs'], ['money', 'Upwork money'], ['incentives', 'Incentives'], ['settings', 'Settings']];
