@@ -82,7 +82,7 @@ export default function NotesPanel({ project, onChanged }) {
         />
       )}
       {project ? (
-        <Card title="Notes and requests" description="Between BD, the BD Manager and the project manager" action={add} flush><div className="px-5">{tabs}</div>{list}</Card>
+        <Card title="Notes and requests" description="Between BD, the BD Manager and the project manager" action={add} flush><div className="px-5 py-4">{tabs}</div>{list}</Card>
       ) : (
         <>
           <PageHeader title="Requests" description="Notes and requests between BD, the BD Manager and the project managers" actions={add} />
