@@ -132,6 +132,7 @@ export default function InvoiceView({ invoice: i, company, busy, run, onEdit, on
             {!draft && <button type="button" disabled={busy} onClick={copy} className="btn-quiet">Copy as new</button>}
             {i.status === 'sent' && !i.payments.length && <button type="button" disabled={busy} onClick={voidIt} className="btn-quiet">Make void</button>}
             <button type="button" onClick={() => printAs(i.number || 'Draft invoice')} className="btn-secondary"><Printer size={16} strokeWidth={1.5} /> Print or save as PDF</button>
+            {i.status === 'sent' && <Link href={`/documents?about=invoice&record=${i._id}`} className="btn-secondary">On letterhead</Link>}
             {i.status === 'sent' && <Link href={`/email?about=invoice&record=${i._id}`} className="btn-secondary">Write an email</Link>}
             {draft && <button type="button" onClick={onEdit} className="btn-secondary">Edit</button>}
             {draft && <button type="button" disabled={busy} onClick={send} className="btn-primary">Mark as sent</button>}
