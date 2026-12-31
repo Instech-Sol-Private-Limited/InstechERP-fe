@@ -117,3 +117,66 @@
 .soldier-stage { container-type: size; }
 .soldier-box { position: relative; height: 96%; aspect-ratio: 400 / 570; max-width: 100%; margin: 0 auto; }
 .soldier-box canvas { position: absolute; height: 100%; width: 100cqw; left: 50%; top: 2.33%; transform: translateX(-50%); touch-action: pan-y; }
+
+/* The text of a letter, contract or form. The same on the screen, on paper and (lib/documents/word.js) in Word.
+   Only the space below things is set, never above, so pages can be measured exactly. */
+.doc-text { font: 400 11pt/1.45 Arial, 'Liberation Sans', Helvetica, sans-serif; color: #15171B; letter-spacing: 0; overflow-wrap: break-word; font-variant-numeric: normal; }
+.doc-text p { margin: 0 0 8pt; min-height: 1.45em; }
+.doc-text h1, .doc-text h2, .doc-text h3 { font-weight: 700; letter-spacing: 0; line-height: 1.3; text-wrap: wrap; color: inherit; }
+.doc-text h1 { font-size: 20pt; margin: 0 0 10pt; }
+.doc-text h2 { font-size: 14pt; margin: 0 0 6pt; padding-top: 6pt; }
+.doc-text h3 { font-size: 11.5pt; margin: 0 0 4pt; padding-top: 6pt; }
+.doc-text strong { font-weight: 700; }
+.doc-text ul, .doc-text ol { margin: 0 0 8pt; padding-left: 22pt; }
+.doc-text ul { list-style: disc; }
+.doc-text ol { list-style: decimal; }
+.doc-text li > p { margin-bottom: 3pt; }
+.doc-text li > ul, .doc-text li > ol { margin-bottom: 0; }
+.doc-text a { color: theme('colors.brand.DEFAULT'); text-decoration: underline; }
+.doc-text blockquote { margin: 0 0 8pt; border-left: 2px solid #CDD3D0; padding-left: 12pt; color: #454950; }
+.doc-text hr { border: 0; border-top: 1px solid #C9CFCC; margin: 0 0 10pt; }
+.doc-text mark { color: inherit; border-radius: 2px; }
+.doc-text .tableWrapper { margin: 0 0 10pt; overflow: visible; }
+.doc-text table { width: 100% !important; min-width: 0 !important; table-layout: fixed; border-collapse: collapse; margin: 0 0 10pt; }
+.doc-text .tableWrapper table { margin: 0; }
+.doc-text td, .doc-text th { position: relative; border: 1px solid #C9CFCC; padding: 5pt 7pt; text-align: left; vertical-align: top; font-weight: 400; }
+.doc-text th { font-weight: 700; background: #F1F4F3; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.doc-text td { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.doc-text td > :last-child, .doc-text th > :last-child { margin-bottom: 0; }
+.doc-text td p, .doc-text th p { margin: 0; }
+.doc-text table[data-look='plain'] > tbody > tr > *, .doc-text .doc-plain table > tbody > tr > * { border: 0; padding: 0 8pt 0 0; }
+.doc-text img { display: block; max-width: 100%; height: auto; margin: 0 0 8pt; }
+.doc-text img[data-align='center'] { margin-inline: auto; }
+.doc-text img[data-align='right'] { margin-left: auto; }
+.doc-field { border-radius: 4px; background: theme('colors.brand.tint'); color: theme('colors.brand.DEFAULT'); padding: 1px 5px; font-size: .92em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.doc-field-block { margin: 0 0 10pt; border: 1px dashed theme('colors.brand.bright'); border-radius: 6px; background: theme('colors.brand.tint'); color: theme('colors.brand.DEFAULT'); padding: 14pt; text-align: center; }
+.doc-break { height: 0; }
+
+/* Without pages, on a phone: a table scrolls by itself, so the page does not. */
+.doc-narrow .tableWrapper { overflow-x: auto; }
+.doc-narrow .tableWrapper table { min-width: 480px !important; }
+
+/* Only while somebody writes. */
+.doc-edit { outline: none; caret-color: #15171B; }
+.doc-edit:focus-visible { outline: none; }
+.doc-edit ::selection { background: #BBDCCB; color: inherit; }
+.doc-edit .doc-blank { background: #FBE7B8; border-radius: 3px; cursor: pointer; }
+.doc-edit.filling .doc-field, .doc-edit.filling .doc-field-block { background: #FBE7B8; color: #80500A; border-color: #D9A441; }
+.doc-edit .ProseMirror-selectednode { outline: 2px solid theme('colors.brand.bright'); outline-offset: 2px; }
+.doc-edit .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgba(31, 169, 122, .16); pointer-events: none; }
+.doc-edit .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: theme('colors.brand.bright'); pointer-events: none; }
+.doc-edit.resize-cursor { cursor: col-resize; }
+.doc-edit .doc-plain table > tbody > tr > * { box-shadow: 0 0 0 1px rgba(15, 107, 71, .12); }
+.doc-edit .doc-break { position: relative; height: 0; }
+.doc-edit .doc-break::before { content: 'New page'; position: absolute; inset-inline: 0; top: -9px; border-top: 1px dashed #9AA39F; font-size: 9px; line-height: 12px; text-align: right; color: #5F646D; }
+.doc-text .doc-gap, .doc-text .doc-gap > td { border: 0 !important; padding: 0 !important; background: none; box-shadow: none !important; user-select: none; pointer-events: none; }
+.doc-edit .ProseMirror-gapcursor { display: none; position: absolute; pointer-events: none; }
+.doc-edit .ProseMirror-gapcursor::after { content: ''; display: block; width: 20px; border-top: 1px solid #15171B; }
+.doc-edit.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+
+@media print { .doc-field, .doc-field-block { background: none; color: inherit; } }
+
+/* On paper every sheet is a page of its own. */
+.doc-sheets { position: relative; }
+.doc-sheet { position: relative; overflow: hidden; background: #fff; break-after: page; break-inside: avoid; }
+.doc-sheet:last-child { break-after: auto; }
