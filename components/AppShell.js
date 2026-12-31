@@ -216,7 +216,7 @@ function MobileMenu({ user, groups, activeHref, waiting, onSignOut, onClose }) {
 }
 
 // What people open most stays within reach of a thumb. The menu has the rest.
-const FIRST = ['Home', 'Approvals', 'Projects', 'Accounts', 'People and HR', 'Attendance and leave', 'BD', 'Development', 'My team', 'My account'];
+const FIRST = ['Home', 'Approvals', 'Company', 'Projects', 'Accounts', 'People and HR', 'Attendance and leave', 'BD', 'Development', 'My team', 'My account'];
 const FIRST_IN_PORTAL = ['Home', 'BD', 'Development', 'My account'];
 function BottomNav({ user, groups, group, waiting, onMenu }) {
   const items = (isPortalUser(user) ? FIRST_IN_PORTAL : FIRST).map((title) => groups.find((g) => g.title === title)).filter(Boolean).slice(0, 4);
