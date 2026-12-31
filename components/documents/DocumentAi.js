@@ -46,7 +46,7 @@ export default function DocumentAi({ editor, ready, id, pay }) {
   };
   return (
     <div className="border-b border-line px-5 py-3">
-      <AiHelp feature="document" document={id} text={take} chosen={chosen || null} checks={() => editor.current.getText({ blockSeparator: '\n' })} blocked={pay && !ai.salaries ? 'This document has a salary in it, so it is not sent to the AI. The Super Admin can allow that under AI help.' : null} onUse={use} className="" />
+      <AiHelp feature="document" document={id} text={take} chosen={chosen || null} checks={() => editor.current.getText({ blockSeparator: '\n' })} blocked={pay && !ai.salaries ? 'This document has a salary in it, so it is not sent to the AI. The Super Admin can allow that under Admin, AI use and settings.' : null} onUse={use} className="" />
     </div>
   );
 }

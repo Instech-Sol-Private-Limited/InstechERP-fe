@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, LogOut, Menu, Search, Star, X } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, Search, Sparkles, Star, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { WaitingProvider } from '../contexts/WaitingContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
@@ -15,7 +15,10 @@ import { approvalsAPI, bdAPI, forgetCopies, mailAPI, managementAPI, requestsAPI,
 import { pinnedPages, togglePin } from '../lib/pins';
 import { rememberPage } from '../lib/recent';
 import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
+import { useAi } from '../hooks/useAi';
 import { useAvatars } from '../hooks/useAvatars';
+import { openAskAi } from '../lib/ai';
+import AskAi from './ai/AskAi';
 import CommandSearch from './CommandSearch';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
 import HomeAvatar from './avatars/HomeAvatar';
@@ -254,6 +257,7 @@ function Shell({ children }) {
   const avatars = useAvatars(!!user && !user.mustChangePassword);
   const groups = useMemo(() => navFor(user, avatars), [user, avatars]);
   const activeHref = useActiveHref(groups);
+  const ai = useAi();
   const allowed = !!user && canOpen(user, pathname);
   const others = useWaiting(user, pathname);
   const waiting = useMemo(() => ({ ...others, '/avatars?tab=confirm': avatars.waiting }), [others, avatars.waiting]);
@@ -320,6 +324,7 @@ function Shell({ children }) {
               <Search size={17} strokeWidth={1.75} className="shrink-0" /> <span className="hidden md:inline">Find anything</span>
               <kbd className="ml-auto hidden rounded border border-line-2 bg-surface px-1.5 font-sans text-[12px] leading-5 md:block">Ctrl K</kbd>
             </button>
+            {ai?.ask && <button type="button" aria-label="Ask AI" onClick={() => openAskAi()} className="btn-secondary w-11 px-0 text-brand sm:w-auto sm:px-3.5"><Sparkles size={16} strokeWidth={1.75} /> <span className="hidden sm:inline">Ask AI</span></button>}
             {user && <NewMenu user={user} />}
             {user && <NotificationBell user={user} />}
             {user && <ProfileMenu user={user} onSignOut={signOut} />}
@@ -333,6 +338,7 @@ function Shell({ children }) {
         </main>
       </div>
       {user && <BottomNav user={user} groups={groups} group={group} waiting={waiting} onMenu={() => setMenuOpen(true)} />}
+      {ai?.ask && <AskAi key={user._id} groups={groups} href={activeHref} title={item?.label || ''} why={ai.why} />}
     </div>
     </PicturesProvider>
   );
