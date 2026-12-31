@@ -32,7 +32,7 @@ function StartPlan({ data, onClose, onSave }) {
 export default function PlanView(props) {
   const { id, data, run } = props;
   const [starting, setStarting] = useState(false);
-  const { plan, tasks } = data;
+  const { plan, tasks, can } = data;
   const progress = (m) => {
     const own = tasks.filter((t) => t.milestone === m._id);
     const before = m.startOn ? `Starts ${dayText(m.startOn)}, due ` : '';
@@ -42,11 +42,11 @@ export default function PlanView(props) {
   return (
     <>
       {starting && <StartPlan data={data} onClose={() => setStarting(false)} onSave={(form) => run(() => deliveryAPI.startPlan(id, form), 'The plan is ready. Now give the tasks to people')} />}
-      {!plan.milestones.length && (
+      {can.run && !plan.milestones.length && (
         <Card flush><Empty title="No plan yet" action={<button type="button" onClick={() => setStarting(true)} className="btn-primary">Start with a ready plan</button>}>For a website, an online store, a web app, or copied from another project. Or add your own milestones below.</Empty></Card>
       )}
-      {plan.milestones.length > 0 && plan.milestones.every((m) => m.fromSale) && (
-        <Card flush><Empty title="These milestones came from BD" action={<button type="button" onClick={() => setStarting(true)} className="btn-primary">Add a ready plan</button>}>The client pays when they are reached. Add the usual steps and tasks around them, or add your own below.</Empty></Card>
+      {can.run && plan.milestones.length > 0 && !tasks.some((t) => t.milestone) && (
+        <Card flush><Empty title="These milestones have no tasks yet" action={<button type="button" onClick={() => setStarting(true)} className="btn-primary">Add a ready plan</button>}>Add the usual steps, tasks and launch checklist around them, or add your own tasks.</Empty></Card>
       )}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <PlanItems
@@ -54,7 +54,9 @@ export default function PlanView(props) {
           list="milestones"
           noun="milestone"
           title="Milestones"
-          description="Tick one when it is reached. BD is then told to ask for the payment"
+          description={can.run ? 'Tick one when it is reached. BD is then told to ask for the payment' : can.sheet ? 'You can change them until the project manager accepts the project' : undefined}
+          edits={can.sheet}
+          ticks={can.run}
           badge={(m) => !m.doneOn && data.paymentWaits?.includes(m._id) && <Badge tone="info">Payment waits</Badge>}
           tick="Reached"
           doneText="Reached"
@@ -73,6 +75,8 @@ export default function PlanView(props) {
           noun="risk"
           title="Risks"
           description="What could go wrong, and what you do about it"
+          edits={can.run}
+          ticks={can.run}
           tick="Settled"
           doneText="Settled"
           blank={{ title: '', likelihood: 'medium', impact: 'medium', response: '' }}

@@ -5,28 +5,33 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { deliveryAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
+import { formatMoney } from '../../lib/currency';
 import { dayText, hoursText, isLate, projectLink } from '../../lib/delivery';
 import { canManageProjects } from '../../lib/roles';
-import { HEALTH, STAGES } from '../../lib/projects';
-import { Blocks, LoadError, PageHeader, PageLoading, Stat, StatusBadge, Stats, Tabs } from '../ui';
+import { HEALTH, STAGES, labelOf } from '../../lib/projects';
+import { Badge, Blocks, LoadError, PageHeader, PageLoading, Stat, StatusBadge, Stats, Tabs } from '../ui';
 import BriefView from './BriefView';
 import { ProjectChanges } from './ChangesPanel';
 import LaunchView from './LaunchView';
+import OverviewView from './OverviewView';
 import PlanView from './PlanView';
+import ReviewCard from './ReviewCard';
 import TasksView from './TasksView';
 import UpdatesView from './UpdatesView';
 
-const VIEWS = { tasks: TasksView, plan: PlanView, brief: BriefView, changes: ProjectChanges, updates: UpdatesView, launch: LaunchView };
+const VIEWS = { overview: OverviewView, tasks: TasksView, plan: PlanView, brief: BriefView, changes: ProjectChanges, updates: UpdatesView, launch: LaunchView };
 
 export default function ProjectView({ id }) {
   const { user } = useAuth();
   const router = useRouter();
   const wanted = useSearchParams().get('view');
-  const view = VIEWS[wanted] ? wanted : 'tasks';
   const { data, failed, busy, load, run } = useRecords(() => deliveryAPI.project(id));
   if (failed) return <LoadError what="this project" onRetry={load} />;
   if (!data) return <PageLoading />;
-  const { project, plan, tasks, today } = data;
+  const { project, plan, tasks, today, money, can } = data;
+  // Running the work belongs to the project manager. BD follows it.
+  const allowed = can.run ? Object.keys(VIEWS) : ['overview', 'plan', 'brief', 'updates'];
+  const view = allowed.includes(wanted) ? wanted : 'overview';
   const View = VIEWS[view];
   const open = tasks.filter((t) => t.status !== 'done');
   const late = open.filter((t) => isLate(t, today)).length;
@@ -41,7 +46,7 @@ export default function ProjectView({ id }) {
   return (
     <>
       <PageHeader
-        back={{ href: '/delivery?tab=projects', label: 'Plans and tasks' }}
+        back={{ href: '/delivery?tab=projects', label: 'Projects' }}
         title={project.name}
         description={[project.clientName, project.projectManagers.map((m) => m.name).join(' and ')].filter(Boolean).join(', managed by ')}
         actions={
@@ -49,23 +54,25 @@ export default function ProjectView({ id }) {
             {canManageProjects(user) && <Link href={`/dashboard/projects/${id}`} className="btn-quiet">Contract and payments</Link>}
             <Link href={`/email?about=project&record=${id}`} className="btn-quiet">Write to the client</Link>
             {project.status !== 'active' && <StatusBadge status={project.status} />}
-            {choose('deliveryStage', 'Stage', STAGES)}
-            {choose('healthStatus', 'Health', HEALTH)}
+            {can.run ? <>{choose('deliveryStage', 'Stage', STAGES)}{choose('healthStatus', 'Health', HEALTH)}</> : <><Badge>{labelOf(STAGES, project.deliveryStage)}</Badge>{project.status === 'active' && <StatusBadge status={project.healthStatus} />}</>}
           </>
         }
       />
       <div className="space-y-6">
+        <ReviewCard id={id} data={data} busy={busy} run={run} />
         <Stats>
           <Stat label="Progress" value={<Blocks value={project.completionPercent} />} note={`${tasks.length - open.length} of ${tasks.length} tasks done`} />
           <Stat label="Deadline" value={project.deadline ? dayText(project.deadline) : 'Not set'} tone={overdue ? 'bad' : undefined} note={plan.deliveredOn ? `Delivered ${dayText(plan.deliveredOn)}` : overdue ? 'Overdue' : undefined} />
           <Stat label="Open tasks" value={open.length} note={late ? `${late} overdue` : 'None overdue'} />
-          <Stat label="Hours logged" value={hoursText(data.hours)} note={estimate ? `${hoursText(estimate)} estimated` : 'No estimates yet'} />
+          {money
+            ? <Stat label="Received" value={formatMoney(money.totalEarned || 0, money.currency)} note={money.type === 'hourly' ? `${formatMoney(money.hourlyRate || 0, money.currency)} an hour, ${hoursText(data.hours)} logged` : money.agreed ? `of ${formatMoney(money.agreed, money.currency)}` : 'No price yet'} />
+            : <Stat label="Hours logged" value={hoursText(data.hours)} note={estimate ? `${hoursText(estimate)} estimated` : 'No estimates yet'} />}
         </Stats>
         <Tabs
           label="Project sections"
           value={view}
           onChange={(v) => router.push(projectLink(id, v), { scroll: false })}
-          items={[['tasks', 'Tasks', open.length], ['plan', 'Plan'], ['brief', 'Brief'], ['changes', 'Scope changes', waiting || undefined], ['updates', 'Client updates'], ['launch', 'Launch']]}
+          items={[['overview', 'Overview'], ['tasks', 'Tasks', open.length], ['plan', 'Plan'], ['brief', 'Brief'], ['changes', 'Scope changes', waiting || undefined], ['updates', 'Client updates'], ['launch', 'Launch']].filter(([key]) => allowed.includes(key))}
         />
         <View id={id} data={data} busy={busy} run={run} load={load} />
       </div>

@@ -5,7 +5,7 @@ import { bdAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
 import { formatMoney } from '../../lib/currency';
-import { dayText } from '../../lib/delivery';
+import { dayText, projectLink } from '../../lib/delivery';
 import { formatDay } from '../../lib/people';
 import { hasFullAccess, runsBd } from '../../lib/roles';
 import AttentionList from '../AttentionList';
@@ -21,7 +21,7 @@ export default function TodayPanel() {
   const manages = runsBd(user);
   return (
     <>
-      <PageHeader title="Business development" description={formatDay(data.today)} actions={<><Link href="/bd?tab=leads&add=1" className="btn-secondary">Add a client</Link><Link href="/bd?tab=log&add=1" className="btn-primary">Log a proposal</Link></>} />
+      <PageHeader title="Business development" description={formatDay(data.today)} actions={<><Link href="/dashboard/projects/new" className="btn-secondary">New project</Link><Link href="/bd?tab=log&add=1" className="btn-primary">Log a proposal</Link></>} />
       <div className="space-y-6">
         <WaitingStrip except="/bd?tab=today" />
         {data.items.length ? <AttentionList items={data.items} /> : <Card><p className="text-ink-2">Nothing to follow up or ask for today.</p></Card>}
@@ -29,7 +29,7 @@ export default function TodayPanel() {
           <Stat label="Proposals today" value={stats.sentToday} note={`${stats.sentMonth} this month`} href="/bd?tab=log" />
           <Stat label="Open leads" value={stats.open} href="/bd?tab=leads" />
           <Stat label="Won this month" value={stats.won} note={stats.won ? `Worth ${formatMoney(stats.wonValue)}` : undefined} href="/bd?tab=leads&show=won" />
-          <Stat label="To ask clients for" value={formatMoney(stats.ready)} note={`${formatMoney(stats.requested)} asked, not paid yet`} href="/bd?tab=payments" />
+          <Stat label="To ask clients for" value={formatMoney(stats.ready)} note={`${formatMoney(stats.requested)} asked, not paid yet`} href="/delivery?tab=projects" />
         </Stats>
         <div className={`grid items-start gap-6 ${manages ? 'xl:grid-cols-2' : ''}`}>
           {manages && (
@@ -45,16 +45,16 @@ export default function TodayPanel() {
               />
             </Card>
           )}
-          <Card title="Next payments" description="By the date their work should be finished" action={<Link href="/bd?tab=projects" className="link">Milestones</Link>} flush>
+          <Card title="Next payments" description="By the date their work should be finished" action={<Link href="/delivery?tab=projects" className="link">Projects</Link>} flush>
             <DataTable
               label="Next payments"
               rows={data.next}
               columns={[
-                { label: 'Payment', cell: (s) => <span><Link href={`/bd?tab=payments&project=${s.project._id}`} className="font-medium hover:underline">{s.title}</Link><span className="block text-[13px] text-ink-3">{s.project.name}</span></span> },
+                { label: 'Payment', cell: (s) => <span><Link href={projectLink(s.project._id)} className="font-medium hover:underline">{s.title}</Link><span className="block text-[13px] text-ink-3">{s.project.name}</span></span> },
                 { label: 'Finished by', cell: (s) => <span className={s.late ? 'text-bad' : ''}>{s.due ? dayText(s.due) : 'No date'}{s.late && ', late'}</span> },
                 { label: 'Amount', right: true, cell: (s) => formatMoney(s.amount, s.currency) },
               ]}
-              empty={<Empty title="No payments planned">They come with each project you hand over.</Empty>}
+              empty={<Empty title="No payments planned">They come with the milestones of each project.</Empty>}
             />
           </Card>
         </div>

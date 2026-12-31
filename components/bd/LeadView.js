@@ -5,14 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Pencil, Trash2 } from 'lucide-react';
 import { leadsAPI } from '../../lib/api';
-import { ALL_SOURCES, LEAD_STATUSES, LEAD_TONES, LOST, MONEY_UNITS, OPEN_STATUSES, inDays, isOpen } from '../../lib/bd';
+import { ALL_SOURCES, LEAD_STATUSES, LEAD_TONES, LOST, OPEN_STATUSES, inDays, isOpen } from '../../lib/bd';
 import { formatMoney } from '../../lib/currency';
-import { dayText } from '../../lib/delivery';
+import { dayText, projectLink } from '../../lib/delivery';
 import { labelOf } from '../../lib/projects';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Card, Empty, IconButton, PageHeader } from '../ui';
-import HandoverForm from './HandoverForm';
 import LeadForm from './LeadForm';
 
 const Fact = ({ label, children }) => (children ? <div className="min-w-0"><dt className="text-[13px] text-ink-3">{label}</dt><dd className="mt-0.5 break-words">{children}</dd></div> : null);
@@ -24,6 +23,8 @@ export default function LeadView({ lead, data, busy, run }) {
   const [form, setForm] = useState(null);
   const close = () => setForm(null);
   const open = isOpen(lead);
+  // Winning a client and making the project is one step.
+  const create = `/dashboard/projects/new?lead=${lead._id}`;
   const remove = async () => {
     if (!(await confirm({ title: `Delete ${lead.clientName}?`, body: 'The notes go with it. The proposal stays in the daily log.' }))) return;
     if (await run(() => leadsAPI.delete(lead._id), 'Deleted')) router.push('/bd?tab=leads');
@@ -32,7 +33,17 @@ export default function LeadView({ lead, data, busy, run }) {
   return (
     <>
       {form === 'edit' && <LeadForm lead={lead} data={data} onClose={close} onSave={(f) => run(() => leadsAPI.update(lead._id, f), 'Saved')} />}
-      {form === 'handover' && <HandoverForm lead={lead} data={data} onClose={close} onSave={(f) => run(() => leadsAPI.handOver(lead._id, f), 'Handed over. The project manager has been told')} />}
+      {form === 'link' && (
+        <RecordForm
+          title={`Which project is ${lead.clientName}'s?`}
+          description="For a project that is already in the ERP"
+          submitLabel="Link it"
+          initial={{ project: '' }}
+          onClose={close}
+          onSave={(f) => run(() => leadsAPI.link(lead._id, f.project), 'Linked')}
+          sections={[{ fields: [{ name: 'project', label: 'Project', wide: true, required: true, options: [['', 'Choose'], ...data.projects.map((p) => [p._id, [p.name, p.clientName].filter(Boolean).join(', ')])] }] }]}
+        />
+      )}
       {form === 'note' && (
         <RecordForm
           title={`Follow up with ${lead.clientName}`}
@@ -46,20 +57,6 @@ export default function LeadView({ lead, data, busy, run }) {
             { name: 'followUpOn', label: 'Follow up again on', type: 'date', required: true, min: data.today },
             f.status === 'meeting' && { name: 'meetingOn', label: 'Meeting on', type: 'date', required: true },
             { name: 'met', wide: true, render: (x, set) => <label className="flex items-center gap-2.5"><input type="checkbox" checked={x.met} onChange={(e) => set({ met: e.target.checked })} /> We had a meeting with them</label> },
-          ] }]}
-        />
-      )}
-      {form === 'won' && (
-        <RecordForm
-          title={`${lead.clientName} said yes`}
-          submitLabel="Mark as won"
-          initial={{ value: lead.value ?? '', currency: lead.currency, note: '' }}
-          onClose={close}
-          onSave={(f) => run(() => leadsAPI.won(lead._id, f), data.manages ? 'Won. Now hand the project over' : 'Won. The BD Manager hands the project over')}
-          sections={[{ fields: [
-            { name: 'value', label: 'What it is worth', type: 'number', required: true, hint: 'The price, or your estimate for hourly work' },
-            { name: 'currency', label: 'Currency', options: MONEY_UNITS },
-            { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 2000 },
           ] }]}
         />
       )}
@@ -85,10 +82,11 @@ export default function LeadView({ lead, data, busy, run }) {
             {data.manages && !lead.project && <IconButton icon={Trash2} label="Delete" disabled={busy} onClick={remove} />}
             <IconButton icon={Pencil} label="Edit" onClick={() => setForm('edit')} />
             {open && <button type="button" onClick={() => setForm('dead')} className="btn-secondary">Dead</button>}
-            {open && <button type="button" onClick={() => setForm('won')} className="btn-secondary">Won</button>}
+            {open && <Link href={create} className="btn-secondary">Won</Link>}
             {open && <button type="button" onClick={() => setForm('note')} className="btn-primary">Log a follow-up</button>}
             {!open && !lead.project && <button type="button" disabled={busy} onClick={() => run(() => leadsAPI.reopen(lead._id), 'Open again')} className="btn-secondary">Open again</button>}
-            {lead.status === 'won' && !lead.project && data.manages && <button type="button" onClick={() => setForm('handover')} className="btn-primary">Hand over the project</button>}
+            {lead.status === 'won' && !lead.project && data.projects.length > 0 && <button type="button" onClick={() => setForm('link')} className="btn-secondary">It is already here</button>}
+            {lead.status === 'won' && !lead.project && <Link href={create} className="btn-primary">Create the project</Link>}
           </>
         )}
       />
@@ -97,13 +95,13 @@ export default function LeadView({ lead, data, busy, run }) {
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <Badge tone={LEAD_TONES[lead.status]} dot>{labelOf(LEAD_STATUSES, lead.status)}</Badge>
             {open && lead.followUpOn && <span className={lead.followUpOn < data.today ? 'text-bad' : 'text-ink-2'}>Follow up on {dayText(lead.followUpOn)}</span>}
-            {lead.status === 'won' && !lead.project && <span className="text-ink-2">Waiting to be handed over</span>}
+            {lead.status === 'won' && !lead.project && <span className="text-ink-2">No project yet</span>}
           </div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Fact label="Won by">{lead.status === 'won' && (lead.bd?.name || lead.bdName)}</Fact>
             <Fact label="Handled by">{lead.status !== 'won' && (lead.bd?.name || lead.bdName)}</Fact>
             <Fact label="Worth">{lead.value ? formatMoney(lead.value, lead.currency) : null}</Fact>
-            <Fact label="Project">{lead.project && <Link href={`/bd?tab=payments&project=${lead.project._id}`} className="link">{lead.project.name}</Link>}</Fact>
+            <Fact label="Project">{lead.project && <Link href={projectLink(lead.project._id)} className="link">{lead.project.name}</Link>}</Fact>
             <Fact label="Why it is dead">{lead.lostWhy && labelOf(LOST, lead.lostWhy)}</Fact>
             <Fact label="Came from">{labelOf(ALL_SOURCES, lead.source)}</Fact>
             <Fact label="Profile">{lead.profile}</Fact>

@@ -53,7 +53,7 @@ export default function BriefView(props) {
   const { user } = useAuth();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
-  const { plan, project } = data;
+  const { plan, project, can } = data;
   const empty = isEmptyBrief(plan.brief);
   const missing = plan.materials.filter((m) => !m.doneOn);
   const agree = async () => {
@@ -85,13 +85,13 @@ export default function BriefView(props) {
             {plan.agreedOn && <Badge tone="good" dot>Agreed {dayText(plan.agreedOn)}{plan.agreedBy?.name ? `, ${plan.agreedBy.name}` : ''}</Badge>}
             {!empty && <button type="button" onClick={() => printAs(`Brief ${project.name}`)} className="btn-secondary btn-sm"><Printer size={14} strokeWidth={1.5} /> Print or save as PDF</button>}
             {plan.agreedOn && hasFullAccess(user) && <button type="button" disabled={busy} onClick={reopen} className="btn-quiet btn-sm">Open again</button>}
-            {!empty && <button type="button" onClick={() => setEditing(true)} className="btn-secondary btn-sm">Edit</button>}
-            {!empty && !plan.agreedOn && <button type="button" disabled={busy} onClick={agree} className="btn-primary btn-sm">Client agreed</button>}
+            {!empty && can.sheet && <button type="button" onClick={() => setEditing(true)} className="btn-secondary btn-sm">Edit</button>}
+            {!empty && can.run && !plan.agreedOn && !['waiting', 'question'].includes(data.review) && <button type="button" disabled={busy} onClick={agree} className="btn-primary btn-sm">Client agreed</button>}
           </>
         }
         flush={empty}
       >
-        {empty ? <Empty title="No brief yet" action={<button type="button" onClick={() => setEditing(true)} className="btn-primary">Write the brief</button>}>Write down what is included and what is not, so everybody builds the same thing.</Empty> : <Brief brief={plan.brief} />}
+        {empty ? <Empty title="No brief yet" action={can.sheet && <button type="button" onClick={() => setEditing(true)} className="btn-primary">Write the brief</button>}>Write down what is included and what is not, so everybody builds the same thing.</Empty> : <Brief brief={plan.brief} />}
       </Card>
       <PlanItems
         {...props}
