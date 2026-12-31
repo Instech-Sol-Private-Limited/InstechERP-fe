@@ -18,7 +18,7 @@ export default function UpdatesView({ id, data, busy, run }) {
   const confirm = useConfirm();
   const [draft, setDraft] = useState(null);
   const [opening, setOpening] = useState(false);
-  const { updates, project } = data;
+  const { updates, project, can } = data;
   const write = async () => {
     setOpening(true);
     try {
@@ -40,9 +40,9 @@ export default function UpdatesView({ id, data, busy, run }) {
   const remove = async (u) => {
     if (await confirm({ title: 'Delete this update?', body: 'It is only removed here, not from where you sent it.' })) run(() => deliveryAPI.deleteUpdate(id, u._id), 'Update deleted');
   };
-  const button = <button type="button" disabled={opening} onClick={write} className="btn-primary btn-sm">{opening ? 'Preparing…' : 'Write an update'}</button>;
+  const button = can.run && <button type="button" disabled={opening} onClick={write} className="btn-primary btn-sm">{opening ? 'Preparing…' : 'Write an update'}</button>;
   return (
-    <Card title="Client updates" description="One a week. The ERP fills in what was done, you check it and send it yourself." action={updates.length > 0 && button} flush>
+    <Card title="Client updates" description={can.run ? 'One a week. The ERP fills in what was done, you check it and send it yourself.' : 'Written by the project manager. Copy one and send it to the client'} action={updates.length > 0 && button} flush>
       {draft && (
         <RecordForm
           title="Client update"
@@ -63,7 +63,7 @@ export default function UpdatesView({ id, data, busy, run }) {
             <li key={u._id} className="px-5 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium">{formatDay(u.day)}<span className="block text-[13px] font-normal text-ink-3">{u.by?.name}</span></p>
-                <div className="flex items-center gap-1"><StatusBadge status={u.health} /><button type="button" onClick={() => copy(u)} className="btn-quiet btn-sm"><Copy size={14} strokeWidth={1.5} /> Copy</button><IconButton icon={Trash2} label="Delete update" disabled={busy} onClick={() => remove(u)} /></div>
+                <div className="flex items-center gap-1"><StatusBadge status={u.health} /><button type="button" onClick={() => copy(u)} className="btn-quiet btn-sm"><Copy size={14} strokeWidth={1.5} /> Copy</button>{can.run && <IconButton icon={Trash2} label="Delete update" disabled={busy} onClick={() => remove(u)} />}</div>
               </div>
               <p className="mt-2 max-w-2xl whitespace-pre-line break-words">{u.summary}</p>
               {PARTS.filter(([key]) => u[key]).map(([key, label]) => <div key={key} className="mt-3"><p className="text-[13px] text-ink-3">{label}</p><p className="max-w-2xl whitespace-pre-line break-words text-ink-2">{u[key]}</p></div>)}

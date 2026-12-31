@@ -29,7 +29,7 @@ const ALSO = {
   '/accounts?tab=bills': 'suppliers vendors',
   '/accounts?tab=bank': 'cash balance transfer reconcile',
   '/accounts?tab=close': 'month close',
-  '/delivery?tab=projects': 'milestones brief launch client updates',
+  '/delivery?tab=projects': 'milestones payments brief launch client updates',
   '/delivery?tab=changes': 'change request',
   '/dashboard/pm': 'hours time logs assignments',
   '/dashboard/superadmin': 'logins passwords roles',

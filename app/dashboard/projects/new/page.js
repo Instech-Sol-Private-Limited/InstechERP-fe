@@ -1,99 +1,176 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { projectsAPI } from '../../../../lib/api';
+import { Plus, X } from 'lucide-react';
+import { deliveryAPI } from '../../../../lib/api';
 import { useAuth } from '../../../../contexts/AuthContext';
+import { useRecords } from '../../../../hooks/useRecords';
+import { MONEY_UNITS, SOURCES, inDays } from '../../../../lib/bd';
+import { formatMoney } from '../../../../lib/currency';
+import { projectLink, toLines, toLinks } from '../../../../lib/delivery';
+import { errorText } from '../../../../lib/people';
+import { PLATFORMS, PRIORITIES, PROJECT_TYPES } from '../../../../lib/projects';
 import { canManageProjects } from '../../../../lib/roles';
-import { errorText, localToday } from '../../../../lib/people';
-import { CURRENCIES, PLATFORMS, PRIORITIES, PROJECT_STATUSES, PROJECT_TYPES } from '../../../../lib/projects';
 import { FieldGrid } from '../../../../components/RecordForm';
-import { Card, PageHeader } from '../../../../components/ui';
-import ManagerPicker from '../../../../components/ManagerPicker';
+import { Card, IconButton, LoadError, PageHeader, PageLoading } from '../../../../components/ui';
 
-const FEES = { upwork: '10', fiverr: '20', direct: '0', other: '0' };
-const blank = () => ({
-  name: '', description: '', platform: 'upwork', currency: 'USD', type: 'hourly', hourlyRate: '', fixedAmount: '', clientName: '', clientEmail: '',
-  priority: 'medium', serviceFeePercent: '10', taxPercent: '0', deadline: '', tags: '', startDate: localToday(), status: 'active', projectManagers: [],
-});
+const cents = (n) => Math.round(n * 100) / 100;
+const sumOf = (rows) => cents(rows.reduce((s, m) => s + Number(m.amount || 0), 0));
+const HINTS = {
+  upwork: 'Upwork takes its fee, and holds each payment for 5 days after the client approves it',
+  fiverr: 'Fiverr takes its fee, and holds the money for up to 14 days after the client accepts',
+  direct: 'Asking for a payment prepares an invoice that Accounts sends',
+};
+const daysBetween = (from, to) => Math.max(0, Math.round((new Date(to) - new Date(from)) / 86400000));
 
-export default function NewProjectPage() {
+function MilestoneRows({ form, set, plans }) {
+  const rows = form.milestones;
+  const fixed = form.type === 'fixed';
+  const change = (i, patch) => set({ milestones: rows.map((m, n) => (n === i ? { ...m, ...patch } : m)) });
+  // The usual milestones of such a project, spread between the start and the deadline.
+  const fill = (key) => {
+    const plan = plans.find((p) => p.key === key);
+    const start = form.startDate;
+    const days = daysBetween(start, form.deadline || inDays(start, 30));
+    set({ from: key, ...(plan && { milestones: plan.milestones.map((m) => ({ title: m.title, due: inDays(start, Math.round(days * m.at)), amount: '' })) }) });
+  };
+  const split = () => {
+    const each = Math.floor((Number(form.price) / rows.length) * 100) / 100;
+    set({ milestones: rows.map((m, i) => ({ ...m, amount: String(i === rows.length - 1 ? cents(Number(form.price) - each * (rows.length - 1)) : each) })) });
+  };
+  const sum = sumOf(rows);
+  return (
+    <div className="space-y-4">
+      <FieldGrid form={form} set={(patch) => fill(patch.from)} fields={[{ name: 'from', label: 'Start from', wide: true, options: [['', 'My own milestones'], ...plans.map((p) => [p.key, `${p.label}: the usual milestones`])], hint: 'The usual ones come with their tasks and a launch checklist, so the project manager can start at once' }]} />
+      <div className="space-y-3">
+        {rows.map((m, i) => (
+          <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg border border-line p-3 ${fixed ? 'sm:grid-cols-[1fr_8rem_10rem_auto]' : 'sm:grid-cols-[1fr_10rem_auto]'}`}>
+            <input className="input col-span-2 sm:col-span-1" aria-label={`Milestone ${i + 1}`} placeholder="Milestone, such as Design approved" required maxLength={200} value={m.title} onChange={(e) => change(i, { title: e.target.value })} />
+            {fixed && <input className="input" type="number" min="0" step="any" inputMode="decimal" aria-label={`Payment for milestone ${i + 1}`} placeholder="Payment" value={m.amount} onChange={(e) => change(i, { amount: e.target.value })} />}
+            <input className="input" type="date" aria-label={`Date of milestone ${i + 1}`} required value={m.due} onChange={(e) => change(i, { due: e.target.value })} />
+            <IconButton icon={X} label={`Remove milestone ${i + 1}`} onClick={() => set({ milestones: rows.filter((_, n) => n !== i) })} />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => set({ milestones: [...rows, { title: '', amount: '', due: '' }] })} className="btn-secondary btn-sm"><Plus size={14} strokeWidth={1.5} /> Add milestone</button>
+        {fixed && rows.length > 1 && Number(form.price) > 0 && <button type="button" onClick={split} className="btn-quiet btn-sm">Split the price evenly</button>}
+      </div>
+      {fixed && Number(form.price) > 0 && sum !== cents(Number(form.price)) && <p className="text-[13px] text-bad">The payments add up to {formatMoney(sum, form.currency)}, the price is {formatMoney(form.price, form.currency)}.</p>}
+      {fixed && <p className="text-[13px] text-ink-3">Leave the payment empty when the client does not pay at that point.</p>}
+    </div>
+  );
+}
+
+// The project sheet. BD fills it in after winning a client, and the project manager reviews it.
+function Sheet({ data }) {
   const router = useRouter();
   const { user } = useAuth();
+  const { lead, managers, people, plans, fees, today } = data;
+  const manages = canManageProjects(user);
   const [saving, setSaving] = useState(false);
-  const [managers, setManagers] = useState([]);
-  const [form, setForm] = useState(blank);
-  useEffect(() => {
-    if (user && !canManageProjects(user)) router.replace('/dashboard/projects');
-  }, [user, router]);
-  useEffect(() => {
-    projectsAPI.projectManagers().then((res) => setManagers(res.data.data || [])).catch(() => setManagers([]));
-  }, []);
-
-  // The platform decides the usual currency and fee; both stay editable.
-  const set = (patch) =>
-    setForm((f) => ({ ...f, ...patch, ...(patch.platform && { currency: ['upwork', 'fiverr'].includes(patch.platform) ? 'USD' : 'PKR', serviceFeePercent: FEES[patch.platform] }) }));
-
+  const [form, setForm] = useState({
+    name: '', clientName: lead?.clientName || '', clientEmail: '', platform: !lead || lead.source === 'proposal' || lead.source === 'invite' ? 'upwork' : '', type: 'fixed', price: lead?.value || '', value: lead?.value || '', currency: lead?.currency || 'USD', serviceFeePercent: '10', taxPercent: '0',
+    startDate: today, deadline: '', priority: 'medium', manager: managers.length === 1 ? managers[0]._id : '', bd: '', source: 'returning', tags: '',
+    overview: '', included: '', excluded: '', website: '', channel: '', technology: '', access: '', notes: '', links: lead?.scopeLink ? `Scope ${lead.scopeLink}` : '',
+    from: '', milestones: [{ title: 'Full payment', amount: lead?.value || '', due: '' }],
+  });
+  const set = (patch) => setForm((f) => {
+    const next = { ...f, ...patch };
+    if (patch.platform !== undefined) Object.assign(next, { serviceFeePercent: String(fees[patch.platform] || 0), ...(!lead && { currency: fees[patch.platform] ? 'USD' : 'PKR' }) });
+    // With one milestone it is the whole price, on the last day.
+    if (next.milestones.length === 1 && !patch.milestones) {
+      const only = next.milestones[0];
+      next.milestones = [{ ...only, ...(patch.price !== undefined && { amount: patch.price }), ...(patch.deadline && (!only.due || only.due === f.deadline) && { due: patch.deadline }) }];
+    }
+    if (patch.type === 'hourly') next.milestones = next.milestones.filter((m) => m.title !== 'Full payment');
+    if (patch.type === 'fixed' && !next.milestones.length) next.milestones = [{ title: 'Full payment', amount: next.price, due: next.deadline }];
+    return next;
+  });
   const submit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = { ...form, tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean) };
-      delete payload[form.type === 'hourly' ? 'fixedAmount' : 'hourlyRate'];
-      const res = await projectsAPI.create(payload);
-      toast.success('Project created');
-      router.push(`/dashboard/projects/${res.data.data._id}`);
+      const { included, excluded, links, tags, ...rest } = form;
+      const res = await deliveryAPI.create({ ...rest, lead: lead?._id, included: toLines(included), excluded: toLines(excluded), links: toLinks(links), tags: tags.split(',').map((t) => t.trim()).filter(Boolean) });
+      toast.success(form.manager ? 'Created. The project manager has been asked to review it' : 'Created. Operations chooses a project manager');
+      router.push(projectLink(res.data.data._id));
     } catch (err) {
       toast.error(errorText(err, 'Could not create the project'));
       setSaving(false);
     }
   };
-  const price = form.type === 'hourly'
-    ? { name: 'hourlyRate', label: `Hourly rate (${form.currency})`, type: 'number', required: true, placeholder: '20' }
-    : { name: 'fixedAmount', label: `Fixed amount (${form.currency})`, type: 'number', required: true, placeholder: '500' };
   const grid = (fields) => <FieldGrid form={form} set={set} fields={fields} />;
-
+  const back = lead ? { href: `/bd?tab=leads&open=${lead._id}`, label: lead.clientName } : { href: '/delivery?tab=projects', label: 'Projects' };
+  const hourly = form.type === 'hourly';
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="New project" back={{ href: '/dashboard/projects', label: 'Projects' }} />
+      <PageHeader title={lead ? `New project for ${lead.clientName}` : 'New project'} description="The project manager reviews it, and everybody works from it" back={back} />
       <form onSubmit={submit} className="space-y-6">
-        <Card title="Project and client">
+        <Card title="Project">
           {grid([
             { name: 'name', label: 'Project name', required: true, wide: true, maxLength: 100, placeholder: 'Clinic booking app' },
-            { name: 'clientName', label: 'Client name', optional: true },
-            { name: 'clientEmail', label: 'Client email', type: 'email', optional: true },
-            { name: 'description', label: 'Description', type: 'textarea', wide: true, optional: true, maxLength: 1000 },
-            { name: 'tags', label: 'Tags', wide: true, optional: true, hint: 'Separate with commas, for example React, Shopify' },
+            !lead && { name: 'clientName', label: "Client's name", required: true, maxLength: 120 },
+            { name: 'platform', label: 'Where it came from', required: true, options: [...(form.platform ? [] : [['', 'Choose']]), ...PLATFORMS], hint: HINTS[form.platform] },
+            { name: 'type', label: 'How it is billed', options: PROJECT_TYPES, hint: hourly ? 'Each week the logged hours are offered to you as a payment' : undefined },
+            { name: 'price', label: hourly ? 'Rate for an hour' : 'Total price', type: 'number', required: true },
+            { name: 'currency', label: 'Currency', options: MONEY_UNITS },
+            hourly && { name: 'value', label: 'What it could be worth', type: 'number', optional: true, hint: 'Your estimate, for the monthly figures' },
+            { name: 'startDate', label: 'Starts', type: 'date', required: true },
+            { name: 'deadline', label: 'Deadline', type: 'date', optional: true, min: form.startDate },
+            { name: 'manager', label: 'Project manager', options: [['', 'Operations chooses'], ...managers.map((m) => [m._id, m.name])], hint: 'They never see the price or the payments' },
+            !lead && people.length > 0 && { name: 'bd', label: 'Won by', options: [['', user.role === 'bd_manager' ? 'Me' : 'Nobody in BD'], ...people.filter((p) => p._id !== user._id).map((p) => [p._id, p.name])] },
+            !lead && user.role?.startsWith('bd') && { name: 'source', label: 'How the client came', options: SOURCES },
           ])}
         </Card>
-        <Card title="Price">
+        <Card title="Milestones and payments" description={hourly ? 'Milestones are optional for hourly work' : 'You are told to ask for a payment as soon as its milestone is reached'}>
+          <MilestoneRows form={form} set={set} plans={plans} />
+        </Card>
+        <Card title="Brief">
           {grid([
-            { name: 'platform', label: 'Where it came from', options: PLATFORMS },
-            { name: 'currency', label: 'Currency', options: CURRENCIES },
-            { name: 'type', label: 'How it is billed', options: PROJECT_TYPES },
-            price,
-            { name: 'serviceFeePercent', label: 'Platform fee, %', type: 'number', max: 100, hint: 'Filled in from the platform; change it if yours differs' },
-            { name: 'taxPercent', label: 'Tax, %', type: 'number', max: 100 },
+            { name: 'overview', label: 'What the client needs', type: 'textarea', rows: 4, required: true, wide: true, maxLength: 6000 },
+            { name: 'included', label: 'What is included', type: 'textarea', rows: 5, optional: true, wide: true, hint: 'One page or feature on each line' },
+            { name: 'excluded', label: 'What is not included', type: 'textarea', optional: true, wide: true, hint: 'One on each line. It prevents arguments later' },
+            { name: 'links', label: 'Links', type: 'textarea', wide: true, optional: true, hint: 'One on each line, such as: Figma https://…' },
           ])}
-        </Card>
-        <Card title="Schedule">
-          {grid([
-            { name: 'startDate', label: 'Start date', type: 'date' },
-            { name: 'deadline', label: 'Deadline', type: 'date', optional: true },
-            { name: 'priority', label: 'Priority', options: PRIORITIES },
-            { name: 'status', label: 'Status', options: PROJECT_STATUSES },
-          ])}
-        </Card>
-        <Card title="Project managers" description="They see this project, but never its price or payments">
-          <ManagerPicker managers={managers} value={form.projectManagers} onChange={(projectManagers) => set({ projectManagers })} />
+          <details className="mt-5">
+            <summary className="link cursor-pointer">More details</summary>
+            <div className="mt-4">
+              {grid([
+                { name: 'clientEmail', label: "Client's email", type: 'email', optional: true, maxLength: 120 },
+                { name: 'channel', label: 'Where to talk to the client', optional: true, maxLength: 120, placeholder: 'Upwork, WhatsApp, email' },
+                { name: 'website', label: 'Website', optional: true, maxLength: 300 },
+                { name: 'technology', label: 'Technology', optional: true, maxLength: 120, placeholder: 'WordPress, Shopify, Next.js' },
+                { name: 'access', label: 'Who has the logins', wide: true, optional: true, maxLength: 300, hint: 'Say who to ask. Never write passwords here' },
+                { name: 'notes', label: 'Notes for the team', type: 'textarea', wide: true, optional: true, maxLength: 3000, placeholder: 'What the client is like, what was promised in calls' },
+                { name: 'priority', label: 'Priority', options: PRIORITIES },
+                { name: 'serviceFeePercent', label: 'Platform fee, %', type: 'number', max: 100, hint: 'Filled in from the platform' },
+                manages && { name: 'taxPercent', label: 'Tax, %', type: 'number', max: 100 },
+                manages && { name: 'tags', label: 'Tags', optional: true, hint: 'Separate with commas' },
+              ])}
+            </div>
+          </details>
         </Card>
         <div className="flex justify-end gap-2">
-          <Link href="/dashboard/projects" className="btn-secondary">Cancel</Link>
+          <Link href={back.href} className="btn-secondary">Cancel</Link>
           <button disabled={saving} className="btn-primary">{saving ? 'Creating…' : 'Create project'}</button>
         </div>
       </form>
     </div>
   );
+}
+
+function NewProject() {
+  const lead = useSearchParams().get('lead');
+  const { data, failed, load } = useRecords(() => deliveryAPI.newProject(lead));
+  if (failed) return <LoadError what="the form. The client may already have a project" onRetry={load} />;
+  if (!data) return <PageLoading />;
+  return <Sheet data={data} />;
+}
+
+export default function NewProjectPage() {
+  return <Suspense fallback={<PageLoading />}><NewProject /></Suspense>;
 }

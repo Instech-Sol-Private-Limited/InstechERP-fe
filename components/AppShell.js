@@ -60,6 +60,8 @@ function useActiveHref(groups) {
   const pathname = usePathname();
   const tab = useSearchParams().get('tab');
   const items = groups.flatMap((g) => g.items);
+  // The BD results are one place in the menu, with sections inside.
+  if (pathname === '/bd' && ['money', 'incentives', 'settings'].includes(tab) && !items.some((i) => i.href === `/bd?tab=${tab}`)) return '/bd?tab=month';
   const exact = items.find((i) => i.href === `${pathname}?tab=${tab}`);
   if (exact) return exact.href;
   const plain = items.filter((i) => !i.href.includes('?') && (pathname === i.href || pathname.startsWith(`${i.href}/`)));
@@ -175,7 +177,7 @@ function BottomNav({ user, groups, activeHref, waiting, onMenu }) {
   const home = homeFor(user);
   const all = groups.flatMap((g) => g.items);
   const wanted = portal
-    ? user.role === 'bd' ? ['/portal?tab=overview', '/bd?tab=today', '/bd?tab=log', '/bd?tab=leads'] : ['/portal?tab=overview', user.role === 'employee' ? '/portal?tab=attendance' : '/portal?tab=work', '/portal?tab=leaves', '/portal?tab=requests']
+    ? user.role === 'bd' ? ['/portal?tab=overview', '/bd?tab=today', '/bd?tab=log', '/delivery?tab=projects'] : ['/portal?tab=overview', user.role === 'employee' ? '/portal?tab=attendance' : '/portal?tab=work', '/portal?tab=leaves', '/portal?tab=requests']
     : ['/dashboard/approvals', '/tasks', '/email'];
   const icons = { '/dashboard/approvals': Inbox, '/tasks': ListChecks, '/email': Mail };
   const start = all.find((i) => i.href.split('?')[0] === home);

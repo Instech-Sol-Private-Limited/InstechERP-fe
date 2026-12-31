@@ -27,7 +27,7 @@ export default function LeadForm({ lead, data, onClose, onSave }) {
         { fields: [
           { name: 'clientName', label: "Client's name", required: true, maxLength: 120 },
           { name: 'source', label: 'Came from', options: fromProposal ? ALL_SOURCES : SOURCES },
-          data.profiles.length ? { name: 'profile', label: 'Upwork profile', required: true, options: namesFor(data.profiles, initial.profile) } : { name: 'profile', label: 'Upwork profile', required: true, maxLength: 60 },
+          data.profiles.length ? { name: 'profile', label: 'Our profile', options: namesFor(data.profiles, initial.profile, 'None, came directly') } : { name: 'profile', label: 'Our profile', optional: true, maxLength: 60 },
           { name: 'niche', label: 'Niche', options: namesFor(data.niches, initial.niche, 'Not chosen') },
           { name: 'title', label: 'Job title', wide: true, optional: true, maxLength: 300 },
           { name: 'repliedOn', label: edit ? 'Answered on' : 'First contact', type: 'date', required: true, max: data.today },
