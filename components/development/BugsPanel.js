@@ -153,7 +153,7 @@ export default function BugsPanel() {
       {form}
       <PageHeader title="Bugs" description="Something agreed that does not work. Something new is a scope change" actions={add} />
       <Card flush>
-        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+        <div className="filters border-b border-line p-4">
           <SearchInput value={query} onChange={setQuery} placeholder="Search bugs" />
           {data.projects.length > 1 && <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="input w-auto max-w-full"><option value="">All projects</option>{data.projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>}
           <div className="max-w-full overflow-x-auto"><Segmented label="Which bugs" items={data.manages ? SHOW.filter(([k]) => k !== 'mine') : data.canFix ? SHOW : SHOW.filter(([k]) => k !== 'mine' || data.bugs.some((b) => b.mine))} value={show} onChange={setShow} /></div>

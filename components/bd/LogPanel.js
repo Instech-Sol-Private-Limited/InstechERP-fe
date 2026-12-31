@@ -155,11 +155,11 @@ function Log({ month, setMonth, router, confirm }) {
           <Stat label="Connects used" value={mine.reduce((s, p) => s + p.connects - p.refunded, 0)} note="Without the ones that came back" />
         </Stats>
         <Card flush>
-          <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+          <div className="filters border-b border-line p-4">
             <SearchInput value={query} onChange={setQuery} placeholder="Search jobs or clients" />
             {names.length > 1 && <select aria-label="Person" className="input w-auto" value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Everyone</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}</select>}
             <div className="max-w-full overflow-x-auto"><Segmented label="Which proposals" items={SHOW} value={show} onChange={setShow} /></div>
-            {rows.length > 0 && <IconButton icon={Download} label="Download as a sheet" onClick={csv} className="sm:ml-auto" />}
+            {rows.length > 0 && <IconButton icon={Download} label="Download as a sheet" onClick={csv} className="sm:ml-auto max-sm:!w-10" />}
           </div>
           <DataTable
             label="Proposals"

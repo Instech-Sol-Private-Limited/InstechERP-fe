@@ -72,6 +72,7 @@
   .data-table th { @apply whitespace-nowrap border-b border-line bg-[#FAFBFA] px-3 py-2.5 text-[13px] font-medium text-ink-3 first:pl-5 last:pr-5; }
   .data-table td { @apply block min-w-0 break-words text-ink-2 md:table-cell md:px-3 md:py-3 md:text-left md:align-middle md:first:pl-5 md:last:pr-5; }
   .data-table td::before { content: attr(data-label); @apply block text-[13px] text-ink-3 md:hidden; }
+  .data-table td.full { @apply col-span-2; }
   .data-table td:first-child { @apply col-span-2 text-ink; }
   .data-table td:first-child::before, .data-table td.actions::before { @apply hidden; }
   .data-table .right { @apply md:text-right; }
@@ -88,6 +89,21 @@
   .data-table .actions { @apply md:sticky md:right-0 md:z-[1] md:bg-surface md:pl-2; }
   .data-table tr:hover td.actions { @apply md:bg-[#F8FAF9]; }
   .data-table th.actions { @apply md:bg-[#FAFBFA]; }
+
+  /* Filters and buttons above a list. On phones they stay in one row that slides sideways. */
+  .toolbar { @apply flex items-center gap-2.5 sm:flex-wrap; }
+  @media (max-width: 639px) {
+    .toolbar { @apply -mx-5 overflow-x-auto px-5 py-1; scrollbar-width: none; }
+    .toolbar > * { flex-shrink: 0; }
+  }
+
+  /* Search and filters of a list. On phones the search takes a row, and two filters share one. */
+  .filters { @apply flex flex-wrap items-center gap-3; }
+  @media (max-width: 639px) {
+    .filters { @apply grid grid-cols-2 gap-2.5; }
+    .filters > * { min-width: 0; width: 100%; max-width: none; grid-column: 1 / -1; margin-left: 0; }
+    .filters > select:not(:only-of-type) { grid-column: auto; }
+  }
 
   /* Makes a whole row or card follow the link inside it. */
   .stretch::after { content: ''; @apply absolute inset-0; }

@@ -145,7 +145,7 @@ export default function ExpensesPanel({ description, onChanged, children }) {
           <LoadError what="expenses" onRetry={load} />
         ) : (
           <Card flush>
-            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+            <div className="filters border-b border-line p-4">
               <SearchInput value={query} onChange={setQuery} placeholder="Search expenses" className="sm:w-56" />
               <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="input w-auto flex-1 sm:flex-none">
                 <option value="">All categories</option>

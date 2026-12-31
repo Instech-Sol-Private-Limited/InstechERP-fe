@@ -197,7 +197,7 @@ export default function PayrollPanel() {
           {data && !signedOff && <OpenPoints key={month} month={month} />}
           {!!rows.length && !!missing.length && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Not on this sheet yet: {missing.slice(0, 6).map((e) => e.employeeName).join(', ')}{missing.length > 6 ? ` and ${missing.length - 6} more` : ''}</p>}
           <Card flush>
-            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+            <div className="filters border-b border-line p-4">
               <SearchInput value={query} onChange={setQuery} placeholder="Search this sheet" />
               <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="input w-auto">
                 <option value="">Any status</option>

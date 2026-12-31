@@ -10,7 +10,7 @@ const SHOWN = 6;
 // "Waiting for Ali since" and "answer by" run on into the date.
 const lineOf = (i) => {
   const when = i.at ? formatMoment(i.at) : i.day && formatDay(i.day);
-  return [i.detail, when].filter(Boolean).join(/ (since|by)$/.test(i.detail || '') ? ' ' : ', ');
+  return [i.detail, when].filter(Boolean).join(/ (since|by|for|of)$/.test(i.detail || '') ? ' ' : ', ');
 };
 
 // What a department has to act on: [{ title, detail, day, at, href, late }]. Stays away when there is nothing.

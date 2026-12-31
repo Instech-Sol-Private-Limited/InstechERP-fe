@@ -77,7 +77,7 @@ export default function MilestonesPanel() {
   return (
     <>
       <PageHeader title="Milestone tracker" description={runsProjects(user) && !money ? 'All your projects at a glance. When you tick a milestone, BD is told to ask for its payment' : 'What each project has reached, and which payment you can ask for'} />
-      <div className="mb-6 flex flex-wrap items-center gap-3">
+      <div className="filters mb-6">
         <SearchInput value={query} onChange={setQuery} placeholder="Search projects or clients" />
         <div className="max-w-full overflow-x-auto"><Segmented label="Which projects" items={items} value={show} onChange={setShow} /></div>
       </div>

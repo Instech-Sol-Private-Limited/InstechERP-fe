@@ -53,7 +53,7 @@ function List() {
     <>
       <PageHeader title="Projects" description={runsProjects(user) ? 'Open a project to see its tasks, plan, brief, scope changes, client updates and launch' : 'Who works on each project, what is done, and what the client can be asked to pay'} actions={makesProjects(user) && <Link href="/dashboard/projects/new" className="btn-secondary">New project</Link>} />
       <Card flush>
-        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+        <div className="filters border-b border-line p-4">
           <SearchInput value={query} onChange={setQuery} placeholder="Search projects or clients" />
           <div className="max-w-full overflow-x-auto"><Segmented label="Which projects" items={SHOW} value={show} onChange={setShow} /></div>
         </div>

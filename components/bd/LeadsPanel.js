@@ -51,7 +51,7 @@ export default function LeadsPanel() {
       <PageHeader title="Leads" description="Clients who answered, until they are handed over or dead" actions={<button type="button" onClick={() => setAdding(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add a client</button>} />
       <Tabs label="Which leads" className="mb-6" value={show} onChange={setShow} items={[['open', 'Open'], ['won', 'Won'], ['dead', 'Dead']].map(([id, label]) => [id, label, data.leads.filter(FILTERS[id]).length])} />
       <Card flush>
-        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+        <div className="filters border-b border-line p-4">
           <SearchInput value={query} onChange={setQuery} placeholder="Search clients or jobs" />
           {names.length > 1 && <select aria-label="Person" className="input w-auto" value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Everyone</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}</select>}
         </div>

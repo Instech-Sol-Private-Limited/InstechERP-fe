@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { bdAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { plural } from '../../lib/people';
@@ -14,7 +13,6 @@ export default function BdToday() {
   const card = {
     title: 'Your BD day',
     description: `${plural(data.stats.sentToday, 'proposal')} logged today, ${data.stats.sentMonth} this month`,
-    action: <Link href="/bd?tab=log&add=1" className="btn-primary btn-sm">Log a proposal</Link>,
   };
   if (data.items.length) return <AttentionList items={data.items} {...card} />;
   return <Card {...card}><p className="text-ink-2">Nothing to follow up or ask for today.</p></Card>;

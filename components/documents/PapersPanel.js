@@ -11,6 +11,21 @@ import { useConfirm } from '../Confirm';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, Person, SearchInput, Segmented } from '../ui';
 import FileForm from './FileForm';
 
+// How far somebody is, and in words what is left.
+function Missing({ row: r, label, needed }) {
+  if (!r.missing.length) return <Badge tone="good" dot>Complete</Badge>;
+  const list = (keys) => keys.map((k) => label[k]).join(', ');
+  const open = r.missing.filter((k) => !r.asked.includes(k));
+  const asked = r.missing.filter((k) => r.asked.includes(k));
+  const have = needed.length - r.missing.length;
+  return (
+    <span className="flex items-start gap-3">
+      <span className="mt-1.5 flex shrink-0 gap-[3px]" role="img" aria-label={`${have} of ${needed.length} on file`}>{needed.map((k) => <span key={k} className={`h-2.5 w-[7px] rounded-[2px] ${r.missing.includes(k) ? 'bg-[#E1E5E3]' : 'bg-brand'}`} />)}</span>
+      <span className="min-w-0">{open.length > 0 && <span className="block text-ink-2">{list(open)}</span>}{asked.length > 0 && <span className="block text-[13px] text-info">Asked for: {list(asked)}</span>}</span>
+    </span>
+  );
+}
+
 // HR's papers of every employee: what is missing, what runs out, and one button to ask for it.
 export default function PapersPanel() {
   const router = useRouter();
@@ -35,7 +50,7 @@ export default function PapersPanel() {
     <>
       {adding && <FileForm info={adding.info} about="employee" record={adding.row._id} recordName={adding.row.employeeName} category={adding.row.missing[0]} onSaved={load} onClose={() => setAdding(null)} />}
       <PageHeader title="Employee documents" description={data && `Everybody needs: ${data.needed.map((k) => label[k]).join(', ')}`} actions={<button type="button" disabled={busy || !askable.length} onClick={() => ask(askable)} className="btn-primary">Ask for what is missing</button>} />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="filters mb-4">
         <SearchInput value={query} onChange={setQuery} placeholder="Search employees" />
         <Segmented label="Which employees" value={view} onChange={setView} items={[['missing', `Missing (${views.missing.length})`], ['ending', `Running out (${views.ending.length})`], ['all', 'Everybody']]} />
       </div>
@@ -48,7 +63,7 @@ export default function PapersPanel() {
             columns={[
               { label: 'Employee', cell: (r) => <Person name={r.employeeName} detail={r.designation} /> },
               { label: 'On file', cell: (r) => r.count || '—' },
-              { label: 'Missing', cell: (r) => (r.missing.length ? <span className="flex flex-wrap gap-1.5">{r.missing.map((k) => <Badge key={k} tone={r.asked.includes(k) ? 'info' : 'warn'}>{label[k]}{r.asked.includes(k) ? ', asked' : ''}</Badge>)}</span> : <Badge tone="good" dot>Complete</Badge>) },
+              { label: 'Missing', full: true, cell: (r) => <Missing row={r} label={label} needed={data.needed} /> },
               { label: 'Running out', wide: true, cell: (r) => (r.ending.length ? r.ending.map((d) => <Link key={d._id} href={`/documents/${d._id}`} className={`link block ${d.over ? 'text-bad' : ''}`}>{d.name}, {d.over ? 'ran out' : 'until'} {shortDate(d.expiresOn)}</Link>) : '—') },
             ]}
             actions={(r) => (

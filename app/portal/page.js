@@ -53,14 +53,13 @@ function TodayCard({ overview, onChange }) {
   const canIn = !row && !overview.usesDevice;
   const canOut = row?.checkIn && !row.checkOut && !overview.usesDevice;
   return (
-    <Card title={formatDay(overview.today)} description={overview.shift && `${overview.shift.name} shift, ${shiftHours(overview.shift)}, ${shiftDays(overview.shift)}`} action={row && <StatusBadge status={row.status} />}>
+    <Card title="Attendance today" description={overview.shift && `${overview.shift.name} shift, ${shiftHours(overview.shift)}, ${shiftDays(overview.shift)}`} action={row && <StatusBadge status={row.status} />}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5">
         <dl className="flex gap-10">
           <div><dt className="text-[13px] text-ink-3">Checked in</dt><dd className="mt-0.5 text-[24px] font-semibold leading-8 tracking-[-.02em]">{formatTime(row?.checkIn)}</dd></div>
           <div><dt className="text-[13px] text-ink-3">Checked out</dt><dd className="mt-0.5 text-[24px] font-semibold leading-8 tracking-[-.02em]">{formatTime(row?.checkOut)}</dd></div>
         </dl>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:items-center">
-          <Link href="/portal?tab=leaves&add=1" className="btn-quiet order-2 max-sm:flex-1 sm:order-1">Request leave</Link>
           {canIn && <button type="button" disabled={busy} onClick={() => act(portalAPI.checkIn, 'Checked in')} className="btn-primary order-1 h-12 w-full px-6 text-base sm:order-2 sm:h-12 sm:w-auto"><LogIn size={18} strokeWidth={1.5} /> Check in</button>}
           {canOut && <button type="button" disabled={busy} onClick={checkOut} className="btn-secondary order-1 max-sm:flex-1 sm:order-2"><LogOut size={16} strokeWidth={1.5} /> Check out</button>}
         </div>
