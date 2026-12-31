@@ -94,7 +94,7 @@ export default function FaceDialog({ me, onClose, onSaved }) {
       )}
     >
       <div className="space-y-6">
-        {person && <LiveSoldier person={person} look={me.look} rank={me.rank} suit={me.month.suit} close tools={false} className="h-[320px]" />}
+        {person && <LiveSoldier person={person} look={me.look} rank={me.rank} suit={me.month.suit} close live3d tools={false} className="h-[320px]" />}
         <div className={person ? 'flex flex-wrap items-center gap-x-4 gap-y-3' : 'rounded-xl border border-dashed border-line-2 px-6 py-8 text-center'}>
           <div className={person ? 'min-w-0 flex-1 basis-56' : ''}>
             {!person && <p className="font-semibold">Add a photo of yourself</p>}

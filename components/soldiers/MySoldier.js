@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Camera, GraduationCap, Heart, Trash2 } from 'lucide-react';
 import { soldiersAPI } from '../../lib/api';
 import { LEARNED, LOOKS, PARTS, RANKS, RULES, SUITS, achievements } from '../../lib/soldiers';
 import { specOf, takePictures } from '../../lib/soldierKit';
-import { formatDay, formatMonth, plural } from '../../lib/people';
+import { errorText, formatDay, formatMonth, plural } from '../../lib/people';
 import { useRecords } from '../../hooks/useRecords';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
@@ -70,17 +70,23 @@ export default function MySoldier() {
   const [people, setPeople] = useState([]);
   const [tried, setTried] = useState(null);
   const confirm = useConfirm();
-  const renewed = useRef(false);
   const face = me?.own?.face;
   const key = JSON.stringify(face || null).length + String(me?.own?.shots?.head?.slice(-40));
   const person = useMemo(() => (face ? specOf(face) : null), [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // After a promotion the pictures that colleagues see are made again, in the new armour.
-  useEffect(() => {
-    if (!person || renewed.current || me.own.shots?.rank === me.rank) return;
-    renewed.current = true;
-    takePictures(person, me.rank).then((shots) => soldiersAPI.saveFace({ shots })).then(load).catch(() => {});
-  }, [person, me, load]);
+  // After a promotion colleagues still see the old armour. Drawing it again is heavy, so its owner starts it.
+  const [drawing, setDrawing] = useState(false);
+  const redraw = async () => {
+    setDrawing(true);
+    try {
+      await soldiersAPI.saveFace({ shots: await takePictures(person, me.rank) });
+      toast.success('Your pictures are up to date');
+      await load();
+    } catch (err) {
+      toast.error(errorText(err, 'The pictures could not be made. Please try again.'));
+    }
+    setDrawing(false);
+  };
 
   if (failed && !me) return <LoadError what="your soldier" onRetry={load} />;
   if (!me) return <PageLoading />;
@@ -120,6 +126,12 @@ export default function MySoldier() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-4">
           <LiveSoldier person={person} look={me.look} rank={me.rank} suit={suit} picture={me.own?.shots?.suits?.[suit]} />
+          {person && me.own.shots?.rank !== me.rank && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg bg-info-tint px-4 py-3 text-info">
+              <p className="min-w-0 flex-1 basis-56">You have a new rank. Your colleagues still see your old armour.</p>
+              <button type="button" disabled={drawing} onClick={redraw} className="btn-secondary">{drawing ? 'Drawing, please wait…' : 'Update my pictures'}</button>
+            </div>
+          )}
           {!me.look && !me.own && <p className="rounded-lg bg-info-tint px-4 py-3 text-info">This is only a shadow so far. Choose your look and it comes to life.</p>}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="text-[13px] text-ink-2">Try a suit</span>
