@@ -13,12 +13,17 @@ export function useRecords(fetcher) {
   const latest = useRef(fetcher);
   latest.current = fetcher;
 
-  const load = useCallback(async () => {
-    setFailed(false);
+  // With `quiet` a failure leaves the page as it is. Only the newest answer counts.
+  const turn = useRef(0);
+  const load = useCallback(async (quiet) => {
+    turn.current += 1;
+    const mine = turn.current;
+    if (quiet !== true) setFailed(false);
     try {
-      setData((await loadFrom('new', () => latest.current())).data.data);
+      const res = await loadFrom('new', () => latest.current());
+      if (mine === turn.current) setData(res.data.data);
     } catch {
-      setFailed(true);
+      if (quiet !== true && mine === turn.current) setFailed(true);
     }
   }, []);
   // What was here last time shows at once, until the answer of the server replaces it.
