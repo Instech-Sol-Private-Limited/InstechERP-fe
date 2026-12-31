@@ -110,7 +110,7 @@ export default function ClosePanel() {
                   {c.manual ? <input type="checkbox" id={`tick-${c.key}`} className="mt-1 h-4 w-4 shrink-0" checked={c.ok} disabled={busy || closed} onChange={(e) => run(() => closeAPI.tick(month, c.key, e.target.checked))} /> : <Mark check={c} />}
                   <div className="min-w-0">
                     {c.manual ? <label htmlFor={`tick-${c.key}`} className="font-medium">{c.label}</label> : <Link href={c.href} className="stretch font-medium">{c.label}</Link>}
-                    <p className="text-[13px] text-ink-3">{c.manual ? (c.ok ? [c.by, shortDate(c.at)].filter(Boolean).join(', ') : 'Tick it when you have checked') : c.detail}</p>
+                    <p className="text-[13px] text-ink-3">{c.manual ? (c.ok ? [c.by, shortDate(c.at)].filter(Boolean).join(', ') : 'Tick it when you have checked') : c.detail}{c.manual && c.href && <> <Link href={c.href} className="link">Open</Link></>}</p>
                   </div>
                   {!c.ok && !c.must && <span className="ml-auto shrink-0"><Badge tone="warn">Can wait</Badge></span>}
                 </li>

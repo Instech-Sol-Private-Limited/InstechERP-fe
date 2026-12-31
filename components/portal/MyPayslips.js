@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ChevronDown, Printer } from 'lucide-react';
 import { portalAPI } from '../../lib/api';
 import { formatMoney } from '../../lib/currency';
-import { formatMonth, shortDate } from '../../lib/people';
+import { formatMonth, shortDate, thisMonth } from '../../lib/people';
 import { EARNED, TAKEN, correctionLines } from '../../lib/payslip';
 import { useRecords } from '../../hooks/useRecords';
 import Payslip from '../hr/Payslip';
@@ -38,6 +38,14 @@ export default function MyPayslips({ onAsked }) {
       {printing && <Payslip salary={printing} company={data.company} onDone={() => setPrinting(null)} />}
       {asking && <SalaryQuestionForm month={asking} onClose={() => setAsking(null)} onDone={onAsked} />}
       {!!data.coming.length && <p className="rounded-lg bg-info-tint px-4 py-3 text-info">On your next salary: {data.coming.map((c) => `${money(c.amount, c)} ${c.side === 'add' ? 'added' : 'taken back'} for ${formatMonth(c.month)}`).join(', ')}.</p>}
+      {(data.loans || []).map((l) => (
+        <Card key={l._id} title={l.kind === 'loan' ? 'Your loan' : 'Your salary advance'} description={`Paid out ${shortDate(l.givenOn)}`}>
+          <dl className="space-y-1.5">
+            {[['You got', l.amount], ['Paid back', l.repaid], ['Still to pay back', l.left]].map(([label, n]) => <div key={label} className="flex justify-between gap-4 last:font-medium"><dt>{label}</dt><dd className="whitespace-nowrap">{formatMoney(n, 'PKR')}</dd></div>)}
+          </dl>
+          <p className="mt-3 text-[13px] text-ink-3">{formatMoney(Math.min(l.instalment, l.left), 'PKR')} comes off your salary each month{l.startMonth > thisMonth() ? `, from ${formatMonth(l.startMonth)}` : ''}.</p>
+        </Card>
+      ))}
       <Card flush>
         {data.payslips.length ? (
           <ul className="divide-y divide-line">

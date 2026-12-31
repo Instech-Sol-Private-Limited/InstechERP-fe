@@ -17,6 +17,8 @@ import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHead
 import { accountFields } from './money';
 
 const base = '/accounts?tab=bank';
+// These change on the page they belong to.
+const ELSEWHERE = { loan: '/accounts?tab=loans&view=company', owner: '/accounts?tab=balance&view=owner' };
 
 function AccountForm({ account, onClose, onSave }) {
   return (
@@ -121,6 +123,7 @@ function Unlinked({ rows, accounts, busy, run }) {
 }
 
 function AccountView({ id, onChanged }) {
+  const router = useRouter();
   const confirm = useConfirm();
   const [month, setMonth] = useState(thisMonth());
   const [data, setData] = useState(null);
@@ -204,7 +207,7 @@ function AccountView({ id, onChanged }) {
               { label: 'Date', cell: (r) => <span className="whitespace-nowrap">{shortDate(r.day)}</span> },
               { label: 'Amount', right: true, cell: (r) => <span className={`whitespace-nowrap font-medium ${r.amount > 0 ? 'text-brand' : 'text-ink'}`}>{r.amount > 0 ? '+' : ''}{show(r.amount)}{r.estimated && <span className="block text-[13px] font-normal text-ink-3">at the rate in Settings</span>}</span> },
             ]}
-            actions={(r) => (r.kind === 'transfer' ? <IconButton icon={Trash2} label="Delete transfer" onClick={() => removeTransfer(r)} /> : <button type="button" onClick={() => unlink(r)} className="btn-quiet btn-sm">Take off</button>)}
+            actions={(r) => (ELSEWHERE[r.kind] ? <button type="button" onClick={() => router.push(ELSEWHERE[r.kind])} className="btn-quiet btn-sm">Open</button> : r.kind === 'transfer' ? <IconButton icon={Trash2} label="Delete transfer" onClick={() => removeTransfer(r)} /> : <button type="button" onClick={() => unlink(r)} className="btn-quiet btn-sm">Take off</button>)}
             empty={<Empty title={`Nothing in ${formatMonth(month)}`} />}
           />
         </Card>

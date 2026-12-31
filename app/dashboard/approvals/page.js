@@ -17,7 +17,7 @@ const KINDS = [['', 'All'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['
 
 const DEPARTMENTS = [
   ['hr', 'People and HR', 'New positions, job offers, policies and logins'],
-  ['accounts', 'Accounts', 'Bills, advances, final settlements and month-ends'],
+  ['accounts', 'Accounts', 'Bills, loans, final settlements and month-ends'],
   ['projects', 'Projects', 'Scope changes that need your approval and a price'],
   ['development', 'Development', 'Releases that are ready to go live'],
 ];
