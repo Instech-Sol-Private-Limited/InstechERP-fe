@@ -17,7 +17,7 @@ import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHead
 
 const CATEGORIES = ['software', 'office', 'salary', 'marketing', 'internet', 'equipment', 'tax', 'travel', 'utilities', 'rent', 'maintenance', 'other'];
 // Made by, or approved through, the Accounts department, which is also where they change.
-const ORIGIN = { staff_loan: 'Advance or loan', settlement: 'Final settlement', tax_deposit: 'Tax deposit' };
+const ORIGIN = { staff_loan: 'Advance or loan', settlement: 'Final settlement', tax_deposit: 'Tax deposit', company_loan: 'Company loan' };
 const viaAccounts = (e) => !!e.origin || ['waiting', 'rejected', 'approved'].includes(e.approval?.status);
 const blank = () => ({ title: '', category: 'office', amount: '', currency: 'PKR', date: localToday(), paidBy: '', paymentMethod: 'Bank Transfer', vendor: '', status: 'paid', note: '' });
 
@@ -149,7 +149,7 @@ export default function ExpensesPanel({ description, onChanged, children }) {
               <SearchInput value={query} onChange={setQuery} placeholder="Search expenses" className="sm:w-56" />
               <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="input w-auto flex-1 sm:flex-none">
                 <option value="">All categories</option>
-                {categories.map((c) => <option key={c} value={c}>{sentence(c)}</option>)}
+                {[...categories, 'interest'].map((c) => <option key={c} value={c}>{sentence(c)}</option>)}
               </select>
               <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="input w-auto flex-1 sm:flex-none">
                 <option value="">Paid and pending</option>

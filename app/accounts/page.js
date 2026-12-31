@@ -1,6 +1,7 @@
 'use client';
 
 import { useTab } from '../../hooks/useTab';
+import BalancePanel from '../../components/accounts/BalancePanel';
 import BankPanel from '../../components/accounts/BankPanel';
 import BillsPanel from '../../components/accounts/BillsPanel';
 import ClosePanel from '../../components/accounts/ClosePanel';
@@ -24,6 +25,7 @@ const PANELS = {
   incentives: IncentivesPanel,
   bills: BillsPanel,
   bank: BankPanel,
+  balance: BalancePanel,
   loans: LoansPanel,
   settlements: SettlementsPanel,
   taxes: TaxesPanel,

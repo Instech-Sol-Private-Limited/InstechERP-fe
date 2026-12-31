@@ -14,7 +14,7 @@ import SalarySheets from '../../../components/SalarySheets';
 import { SERIES } from '../../../components/charts';
 import { BarList, Card, LoadError, PageHeader, PageLoading, Segmented, Stat, Stats } from '../../../components/ui';
 
-const EXPENSES = ['software', 'office', 'salary', 'marketing', 'internet', 'equipment', 'tax', 'travel', 'utilities', 'rent', 'maintenance', 'other'];
+const EXPENSES = ['software', 'office', 'salary', 'marketing', 'internet', 'equipment', 'tax', 'travel', 'utilities', 'rent', 'maintenance', 'interest', 'other'];
 
 // How the income was used: every part is drawn to the same scale as the income above it.
 function PeriodBars({ parts, money }) {
