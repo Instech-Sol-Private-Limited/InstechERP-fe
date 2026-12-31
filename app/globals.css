@@ -159,7 +159,7 @@
 /* Only while somebody writes. */
 .doc-edit { outline: none; caret-color: #15171B; }
 .doc-edit:focus-visible { outline: none; }
-.doc-edit ::selection { background: #BBDCCB; color: inherit; }
+.doc-edit ::selection { background: #BBDCCB; color: #15171B; }
 .doc-edit .doc-blank { background: #FBE7B8; border-radius: 3px; cursor: pointer; }
 .doc-edit.filling .doc-field, .doc-edit.filling .doc-field-block { background: #FBE7B8; color: #80500A; border-color: #D9A441; }
 .doc-edit .ProseMirror-selectednode { outline: 2px solid theme('colors.brand.bright'); outline-offset: 2px; }

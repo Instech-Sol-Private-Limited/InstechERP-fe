@@ -45,7 +45,7 @@ export default function ReportForm({ from, run, onClose }) {
         f.to === 'project_manager' && { name: 'person', label: 'Who', options: [['', 'All of them'], ...managers.map((m) => [m._id, m.name])] },
         { name: 'kind', label: 'What it is', wide: true, options: kindsFor(f.to) },
         { name: 'title', label: 'Title', required: true, wide: true, maxLength: 120 },
-        { name: 'text', label: 'Message', type: 'textarea', required: f.kind !== 'update', optional: f.kind === 'update', wide: true, maxLength: 4000, placeholder: PLACEHOLDERS[f.kind] },
+        { name: 'text', label: 'Message', type: 'textarea', required: f.kind !== 'update', optional: f.kind === 'update', wide: true, maxLength: 4000, placeholder: PLACEHOLDERS[f.kind], ai: {} },
         f.kind === 'update' && { name: 'figures', wide: true, render: (form, set) => <MyFigures on={form.figures} onChange={(figures) => set({ figures })} /> },
         projects.length > 0 && { name: 'project', label: 'Project', optional: true, wide: ['update', 'note'].includes(f.kind), options: [['', 'None in particular'], ...projects.map((p) => [p._id, p.name])] },
         !['update', 'note'].includes(f.kind) && { name: 'due', label: 'Answer needed by', type: 'date', optional: true, min: today, wide: !projects.length, hint: 'In two days if you leave it empty' },

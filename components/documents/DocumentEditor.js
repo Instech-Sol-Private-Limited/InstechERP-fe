@@ -14,6 +14,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { usePaper } from '../../hooks/usePaper';
 import { useConfirm } from '../Confirm';
 import { Badge, LoadError, PageLoading } from '../ui';
+import DocumentAi from './DocumentAi';
 import DocumentBar from './DocumentBar';
 import DocumentInfo from './DocumentInfo';
 import FileView, { NewFileForm } from './FileView';
@@ -267,6 +268,7 @@ export default function DocumentEditor({ id }) {
                 ) : <p className="flex items-center gap-2 rounded-lg bg-brand-tint p-4 font-medium text-brand"><Check size={16} strokeWidth={2} /> No blanks left</p>}
               </div>
             )}
+            {editable && <DocumentAi editor={editor} ready={editor.current} id={id} pay={document_.pay} />}
             {info(
               <>
                 <PaperSelect value={letterhead} list={list} manages={managesPaper(user)} own={document_.hasOwn} disabled={!editable} onChange={(v) => { setLetterhead(v); change({ letterhead: v }); }} />

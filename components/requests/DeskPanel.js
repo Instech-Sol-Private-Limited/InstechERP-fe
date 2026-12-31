@@ -76,7 +76,7 @@ export default function DeskPanel({ desk }) {
             { name: 'dueDate', label: 'Needed by', type: 'date', min: localToday(), optional: true },
             desk === 'hr' && now.topic === 'document' && { name: 'wants', wide: true, render: (form, set) => <WantedField chosen={form.wants} onChange={(wants) => set({ wants })} /> },
             { name: 'title', label: 'What do you need', ...(wanted(now) ? { optional: true } : { required: true }), wide: true, maxLength: 120, placeholder: wanted(now) ? `Please upload: ${wanted(now)}` : desk === 'hr' ? 'Your new home address' : 'Receipt for the July travel expense' },
-            { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000 },
+            { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000, ai: {} },
             { name: 'link', label: 'Link to a file', type: 'url', wide: true, optional: true, maxLength: 500, placeholder: 'https://' },
           ] }]}
         />
@@ -87,6 +87,7 @@ export default function DeskPanel({ desk }) {
           description={request.title}
           submitLabel={{ reply: 'Send', done: 'Finish', cancelled: 'Close request' }[what]}
           needed={what === 'reply'}
+          about={request}
           onClose={close}
           onSave={async (form) => {
             await (what === 'reply' ? requestsAPI.reply(desk, request._id, form) : requestsAPI.close(desk, request._id, { ...form, status: what }));

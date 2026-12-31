@@ -5,9 +5,11 @@ import toast from 'react-hot-toast';
 import { Paperclip, X } from 'lucide-react';
 import { documentsAPI, mailAPI, mailTemplatesAPI } from '../../lib/api';
 import { MAX_FILES, fileSize, readFile, signatureHtml } from '../../lib/mail';
+import { reportDraft, splitMail, textToHtml } from '../../lib/ai';
 import { errorText, plural } from '../../lib/people';
 import { canSeeSalaries } from '../../lib/roles';
 import { useAuth } from '../../contexts/AuthContext';
+import AiHelp from '../ai/AiHelp';
 import PeopleField from '../requests/PeopleField';
 import { useConfirm } from '../Confirm';
 import { useDialog } from '../useDialog';
@@ -110,6 +112,16 @@ export default function Compose({ draft, boxes, title = 'New email', about, reco
     setPicking(false);
     if (missing.length) toast(`Not in the ERP yet, so fill it in yourself: ${missing.join(', ')}`, { duration: 7000 });
   };
+  // The AI only changes what they wrote themselves, not the signature or the email below it.
+  const aiDraft = useRef(null);
+  const parts = () => splitMail(form.html, box?.signature);
+  const useDraft = (text, draft) => {
+    const before = { html: form.html, draft: aiDraft.current };
+    const put = (html) => { set({ html }); setVersion((v) => v + 1); };
+    put(textToHtml(text) + parts().rest);
+    aiDraft.current = draft;
+    return () => { put(before.html); aiDraft.current = before.draft; };
+  };
   const attach = async (list) => {
     const chosen = [...list];
     if (form.files.reduce((s, f) => s + f.size, 0) + chosen.reduce((s, f) => s + f.size, 0) > MAX_FILES) return toast.error('Attachments can be 20 MB together. Share a link instead');
@@ -140,6 +152,7 @@ export default function Compose({ draft, boxes, title = 'New email', about, reco
       const { saved, rejected } = (await mailAPI.send(box._id, { to, cc, bcc, subject, html, branded, files: files.map(({ name, data }) => ({ name, data })), inReplyTo, references, ...(box._id === draft.box && { folder, uid }) })).data.data;
       if (rejected.length) toast.error(`Sent, but the mail server refused ${rejected.join(', ')}`, { duration: 8000 });
       else toast.success(saved ? 'Sent' : 'Sent. A copy could not be put in the Sent folder');
+      reportDraft(aiDraft.current, parts().own);
       onSent();
       return onClose();
     } catch (err) {
@@ -181,6 +194,7 @@ export default function Compose({ draft, boxes, title = 'New email', about, reco
             {more && <PeopleInput label="Bcc" value={form.bcc} onChange={(bcc) => set({ bcc })} />}
             <input aria-label="Subject" placeholder="Subject" maxLength={300} value={form.subject} onChange={(e) => set({ subject: e.target.value })} className="h-11 w-full bg-transparent text-base font-medium placeholder:font-normal placeholder:text-ink-3 focus:outline-none" />
             <RichText label="Text of the email" autoFocus={isReply} value={form.html} version={version} onChange={(html) => set({ html })} className="min-h-[320px]" />
+            <AiHelp feature="email" text={() => parts().own} original={() => (isReply ? parts().original : '')} onUse={useDraft} className="mt-3" />
             {form.files.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-2">
                 {form.files.map((f, i) => (

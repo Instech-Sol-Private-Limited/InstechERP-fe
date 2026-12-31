@@ -135,7 +135,7 @@ export default function ReportsPanel() {
           onClose={() => setAnswering(null)}
           onSave={(f) => run(() => managementAPI.reply(answering.report._id, { ...f, decision: answering.decision || undefined }), 'Sent')}
           sections={[{ fields: [
-            { name: 'text', label: answering.decision === 'no' ? 'Why, and what should change' : 'Your message', type: 'textarea', required: true, wide: true, maxLength: 2000 },
+            { name: 'text', label: answering.decision === 'no' ? 'Why, and what should change' : 'Your message', type: 'textarea', required: true, wide: true, maxLength: 2000, ai: { original: `${answering.report.title}\n${answering.report.text || ''}` } },
             !answering.decision && answering.report.can.answer && answering.report.status === 'open' && { name: 'done', wide: true, render: (f, set) => <label className="flex items-center gap-2.5"><input type="checkbox" checked={f.done} onChange={(e) => set({ done: e.target.checked })} /> This finishes it</label> },
           ].filter(Boolean) }]}
         />

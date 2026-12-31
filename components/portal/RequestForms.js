@@ -80,7 +80,7 @@ export function AskForm({ onClose, onDone }) {
         { name: 'desk', label: 'Who', options: Object.entries(DESK_NAMES) },
         { name: 'topic', label: 'About', options: EMPLOYEE_TOPICS[form.desk] },
         { name: 'title', label: 'What do you need', required: true, wide: true, maxLength: 120 },
-        { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000 },
+        { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000, ai: form.desk === 'hr' ? {} : null },
         { name: 'files', wide: true, render: (f, set) => <FilePick compact multiple value={f.files} onChange={(files) => set({ files })} label="Add a file" /> },
       ] }]}
     />

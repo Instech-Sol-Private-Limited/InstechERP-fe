@@ -3,12 +3,16 @@
 import { createContext, useContext, useId, useRef, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { errorText } from '../lib/people';
+import AiHelp from './ai/AiHelp';
+import { reportDraft } from '../lib/ai';
 import { useConfirm } from './Confirm';
 import { useLeave } from './SidePanel';
 import { useDialog } from './useDialog';
 
 // What is wrong with a field, by name, shown right below it.
 const ErrorsContext = createContext({});
+// The drafts of the AI that were used in this form, by field.
+const DraftsContext = createContext(null);
 
 export function Field({ label, hint, optional, name, children, className = '' }) {
   const error = useContext(ErrorsContext)[name];
@@ -25,16 +29,18 @@ export function Field({ label, hint, optional, name, children, className = '' })
 }
 
 // A field is { name, label, type, options, wide, hint, optional, required, render(form, set), ...input props }.
+// A textarea with `ai` offers help with the text. `ai` can hold the `original` that is being answered.
 export function FieldGrid({ fields, form, set }) {
   const errors = useContext(ErrorsContext);
+  const drafts = useContext(DraftsContext);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {fields.filter(Boolean).map(({ name, label, type = 'text', options, wide, hint, optional, render, ...props }) => {
+      {fields.filter(Boolean).map(({ name, label, type = 'text', options, wide, hint, optional, render, ai, ...props }) => {
         const span = wide ? 'sm:col-span-2' : '';
         if (render) return <div key={name} className={`min-w-0 ${span}`}>{render(form, set)}</div>;
         const shared = { ...props, name, value: form[name] ?? '', onChange: (e) => set({ [name]: e.target.value }), className: `input ${errors[name] ? 'border-bad' : ''}`, 'aria-invalid': errors[name] ? true : undefined };
-        return (
-          <Field key={name} name={name} label={label} hint={hint} optional={optional} className={span}>
+        const field = (
+          <Field key={name} name={name} label={label} hint={hint} optional={optional} className={ai ? '' : span}>
             {options ? (
               <select {...shared}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
             ) : type === 'textarea' ? (
@@ -44,6 +50,15 @@ export function FieldGrid({ fields, form, set }) {
             )}
           </Field>
         );
+        if (!ai) return field;
+        const use = (text, draft) => {
+          const before = form[name];
+          const others = drafts?.current[name];
+          set({ [name]: text });
+          if (drafts) drafts.current[name] = draft;
+          return () => { set({ [name]: before }); if (drafts) drafts.current[name] = others; };
+        };
+        return <div key={name} className={`min-w-0 ${span}`}>{field}<AiHelp feature="request" text={form[name] || ''} original={ai.original} max={props.maxLength} onUse={use} /></div>;
       })}
     </div>
   );
@@ -67,6 +82,7 @@ export default function RecordForm({ title, description, initial, sections, deri
   const [failure, setFailure] = useState('');
   const [closing, leave] = useLeave(onClose);
   const last = useRef(null);
+  const drafts = useRef({});
   const confirm = useConfirm();
   const id = useId();
 
@@ -98,6 +114,7 @@ export default function RecordForm({ title, description, initial, sections, deri
     setSaving(true);
     try {
       if ((await onSave(form)) !== false) {
+        Object.entries(drafts.current).forEach(([name, draft]) => reportDraft(draft, form[name]));
         leave();
         return;
       }
@@ -125,7 +142,7 @@ export default function RecordForm({ title, description, initial, sections, deri
           <button type="button" aria-label="Close" onClick={close} className="btn-icon -mr-2 -mt-1"><X size={18} strokeWidth={1.5} /></button>
         </div>
         <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-          <ErrorsContext.Provider value={errors}>
+          <DraftsContext.Provider value={drafts}><ErrorsContext.Provider value={errors}>
             {groups.map((g, i) => (g.more ? (
               <details key={g.title} className="group rounded-lg border border-line">
                 <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 font-medium transition-colors hover:bg-canvas [&::-webkit-details-marker]:hidden">
@@ -140,7 +157,7 @@ export default function RecordForm({ title, description, initial, sections, deri
                 <FieldGrid fields={g.fields} form={form} set={set} />
               </fieldset>
             )))}
-          </ErrorsContext.Provider>
+          </ErrorsContext.Provider></DraftsContext.Provider>
         </div>
         <div className="border-t border-line px-5 py-4">
           {summary && <div className="mb-3">{summary(form)}</div>}
