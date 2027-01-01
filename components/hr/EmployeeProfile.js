@@ -105,17 +105,17 @@ export default function EmployeeProfile({ employee: e, salary, canManage, seesDo
           ]}
         />
         {salary && <Section title="Salary" lines={[['Each month', <span key="salary" className="font-semibold">{salary}</span>]]} />}
-        {(e.companyEmail || (welcome?.domain && active)) && (
+        {(e.companyEmail || (welcome?.companyDomain && active)) && (
           <section>
             <Section
               title="Company email"
-              empty="They have none from the ERP yet."
+              empty="Not added yet."
               lines={[
                 ['Address', e.companyEmail && <a href={`mailto:${e.companyEmail}`} className="link">{e.companyEmail}</a>],
                 ['Slack', slackText(e.slackInvite)],
               ]}
             />
-            {!e.companyEmail && <button type="button" onClick={onEmail} className="btn-secondary btn-sm mt-2">Create company email</button>}
+            {welcome?.companyDomain && active && (!e.companyEmail || e.companyEmailTyped) && <button type="button" onClick={onEmail} className="btn-secondary btn-sm mr-2 mt-2">{e.companyEmail ? 'Correct the address' : 'Add company email'}</button>}
             {e.companyEmail && active && welcome?.slackLink && e.slackInvite?.state !== 'waiting' && <button type="button" onClick={onInvite} className="btn-secondary btn-sm mt-2">{e.slackInvite ? 'Send the Slack invite again' : 'Send the Slack invite'}</button>}
           </section>
         )}
