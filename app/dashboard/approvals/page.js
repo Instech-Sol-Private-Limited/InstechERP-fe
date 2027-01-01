@@ -20,6 +20,7 @@ const DEPARTMENTS = [
   ['accounts', 'Accounts', 'Bills, loans, final settlements and month-ends'],
   ['projects', 'Projects', 'Scope changes that need your approval and a price'],
   ['development', 'Development', 'Releases that are ready to go live'],
+  ['data', 'Import and export', 'Lists that somebody wants to take out of the ERP or bring in'],
 ];
 
 // Things a department wants a last word on. They are answered on their own page, where the details are.

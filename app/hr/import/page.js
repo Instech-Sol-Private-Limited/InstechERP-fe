@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Copy, FileJson } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { designationsAPI, employeesAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMoney } from '../../../hooks/useMoney';
-import { canSeeSalaries, runsHr } from '../../../lib/roles';
+import { hasFullAccess } from '../../../lib/roles';
 import { EMPLOYMENT_TYPES } from '../../../lib/hr';
 import { ROLE_LABELS } from '../../../lib/nav';
 import { errorText, shortDate } from '../../../lib/people';
@@ -41,7 +42,7 @@ export default function ImportEmployeesPage() {
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState(null);
-  const allowed = runsHr(user) && canSeeSalaries(user);
+  const allowed = hasFullAccess(user);
 
   useEffect(() => {
     if (user && !allowed) router.replace('/dashboard');
@@ -133,7 +134,7 @@ export default function ImportEmployeesPage() {
           />
         </Card>
       )}
-      {!results && !rows.length && <Card><Empty title="Choose the employee file" action={pickFile}>It holds each person with their job, joining date, salary and bank details.</Empty></Card>}
+      {!results && !rows.length && <Card><Empty title="Choose the employee file" action={pickFile}>It holds each person with their job, joining date, salary and bank details. Do you have an Excel file? <Link href="/data?import=employees" className="link">Import it here</Link>.</Empty></Card>}
       {rows.length > 0 && (
         <div className="space-y-6">
           <Card flush title={file} description="Check the designation: it decides what each person can open. Those without a company email are added without a login, which you can give them later from their profile.">

@@ -6,7 +6,7 @@ import { payrollRunsAPI, reportsAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMoney } from '../../../hooks/useMoney';
 import { canSeeSalaries } from '../../../lib/roles';
-import { downloadCsv } from '../../../lib/csv';
+import { usePageExport } from '../../../hooks/usePageExport';
 import { formatMonth, plural, sentence, thisMonth } from '../../../lib/people';
 import { HEALTH, PLATFORMS, PROJECT_STATUSES, labelOf } from '../../../lib/projects';
 
@@ -73,8 +73,9 @@ export default function ReportsPage() {
   const profitLabel = showSalaries ? 'Profit' : 'Profit before salaries';
   const totals = data?.totals || {};
   const period = { weekly: 'This week', monthly: formatMonth(filters.month), annual: filters.year }[filters.periodType];
+  const exportPage = usePageExport();
   const download = () =>
-    downloadCsv(`instech-erp-report-${filters.periodType === 'monthly' ? filters.month : filters.periodType === 'annual' ? filters.year : 'week'}.csv`, [
+    exportPage('the report', `instech-erp-report-${filters.periodType === 'monthly' ? filters.month : filters.periodType === 'annual' ? filters.year : 'week'}.csv`, [
       ['Period', 'Income (PKR)', 'Expenses (PKR)', ...(showSalaries ? ['Payroll (PKR)'] : []), `${profitLabel} (PKR)`, 'Hours'],
       ...(data?.timeline || []).map((r) => [r.period, Math.round(r.incomePKR || 0), Math.round(r.expensesPKR || 0), ...(showSalaries ? [Math.round(r.payrollPKR || 0)] : []), Math.round(r.profitPKR || 0), r.hours || 0]),
     ]);
