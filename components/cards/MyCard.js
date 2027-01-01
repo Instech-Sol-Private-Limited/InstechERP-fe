@@ -2,13 +2,15 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { GraduationCap, Heart, Trash2 } from 'lucide-react';
+import { Camera, GraduationCap, Heart, Trash2 } from 'lucide-react';
 import { cardsAPI } from '../../lib/api';
-import { LEARNED, PARTS, RULES, TIERS, achievements, nextCard } from '../../lib/cards';
+import { LEARNED, PARTS, RULES, STAGES, achievements, growth, stageOf } from '../../lib/cards';
 import { formatDay, formatMonth, plural } from '../../lib/people';
 import { useRecords } from '../../hooks/useRecords';
+import { useAddParam } from '../../hooks/useTab';
 import RecordForm from '../RecordForm';
 import { Badge, Card, IconButton, LoadError, PageLoading } from '../ui';
+import FaceDialog from './FaceDialog';
 import MemberCard from './MemberCard';
 import { Bar, Parts } from './Points';
 import Thanks from './Thanks';
@@ -32,9 +34,12 @@ export default function MyCard() {
   const [dialog, setDialog] = useState('');
   const [people, setPeople] = useState([]);
   const [all, setAll] = useState({});
+  useAddParam(() => setDialog('face')); // from the button on the home page
   if (failed && !me) return <LoadError what="your card" onRetry={load} />;
   if (!me) return <PageLoading />;
   const { month, quest, team } = me;
+  const stage = stageOf(me.level);
+  const { into, missing, next } = growth(me);
   const thank = async () => {
     const list = (await cardsAPI.team()).data.data.people;
     setPeople(list.filter((p) => !p.me && !me.thanked.includes(p._id)));
@@ -46,6 +51,7 @@ export default function MyCard() {
   const some = (key, list) => (all[key] ? list : list.slice(0, FEW));
   return (
     <div className="space-y-6">
+      {dialog === 'face' && <FaceDialog me={me} onClose={() => setDialog('')} onSaved={load} />}
       {dialog === 'thanks' && <Thanks people={people} onClose={() => setDialog('')} onSent={load} />}
       {dialog === 'learned' && (
         <RecordForm
@@ -65,13 +71,20 @@ export default function MyCard() {
           ] }]}
         />
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
-        <div className="mx-auto w-full max-w-[400px]"><MemberCard name={me.name} job={me.job} level={me.level} tier={month.card} /></div>
-        <section className="card flex flex-col justify-between gap-6 p-5 sm:p-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+        <div className="mx-auto w-full max-w-[340px]"><MemberCard person={me} /></div>
+        <section className="card flex flex-col justify-center gap-8 p-5 sm:p-7">
           <div>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-              <p><b className="text-[28px] font-semibold leading-9 tracking-[-.02em]">{month.total}</b> <span className="ml-1 text-ink-3">of 100 points in {formatMonth(me.today.slice(0, 7)).split(' ')[0]}</span></p>
-              <p className="font-medium text-brand">{nextCard({ ...month, cut: me.cut })}</p>
+              <h2 className="text-[28px] font-semibold leading-9 tracking-[-.02em]">{STAGES[stage][0]}, level {me.level}</h2>
+              <p className="text-ink-2">{plural(missing, 'point')} to level {me.level + 1}</p>
+            </div>
+            <Bar value={into} most={100} />
+            <p className="mt-2.5 text-[13px] text-ink-3">{next ? `At level ${next.level} your card becomes ${/^[AEIOU]/.test(next.name) ? 'an' : 'a'} ${next.name}.` : 'Your card has reached its highest stage.'}</p>
+          </div>
+          <div>
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <p><b className="text-[20px] font-semibold leading-7">{month.total}</b> <span className="ml-1 text-ink-3">of 100 points in {formatMonth(me.today.slice(0, 7)).split(' ')[0]}</span></p>
             </div>
             <Bar value={month.total} most={100} />
           </div>
@@ -80,9 +93,21 @@ export default function MyCard() {
         </section>
       </div>
       <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setDialog('face')} className={me.art ? 'btn-secondary' : 'btn-primary'}><Camera size={17} strokeWidth={1.75} /> {me.art ? 'Change my face' : 'Add my face'}</button>
         <button type="button" onClick={() => setDialog('learned')} className="btn-secondary"><GraduationCap size={17} strokeWidth={1.75} /> I learned something</button>
         <button type="button" disabled={!me.thanksLeft} onClick={() => thank().catch(() => toast.error('Could not load your colleagues. Please try again.'))} className="btn-secondary"><Heart size={17} strokeWidth={1.75} /> {me.thanksLeft ? `Thank a colleague (${me.thanksLeft} left)` : 'No thanks left this week'}</button>
       </div>
+      <Card title="How your card grows" description="It changes with your level and never goes back">
+        <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-4 lg:grid-cols-7">
+          {STAGES.map(([name, level], i) => (
+            <li key={name} className="text-center">
+              <MemberCard person={me} stage={i} plain />
+              <p className="mt-1 font-semibold">{name}</p>
+              <p className={`text-[13px] ${i === stage ? 'font-semibold text-brand' : 'text-ink-3'}`}>{i === stage ? 'You are here' : `Level ${level}`}</p>
+            </li>
+          ))}
+        </ul>
+      </Card>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <Card title="Goals of this week">
@@ -136,8 +161,9 @@ export default function MyCard() {
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
             {[...me.past].reverse().map((m) => (
               <li key={m.month}>
-                <div className={`flex aspect-[1.586] flex-col justify-between rounded-xl p-3 shadow-lift ${TIERS[m.suit].card}`}><span className="text-[13px] font-semibold">{TIERS[m.suit].name}</span><span className="text-[13px] opacity-75">{plural(m.total, 'point')}</span></div>
-                <p className="mt-2 text-[13px] font-medium">{formatMonth(m.month)}</p>
+                <p className="text-[13px] text-ink-3">{formatMonth(m.month)}</p>
+                <p className="mb-2"><b className="text-[17px] font-semibold">{m.total}</b> <span className="ml-0.5 text-[13px] text-ink-3">{m.total === 1 ? 'point' : 'points'}</span></p>
+                <Bar value={m.total} most={100} />
               </li>
             ))}
           </ul>

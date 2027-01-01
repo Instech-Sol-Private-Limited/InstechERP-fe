@@ -1,25 +1,28 @@
 'use client';
 
 import Link from 'next/link';
+import { Camera } from 'lucide-react';
 import { cardsAPI } from '../../lib/api';
-import { nextCard } from '../../lib/cards';
+import { STAGES, growth, stageOf } from '../../lib/cards';
 import { quickActions } from '../../lib/actions';
-import { formatDay, localToday } from '../../lib/people';
+import { formatDay, localToday, plural } from '../../lib/people';
 import { useRecords } from '../../hooks/useRecords';
 import MemberCard from './MemberCard';
 import { Bar } from './Points';
 
 function Me() {
   const { data: me } = useRecords(cardsAPI.today);
-  if (!me) return <div className="min-h-[58px] flex-1 basis-72 sm:min-h-[146px]" />;
+  if (!me) return <div className="min-h-[141px] flex-1 basis-72 sm:min-h-[230px]" />;
+  const { missing, next } = growth(me);
   return (
-    <div className="flex min-w-0 flex-1 basis-72 items-center gap-6">
-      <Link href="/cards?tab=me" aria-label="My card" className="w-[240px] shrink-0 rounded-2xl transition-transform duration-200 hover:-translate-y-0.5 max-sm:hidden"><MemberCard name={me.name} job={me.job} tier={me.card} /></Link>
+    <div className="flex min-w-0 flex-1 basis-72 items-center gap-4 sm:gap-7">
+      <Link href="/cards?tab=me" aria-label="My card" className="-my-2 w-[112px] shrink-0 rounded-2xl transition-transform duration-200 hover:-translate-y-1 sm:w-[176px]"><MemberCard person={me} /></Link>
       <div className="min-w-0 max-w-sm flex-1">
         <p className="text-[13px] text-ink-3">{formatDay(localToday())}</p>
         <p className="mb-2.5 mt-0.5"><Link href="/cards?tab=me" className="underline-offset-4 hover:underline"><b className="text-[20px] font-semibold leading-7">{me.total}</b> <span className="ml-1 text-ink-2">points this month</span></Link></p>
         <Bar value={me.total} most={100} />
-        <p className="mt-2 text-[13px] text-ink-3">{nextCard(me)}</p>
+        <p className="mt-2 text-[13px] text-ink-3">{STAGES[stageOf(me.level)][0]}, {plural(missing, 'point')} to level {me.level + 1}{next && me.level + 1 < next.level ? `. Your card changes at level ${next.level}.` : next ? ', and a new card.' : ''}</p>
+        {!me.art && <Link href="/cards?tab=me&add=1" className="btn-secondary btn-sm mt-3"><Camera size={15} strokeWidth={1.75} /> Add your face</Link>}
       </div>
     </div>
   );

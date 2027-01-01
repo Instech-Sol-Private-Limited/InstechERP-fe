@@ -1,0 +1,4 @@
+- Ready faces (`heads.json`): "Lorelei" by Lisa Wischofsky, CC0 1.0, put together with DiceBear (MIT). Colours, shading, headscarf and beard are changed.
+- Bodies, clothes, landscapes, frames, emblems and the faces drawn from photos: made for this ERP, in the files of this folder.
+- The name on the cards: Gloock, SIL Open Font License 1.1 (`app/fonts/gloock-OFL.txt`).
+- Reading photos: MediaPipe, Apache License 2.0 (`public/card-kit`).
