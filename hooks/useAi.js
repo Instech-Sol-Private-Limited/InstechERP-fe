@@ -20,5 +20,6 @@ export function useAi() {
     last.answer.then((a) => here && setAi(a));
     return () => { here = false; };
   }, [id]);
-  return ai;
+  // Nobody signed in, so the last answer no longer counts.
+  return id ? ai : null;
 }

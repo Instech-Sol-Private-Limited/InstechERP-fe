@@ -16,12 +16,12 @@ import { pinnedPages, togglePin } from '../lib/pins';
 import { rememberPage } from '../lib/recent';
 import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
 import { useAi } from '../hooks/useAi';
-import { useAvatars } from '../hooks/useAvatars';
+import { useCards } from '../hooks/useCards';
 import { openAskAi } from '../lib/ai';
 import AskAi from './ai/AskAi';
 import CommandSearch from './CommandSearch';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
-import HomeAvatar from './avatars/HomeAvatar';
+import HomeCard from './cards/HomeCard';
 import NewMenu from './NewMenu';
 import NotificationBell from './NotificationBell';
 import ProfileMenu from './ProfileMenu';
@@ -110,7 +110,7 @@ function Side({ groups, group, activeHref, waiting, home, pins }) {
   const count = (n) => <Waiting count={n} className="ml-auto bg-brand-light text-brand-dark" />;
   return (
     <nav ref={nav} aria-label="All pages" className="side sticky top-0 hidden h-screen flex-col gap-0.5 overflow-y-auto bg-brand-dark px-3 pb-6 text-white [scrollbar-width:none] lg:flex">
-      <Link href={home} aria-label="Instech ERP, home" className="mb-2 flex h-16 shrink-0 items-center rounded-lg px-2"><Brand /></Link>
+      <Link href={home} aria-label="Instech ERP, home" className="mb-2 flex h-16 shrink-0 items-center rounded-lg px-2"><Brand dark /></Link>
       {pinned.length > 0 && (
         <div className="mb-2 flex flex-col gap-0.5 border-b border-white/10 pb-2">
           {pinned.map((i) => <Link key={i.href} href={i.href} className={sideRow(false)}><Star size={16} strokeWidth={1.75} className="mx-px shrink-0 text-brand-light" /><span className="truncate">{i.label}</span>{count(waiting[i.href])}</Link>)}
@@ -254,13 +254,13 @@ function Shell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [pins, setPins] = useState([]);
-  const avatars = useAvatars(!!user && !user.mustChangePassword);
-  const groups = useMemo(() => navFor(user, avatars), [user, avatars]);
+  const cards = useCards(!!user && !user.mustChangePassword);
+  const groups = useMemo(() => navFor(user, cards), [user, cards]);
   const activeHref = useActiveHref(groups);
   const ai = useAi();
   const allowed = !!user && canOpen(user, pathname);
   const others = useWaiting(user, pathname);
-  const waiting = useMemo(() => ({ ...others, '/avatars?tab=confirm': avatars.waiting }), [others, avatars.waiting]);
+  const waiting = useMemo(() => ({ ...others, '/cards?tab=confirm': cards.waiting }), [others, cards.waiting]);
   const group = groups.find((g) => g.items.some((i) => i.href === activeHref));
   const item = group?.items.find((i) => i.href === activeHref);
   const home = group?.title === 'Home' && group.items[0] === item;
@@ -304,7 +304,7 @@ function Shell({ children }) {
       <a href="#content" className="btn-primary fixed left-4 top-4 z-[80] -translate-y-20 focus:translate-y-0">Skip to content</a>
       {user ? <Side groups={groups} group={group} activeHref={activeHref} waiting={waiting} home={homeFor(user)} pins={pins} /> : <div className="hidden min-h-screen bg-brand-dark lg:block" />}
       {menuOpen && user && <MobileMenu user={user} groups={groups} activeHref={activeHref} waiting={waiting} onSignOut={signOut} onClose={() => setMenuOpen(false)} />}
-      {searchOpen && <CommandSearch user={user} groups={groups} onClose={() => setSearchOpen(false)} />}
+      {searchOpen && user && <CommandSearch user={user} groups={groups} onClose={() => setSearchOpen(false)} />}
 
       <div className="min-w-0">
         <header className="sticky top-0 z-30 border-b border-line bg-surface">
@@ -333,12 +333,12 @@ function Shell({ children }) {
         {group?.items.length > 1 && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
         <main id="content" className="mx-auto max-w-[1440px] px-5 pb-28 pt-6 md:px-8 lg:pb-16">
           <ShellProvider value>
-            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeAvatar user={user} avatars={avatars.on} />}{children}</div></WaitingProvider> : !loading && !user ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeCard user={user} cards={cards.on} />}{children}</div></WaitingProvider> : !loading && !user && localStorage.getItem('token') ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
           </ShellProvider>
         </main>
       </div>
       {user && <BottomNav user={user} groups={groups} group={group} waiting={waiting} onMenu={() => setMenuOpen(true)} />}
-      {ai?.ask && <AskAi key={user._id} groups={groups} href={activeHref} title={item?.label || ''} why={ai.why} />}
+      {user && ai?.ask && <AskAi key={user._id} groups={groups} href={activeHref} title={item?.label || ''} why={ai.why} />}
     </div>
     </PicturesProvider>
   );

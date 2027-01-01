@@ -25,6 +25,7 @@ module.exports = {
       borderRadius: { md: '6px', lg: '9px', xl: '14px' },
       boxShadow: {
         card: '0 1px 2px rgba(11,26,20,.05)',
+        lift: '0 1px 2px rgba(11,26,20,.06), 0 10px 24px -14px rgba(11,26,20,.28)',
         float: '0 0 0 1px rgba(11,26,20,.06), 0 16px 40px rgba(11,26,20,.16)',
       },
       transitionTimingFunction: { out: 'cubic-bezier(.2,.7,.2,1)' },

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { formatMoney } from '../../lib/currency';
 import { formatMonth, shortDate } from '../../lib/people';
 import { EARNED, TAKEN, correctionLines } from '../../lib/payslip';
+import { Mark } from '../Brand';
 import Printable, { printAs } from '../Printable';
 
 // Opens the print window for one salary, then closes itself.
@@ -27,7 +28,7 @@ export default function Payslip({ salary: p, company = {}, onDone }) {
     <Printable>
       <article className="text-sm text-ink">
         <header className="flex items-start justify-between gap-6">
-          <div><p className="text-base font-medium">{company.name}</p><p className="whitespace-pre-line text-ink-2">{company.address}</p></div>
+          <div><Mark className="mb-4 h-9 w-auto" /><p className="text-base font-medium">{company.name}</p><p className="whitespace-pre-line text-ink-2">{company.address}</p></div>
           <div className="text-right"><h1 className="text-2xl">Payslip</h1><p>{formatMonth(p.month)}</p></div>
         </header>
         <dl className="mt-8 grid grid-cols-2 gap-x-12 gap-y-1.5">

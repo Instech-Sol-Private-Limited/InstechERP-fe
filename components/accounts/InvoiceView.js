@@ -12,6 +12,7 @@ import { formatMoney } from '../../lib/currency';
 import { localToday, shortDate } from '../../lib/people';
 import { useConfirm } from '../Confirm';
 import Printable, { printAs } from '../Printable';
+import { Mark } from '../Brand';
 import RecordForm from '../RecordForm';
 import { Card, PageHeader, StatusBadge } from '../ui';
 import { accountFields, useAccounts } from './money';
@@ -23,6 +24,7 @@ function Paper({ invoice: i, company = {} }) {
     <article className="text-sm text-ink">
       <header className="flex flex-wrap items-start justify-between gap-6">
         <div className="min-w-0">
+          <Mark className="mb-4 h-9 w-auto" />
           <p className="text-base font-medium">{company.name || 'Your company'}</p>
           <p className="whitespace-pre-line break-words text-ink-2">{[company.address, company.email, company.phone, company.taxNumber && `Tax number: ${company.taxNumber}`].filter(Boolean).join('\n')}</p>
         </div>
