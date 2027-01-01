@@ -9,6 +9,8 @@ import { RECOMMENDATIONS, SCORES, SOURCES, STAGES, nameIn } from '../../../lib/h
 import { formatDay, formatMoment, plural, sentence, shortDate, statusLabel } from '../../../lib/people';
 import { canSeeSalaries, hasFullAccess, runsHr } from '../../../lib/roles';
 import { useConfirm } from '../../Confirm';
+import RecordForm from '../../RecordForm';
+import { addressIn, companyEmailField, useCompanyEmail } from '../CompanyEmail';
 import { useSignInDetails } from '../SignInDetails';
 import { Badge, Card, Empty, PageHeader, StatusBadge } from '../../ui';
 import { CandidateForm, InterviewForm, OfferForm, ScorecardForm } from './forms';
@@ -46,6 +48,8 @@ function Offer({ candidate: c, user, busy, run, onPrepare }) {
   const confirm = useConfirm();
   const router = useRouter();
   const [signInDetails, showLogin] = useSignInDetails();
+  const welcome = useCompanyEmail(user);
+  const [hiring, setHiring] = useState(false);
   const o = c.offer;
   const isHr = runsHr(user);
   const status = o.status;
@@ -58,12 +62,16 @@ function Offer({ candidate: c, user, busy, run, onPrepare }) {
     const reason = await confirm({ title: `${c.name} said no?`, body: 'They leave the list for this position.', action: 'Save', danger: false, input: { label: 'Why, if they told you' } });
     if (reason !== null) set('declined', 'Saved', { reason });
   };
+  const about = `This adds them to Employees with the salary from the offer, and starts their onboarding for ${formatDay(o.joiningDate)}. Their login is made too.`;
+  const hireNow = async (createEmail) => {
+    let made;
+    const done = await run(async () => { made = (await recruitmentAPI.hire(c._id, { createEmail })).data.data; }, `${c.name} is hired`);
+    if (done) showLogin(c.name, made.login, () => router.push('/hr?tab=onboarding'), made.companyEmail);
+    return done;
+  };
   const hire = async () => {
-    const ok = await confirm({ title: `Hire ${c.name}?`, body: `This adds them to Employees with the salary from the offer, and starts their onboarding for ${formatDay(o.joiningDate)}. Their login is made too.`, action: 'Hire', danger: false });
-    if (!ok) return;
-    let login;
-    const done = await run(async () => { login = (await recruitmentAPI.hire(c._id)).data.data.login; }, `${c.name} is hired`);
-    if (done) showLogin(c.name, login, () => router.push('/hr?tab=onboarding'));
+    if (welcome.domain) setHiring(true);
+    else if (await confirm({ title: `Hire ${c.name}?`, body: about, action: 'Hire', danger: false })) hireNow();
   };
   if (!isHr) return null;
   const buttons = {
@@ -75,6 +83,7 @@ function Offer({ candidate: c, user, busy, run, onPrepare }) {
   return (
     <>
     {signInDetails}
+    {hiring && <RecordForm title={`Hire ${c.name}?`} description={about} submitLabel="Hire" initial={{ makeEmail: true }} onClose={() => setHiring(false)} onSave={(form) => hireNow(addressIn(form, c.name))} sections={[{ fields: [companyEmailField({ setup: welcome, name: () => c.name })] }]} />}
     <Card title="Job offer" description={status === 'none' ? undefined : nameIn(OFFER_STEPS, status)} action={<>{c.stage !== 'hired' && status !== 'accepted' && status !== 'declined' && status !== 'none' && <button type="button" onClick={onPrepare} className="btn-quiet btn-sm">Change</button>}{buttons}</>}>
       {status === 'none' && o.comment && <p className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-warn">Changes requested: {o.comment}</p>}
       {o.salary ? (

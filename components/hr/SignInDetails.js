@@ -15,10 +15,14 @@ const TEXT = {
   failed: () => ['No login yet', 'The login could not be made. Open their profile under Employees and choose Sign-in access to try again.'],
 };
 
-function Dialog({ name, login: l, onClose }) {
+const SLACK = { sending: ' The Slack invite is on its way to it.', old_link: ' The Slack invite waits, because the invite link has run out. Add a new one under Onboarding, Email and Slack.' };
+const emailText = (e) => (e.state === 'created' ? `Company email ${e.address} is ready. They read it in the ERP under Email.${SLACK[e.slack] || ''}` : `The company email was not created. ${e.reason} You can try again from their profile under Employees.`);
+
+// `email` is what happened with their company email, when one was asked for.
+function Dialog({ name, login: l, email, onClose }) {
   const ref = useDialog(onClose);
-  const ready = l.state === 'ready';
-  const [title, body] = ready ? [`Sign-in details for ${name}`, 'Give these to them yourself; the ERP sends no email. The password is only shown now, and they choose their own when they sign in.'] : TEXT[l.state](l);
+  const ready = l?.state === 'ready';
+  const [title, body] = ready ? [`Sign-in details for ${name}`, 'Give these to them yourself; the ERP does not email them. The password is only shown now, and they choose their own when they sign in.'] : TEXT[l?.state]?.(l) || [email.state === 'created' ? 'Company email created' : 'No company email yet', ''];
   const address = `${window.location.origin}/login`;
   const rows = ready && [['Address', address], ['Email', l.email], ['One-time password', l.password], ['Works until', shortDate(l.expiresAt)], ['Role', ROLE_LABELS[l.role]]];
   const copy = async () => {
@@ -33,7 +37,8 @@ function Dialog({ name, login: l, onClose }) {
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-4 animate-fade sm:items-center">
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="w-full max-w-md rounded-xl bg-surface p-5 shadow-float animate-rise focus:outline-none">
         <h2 className="text-base">{title}</h2>
-        <p className="mt-1 text-ink-2">{!ready && <>{name}: </>}{body}</p>
+        {body && <p className="mt-1 text-ink-2">{!ready && <>{name}: </>}{body}</p>}
+        {email && <p className={`mt-3 break-words rounded-lg px-3 py-2.5 ${email.state === 'created' ? 'bg-canvas' : 'bg-warn-tint text-warn'}`}>{emailText(email)}</p>}
         {rows && (
           <dl className="mt-4 divide-y divide-line rounded-lg border border-line">
             {rows.map(([label, value]) => <div key={label} className="flex gap-3 px-4 py-2"><dt className="w-36 shrink-0 text-ink-3">{label}</dt><dd className={`min-w-0 flex-1 break-all ${label === 'One-time password' ? 'font-mono font-medium' : 'font-medium'}`}>{value}</dd></div>)}
@@ -49,18 +54,18 @@ function Dialog({ name, login: l, onClose }) {
 }
 
 // const [signInDetails, showLogin] = useSignInDetails();
-// showLogin(name, login, then) takes the `login` part of an answer from the server. `then` runs once it is closed.
+// showLogin(name, login, then, email) takes the `login` and `companyEmail` parts of an answer from the server. `then` runs once it is closed.
 export function useSignInDetails() {
   const [shown, setShown] = useState(null);
-  const show = useCallback((name, login, then) => {
+  const show = useCallback((name, login, then, email) => {
     if (login?.state === 'changed' && login.role) toast.success(`${name} now signs in as ${ROLE_LABELS[login.role]}`);
     // Opens after the form it follows has closed, so the page gets its focus and scrolling back.
-    if (login?.state === 'ready' || TEXT[login?.state]) setTimeout(() => setShown({ name, login, then }));
+    if (login?.state === 'ready' || TEXT[login?.state] || email) setTimeout(() => setShown({ name, login, then, email }));
     else then?.();
   }, []);
   const close = () => {
     setShown(null);
     shown.then?.();
   };
-  return [shown && <Dialog name={shown.name} login={shown.login} onClose={close} />, show];
+  return [shown && <Dialog name={shown.name} login={shown.login} email={shown.email} onClose={close} />, show];
 }

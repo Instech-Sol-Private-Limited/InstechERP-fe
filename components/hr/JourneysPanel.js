@@ -17,6 +17,7 @@ import RecordForm from '../RecordForm';
 import { useSignInDetails } from './SignInDetails';
 import { Badge, Blocks, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, PageLoading, Person, Tabs } from '../ui';
 import { DueBadge } from './MySteps';
+import WelcomePanel from './WelcomePanel';
 import OpenWork from './OpenWork';
 import { SettlementBadge } from '../accounts/SettlementsPanel';
 
@@ -356,7 +357,7 @@ export default function JourneysPanel({ kind }) {
 
   const active = data.filter((j) => j.status === 'active');
   const closed = data.filter((j) => j.status !== 'active');
-  const views = [['active', 'In progress', active.length], ['closed', 'Finished', closed.length], ...(kind === 'onboarding' ? [['probation', 'Probation']] : []), ['steps', 'Standard steps']];
+  const views = [['active', 'In progress', active.length], ['closed', 'Finished', closed.length], ...(kind === 'onboarding' ? [['probation', 'Probation'], ['welcome', 'Email and Slack']] : []), ['steps', 'Standard steps']];
   const view = views.some(([id]) => id === params.get('view')) ? params.get('view') : 'active';
   const start = async ({ employee, date, reason, noticeDate, details }) => {
     const res = await journeysAPI.create({ kind, employee, date, ...(kind === 'offboarding' && { reason, noticeDate, details }) });
@@ -372,7 +373,7 @@ export default function JourneysPanel({ kind }) {
       {starting && <StartForm kind={kind} journeys={data} onClose={() => setStarting(false)} onSave={start} />}
       <PageHeader title={TEXT[kind].title} description={TEXT[kind].about} actions={add} />
       <Tabs className="mb-6" label={TEXT[kind].title} value={view} onChange={(id) => router.push(`${base}&view=${id}`, { scroll: false })} items={views} />
-      {view === 'probation' ? <Probation /> : view === 'steps' ? <StandardSteps kind={kind} /> : (
+      {view === 'probation' ? <Probation /> : view === 'welcome' ? <WelcomePanel /> : view === 'steps' ? <StandardSteps kind={kind} /> : (
         <Card flush>
           <DataTable
             label={TEXT[kind].title}

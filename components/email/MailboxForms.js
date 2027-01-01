@@ -51,7 +51,7 @@ export function MailboxForm({ box, providers, people, user, onClose, onSaved }) 
         {
           fields: [
             isNew && { name: 'address', label: 'Email address', type: 'email', required: true, wide: true, maxLength: 120, autoComplete: 'off', placeholder: 'name@yourcompany.com' },
-            password(isNew ? 'Password of this mailbox' : 'New password', isNew ? 'The one you use in Hostinger webmail, not your ERP password' : 'Only when it was changed in Hostinger', isNew),
+            box.madeHere ? password('Choose a new password', 'For Hostinger webmail or your phone; the ERP does not need it. 8 to 50 characters with a capital, a small letter, a number and a sign', false) : password(isNew ? 'Password of this mailbox' : 'New password', isNew ? 'The one you use in Hostinger webmail, not your ERP password' : 'Only when it was changed in Hostinger', isNew),
             isNew && provider(providers),
             { name: 'name', label: box.shared ? 'Name people see, such as Instech HR' : 'Name people see', required: true, wide: true, maxLength: 80 },
             signature,
@@ -81,7 +81,7 @@ export function PasswordAgain({ box, onSaved }) {
   };
   return (
     <form onSubmit={save} className="mx-auto max-w-sm space-y-4 px-5 py-10">
-      <div><h2 className="text-base">{box.address} needs its password again</h2><p className="mt-1 text-ink-2">The mail server no longer accepts the saved one. It was probably changed in Hostinger.{box.shared && ' For a shared mailbox, ask the Operations Manager or the Super Admin.'}</p></div>
+      <div><h2 className="text-base">{box.address} needs its password again</h2><p className="mt-1 text-ink-2">The mail server no longer accepts the saved one. It was probably changed in Hostinger.{box.madeHere && ' Choose a new one here.'}{box.shared && ' For a shared mailbox, ask the Operations Manager or the Super Admin.'}</p></div>
       <Field label="Password of this mailbox"><PasswordInput required maxLength={200} autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} /></Field>
       <button disabled={saving || !value} className="btn-primary">{saving ? 'Connecting…' : 'Connect again'}</button>
     </form>
