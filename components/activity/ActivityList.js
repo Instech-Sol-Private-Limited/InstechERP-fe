@@ -5,12 +5,13 @@ import { X } from 'lucide-react';
 import { useRecords } from '../../hooks/useRecords';
 import { activityAPI } from '../../lib/api';
 import SidePanel from '../SidePanel';
-import { Card, DataTable, Empty, LoadError, Loading, SearchInput } from '../ui';
+import { Badge, Card, DataTable, Empty, LoadError, Loading, SearchInput } from '../ui';
 import DeletedRecord from './DeletedRecord';
 import { ACTIONS, ActionBadge, Days, Facts, Pages, nameOf, summary, when, who } from './parts';
 import { useLog } from './useLog';
 
 const ALL = { q: '', action: '', by: '', kind: '', from: '', to: '', record: '' };
+const STATES = { deleted: ['bad', 'Deleted'], restored: ['good', 'Restored'], gone: ['plain', 'Emptied with the ERP'] };
 
 function Change({ change: c }) {
   if (c.kind !== 'set') return <p className="whitespace-pre-line break-words"><span className={c.kind === 'added' ? 'text-brand' : 'text-bad'}>{c.kind === 'added' ? 'Added: ' : 'Removed: '}</span>{c.kind === 'added' ? c.after : c.before}</p>;
@@ -35,7 +36,8 @@ function EntryPanel({ entry, onRecord, onDeleted, onClose }) {
               <h3 className="min-w-0 break-words font-medium">{nameOf(item, entry.kind)}</h3>
               {item.record && (
                 <span className="flex gap-2">
-                  {entry.action === 'deleted' && <button type="button" onClick={() => onDeleted({ model: entry.model, id: item.record })} className="btn-secondary btn-sm">Open</button>}
+                  {item.state === 'restored' && <Badge tone="good" dot>Restored</Badge>}
+                  {item.state === 'deleted' && <button type="button" onClick={() => onDeleted({ model: entry.model, id: item.record })} className="btn-secondary btn-sm">Open</button>}
                   <button type="button" onClick={() => onRecord(item, entry.kind)} className="btn-quiet btn-sm">History</button>
                 </span>
               )}
@@ -74,7 +76,7 @@ export default function ActivityList({ deleted = false }) {
   return (
     <>
       {open && <EntryPanel entry={open} onRecord={showHistory} onDeleted={(r) => { setOpen(null); setRecord(r); }} onClose={() => setOpen(null)} />}
-      {record && <DeletedRecord model={record.model} id={record.id} onClose={() => setRecord(null)} />}
+      {record && <DeletedRecord model={record.model} id={record.id} onRestored={load} onClose={() => setRecord(null)} />}
       <Card flush>
         {filters.record ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
@@ -108,11 +110,12 @@ export default function ActivityList({ deleted = false }) {
               label={deleted ? 'Deleted records' : 'Activity'}
               sortable={false}
               rows={rows}
-              onOpen={(r) => (deleted ? setRecord({ model: r.model, id: r.item.record }) : setOpen(r))}
+              onOpen={(r) => (deleted && r.item.state === 'deleted' ? setRecord({ model: r.model, id: r.item.record }) : setOpen(r))}
               empty={empty}
               columns={deleted ? [
                 { label: 'Record', cell: (r) => <span className="block break-words font-medium">{nameOf(r.item, r.kind)}</span> },
                 { label: 'Kind', cell: (r) => r.kind },
+                { label: 'State', cell: (r) => <Badge tone={STATES[r.item.state]?.[0]} dot>{STATES[r.item.state]?.[1]}</Badge> },
                 { label: 'Deleted by', cell: who },
                 { label: 'Deleted on', cell: (r) => <span className="whitespace-nowrap">{when(r.at)}</span> },
               ] : [

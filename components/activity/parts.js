@@ -6,7 +6,7 @@ import { Badge, IconButton } from '../ui';
 export const when = (value, seconds = false) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', ...(seconds && { second: '2-digit' }) });
 
 export const ACTIONS = {
-  created: ['good', 'Added'], changed: ['info', 'Changed'], deleted: ['bad', 'Deleted'], signed_in: ['plain', 'Signed in'],
+  created: ['good', 'Added'], changed: ['info', 'Changed'], deleted: ['bad', 'Deleted'], restored: ['good', 'Restored'], signed_in: ['plain', 'Signed in'],
   sign_in_failed: ['warn', 'Sign-in failed'], signed_out_others: ['plain', 'Signed out elsewhere'], flushed: ['bad', 'ERP emptied'],
 };
 export const ActionBadge = ({ action }) => <Badge tone={ACTIONS[action]?.[0]} dot>{ACTIONS[action]?.[1] || action}</Badge>;

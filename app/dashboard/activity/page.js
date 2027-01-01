@@ -9,7 +9,7 @@ import { useTab } from '../../../hooks/useTab';
 const TABS = [['activity', 'Activity'], ['deleted', 'Deleted records'], ['system', 'System log']];
 const ABOUT = {
   activity: 'Who added, changed or deleted what, and who signed in.',
-  deleted: 'Nothing is ever really deleted. It is hidden from everybody and kept here.',
+  deleted: 'Nothing is ever really deleted. It is hidden from everybody, kept here, and can be restored.',
   system: 'What the program itself reports: requests, warnings and errors.',
 };
 
