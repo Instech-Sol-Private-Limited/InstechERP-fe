@@ -11,7 +11,7 @@ import { PicturesProvider } from '../contexts/PicturesContext';
 import { ShellProvider } from '../contexts/ShellContext';
 import Brand from './Brand';
 import ChoosePassword from './ChoosePassword';
-import { approvalsAPI, bdAPI, forgetCopies, mailAPI, managementAPI, requestsAPI, tasksAPI } from '../lib/api';
+import { approvalsAPI, bdAPI, forgetCopies, mailAPI, managementAPI, meetingsAPI, requestsAPI, tasksAPI } from '../lib/api';
 import { pinnedPages, togglePin } from '../lib/pins';
 import { rememberPage } from '../lib/recent';
 import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
@@ -33,6 +33,7 @@ function useWaiting(user, pathname) {
   const signedIn = !!user && !user.mustChangePassword;
   const approves = signedIn && !isPortalUser(user);
   const sells = signedIn && (worksInBd(user) || runsAccounts(user));
+  const founder = signedIn && user.role === 'superadmin';
   useEffect(() => {
     if (!signedIn) return undefined;
     const set = (href, count) => setWaiting((w) => ({ ...w, [href]: count }));
@@ -42,6 +43,8 @@ function useWaiting(user, pathname) {
     const requests = () => requestsAPI.count().then(({ data: { data: n } }) => { set('/portal?tab=requests', n.mine); set('/hr?tab=asks', n.hr); set('/accounts?tab=asks', n.accounts); }).catch(() => {});
     const bd = () => sells && bdAPI.count().then(({ data: { data: n } }) => { set('/bd?tab=today', n.today); set('/accounts?tab=clients', n.confirm); set('/accounts?tab=connects', n.connects); }).catch(() => {});
     const reports = () => approves && managementAPI.count().then((res) => set('/management', res.data.data.waiting)).catch(() => {});
+    const meetings = () => founder && meetingsAPI.count().then((res) => set('/meetings', res.data.data.waiting)).catch(() => {});
+    meetings();
     tasks();
     reports();
     bd();
@@ -54,6 +57,7 @@ function useWaiting(user, pathname) {
     window.addEventListener('mail-changed', mail);
     window.addEventListener('approvals-changed', bd);
     window.addEventListener('approvals-changed', reports);
+    window.addEventListener('approvals-changed', meetings);
     return () => {
       window.removeEventListener('requests-changed', requests);
       window.removeEventListener('tasks-changed', tasks);
@@ -61,8 +65,9 @@ function useWaiting(user, pathname) {
       window.removeEventListener('mail-changed', mail);
       window.removeEventListener('approvals-changed', bd);
       window.removeEventListener('approvals-changed', reports);
+      window.removeEventListener('approvals-changed', meetings);
     };
-  }, [signedIn, approves, sells, pathname]);
+  }, [signedIn, approves, sells, founder, pathname]);
   return waiting;
 }
 

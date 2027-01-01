@@ -14,6 +14,7 @@ import WaitingStrip from '../WaitingStrip';
 import { RequestRow } from '../approvals';
 import { MonthlyBars, SERIES } from '../charts';
 import { Badge, Card, Empty, LoadError, PageLoading, Stat, Stats } from '../ui';
+import NextMeetings from '../meetings/NextMeetings';
 import { Before } from './HealthPanel';
 import Setup from './Setup';
 
@@ -132,6 +133,7 @@ export default function FounderHome() {
           </Card>
         </div>
         <div className="min-w-0 space-y-6 xl:col-span-2">
+          <NextMeetings />
           {home.signals.length > 0 && (
             <Card title="Company health" action={<Link href="/founder?tab=health" className="link">All figures</Link>} flush>
               <ul className={LIST}>
