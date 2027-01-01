@@ -1,16 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { leavesAPI } from '../../lib/api';
 import { RequestRow } from '../approvals';
 import { Card, Empty, LoadError, Loading, PageHeader, Tabs } from '../ui';
+import LeaveBalances from './LeaveBalances';
 
-const FILTERS = [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled'], ['', 'All']];
+const FILTERS = [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled'], ['', 'All'], ['balances', 'Days left']];
 
 export default function LeavesPanel() {
   const [rows, setRows] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [status, setStatus] = useState('pending');
+  const [status, setStatus] = useState(useSearchParams().get('view') === 'balances' ? 'balances' : 'pending');
   const load = useCallback(async () => {
     setFailed(false);
     try {
@@ -28,8 +30,10 @@ export default function LeavesPanel() {
   return (
     <>
       <PageHeader title="Leave" description="Everyone's leave, and where each request is" />
-      <Tabs className="mb-6" label="Leave status" value={status} onChange={setStatus} items={FILTERS.map(([id, label]) => [id, label, count(id)])} />
-      {failed ? (
+      <Tabs className="mb-6" label="Leave status" value={status} onChange={setStatus} items={FILTERS.map(([id, label]) => [id, label, id === 'balances' ? undefined : count(id)])} />
+      {status === 'balances' ? (
+        <LeaveBalances />
+      ) : failed ? (
         <LoadError what="leave requests" onRetry={load} />
       ) : (
         <Card flush>

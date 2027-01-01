@@ -15,6 +15,7 @@ import { RequestRow } from '../approvals';
 import { MonthlyBars, SERIES } from '../charts';
 import { Badge, Card, Empty, LoadError, PageLoading, Stat, Stats } from '../ui';
 import { Before } from './HealthPanel';
+import Setup from './Setup';
 
 const LIST = 'divide-y divide-line';
 const SHOWN = 5;
@@ -104,12 +105,13 @@ export default function FounderHome() {
       {headline(home) && <p className="max-w-3xl text-[17px] font-semibold leading-7">{headline(home)}</p>}
       {quiet ? !elsewhere && <p className="flex items-center gap-2 text-ink-2"><CheckCircle2 size={18} strokeWidth={1.75} className="text-brand" aria-hidden="true" /> Nothing waits for your answer right now.</p> : null}
       <WaitingStrip except="/dashboard/approvals" />
+      {home.setup && <Setup steps={home.setup} onHidden={load} />}
 
       <Stats>
         <Stat label="In the bank now" href="/accounts?tab=bank" value={cash.start === null ? 'Not known' : pkr(cash.start)} note={cash.start === null ? 'Add your bank accounts' : undefined} />
         <Stat label="Clients pay in 30 days" href="/founder?tab=cash" value={pkr(cash.soon)} note={cash.late ? `${money.short(cash.late, 'PKR')} of it is late` : 'Nothing is late'} />
         <Stat label="Lowest point in 6 months" href="/founder?tab=cash" value={cash.start === null ? 'Not known' : pkr(cash.lowest.balance)} tone={cash.start !== null && cash.lowest.balance < 0 ? 'bad' : undefined} note={cash.start === null ? undefined : formatDay(cash.lowest.day)} />
-        <Stat label="At work today" href="/hr?tab=dashboard" value={`${week.people - week.away.length} of ${week.people}`} note={week.away.length ? `On leave: ${week.away.slice(0, 3).join(', ')}${week.away.length > 3 ? ` and ${week.away.length - 3} more` : ''}` : 'Nobody is on leave'} />
+        <Stat label="At work today" href="/hr?tab=dashboard" value={week.people ? `${week.people - week.away.length} of ${week.people}` : 'Nobody yet'} note={!week.people ? 'Add the employees' : week.away.length ? `On leave: ${week.away.slice(0, 3).join(', ')}${week.away.length > 3 ? ` and ${week.away.length - 3} more` : ''}` : 'Nobody is on leave'} />
       </Stats>
 
       <div className="grid items-start gap-6 xl:grid-cols-5">
@@ -158,7 +160,7 @@ export default function FounderHome() {
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
-        <Card title={troubled ? 'Projects to watch' : 'Next deadlines'} description={`${running.length} in progress, ${troubled ? `${troubled} late or at risk` : 'all on track'}`} action={<Link href="/dashboard/projects" className="link">All projects</Link>} flush>
+        <Card title={troubled ? 'Projects to watch' : 'Next deadlines'} description={running.length ? `${running.length} in progress, ${troubled ? `${troubled} late or at risk` : 'all on track'}` : undefined} action={<Link href="/dashboard/projects" className="link">All projects</Link>} flush>
           {watch.length ? (
             <ul className={LIST}>
               {watch.map((p) => (

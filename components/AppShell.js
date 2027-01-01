@@ -81,7 +81,7 @@ function useActiveHref(groups) {
   return (sections.find((i) => /tab=(overview|dashboard|today)$/.test(i.href)) || sections[0])?.href;
 }
 
-const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`min-w-[20px] rounded-md px-1 text-center text-[11px] font-semibold leading-5 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
+const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`${className.includes('absolute') ? '' : 'relative '}min-w-[20px] rounded-md px-1 text-center text-[11px] font-semibold leading-5 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
 const sumOf = (group, waiting) => group.items.reduce((n, item) => n + (waiting[item.href] || 0), 0);
 
 // A long department shows its first pages, and whatever is open, waiting or a shortcut. The others are one click away.

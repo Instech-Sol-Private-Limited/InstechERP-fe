@@ -7,11 +7,12 @@ import { expensesAPI } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useAddParam } from '../hooks/useTab';
 import { useMoney } from '../hooks/useMoney';
-import { canSeeSalaries } from '../lib/roles';
+import { canSeeSalaries, runsAccounts } from '../lib/roles';
 import { errorText, formatMonth, localToday, sentence, shortDate, thisMonth, toDateInput } from '../lib/people';
 import { useConfirm } from './Confirm';
 import MonthPicker from './MonthPicker';
 import RecordForm from './RecordForm';
+import { accountFields, useAccounts } from './accounts/money';
 import RecordView from './accounts/RecordView';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, SearchInput, Segmented, StatusBadge } from './ui';
 
@@ -19,7 +20,7 @@ const CATEGORIES = ['software', 'office', 'salary', 'marketing', 'internet', 'eq
 // Made by, or approved through, the Accounts department, which is also where they change.
 const ORIGIN = { staff_loan: 'Advance or loan', settlement: 'Final settlement', tax_deposit: 'Tax deposit', company_loan: 'Company loan' };
 const viaAccounts = (e) => !!e.origin || ['waiting', 'rejected', 'approved'].includes(e.approval?.status);
-const blank = () => ({ title: '', category: 'office', amount: '', currency: 'PKR', date: localToday(), paidBy: '', paymentMethod: 'Bank Transfer', vendor: '', status: 'paid', note: '' });
+const blank = () => ({ title: '', category: 'office', amount: '', currency: 'PKR', date: localToday(), paidBy: '', paymentMethod: 'Bank Transfer', vendor: '', status: 'paid', note: '', account: '', accountAmount: '' });
 
 // The one place to add, find and correct expenses. `children` sits between the title and the list.
 export default function ExpensesPanel({ description, onChanged, children }) {
@@ -37,6 +38,8 @@ export default function ExpensesPanel({ description, onChanged, children }) {
   const [editing, setEditing] = useState(null);
   const [viewing, setViewing] = useState(null);
   const money = useMoney(rate);
+  const knows = runsAccounts(user);
+  const accounts = useAccounts(knows);
   useAddParam(() => setEditing(blank()));
 
   const wanted = useRef();
@@ -98,7 +101,7 @@ export default function ExpensesPanel({ description, onChanged, children }) {
           initial={editing}
           onClose={() => setEditing(null)}
           onSave={save}
-          sections={[
+          sections={(form) => [
             {
               fields: [
                 { name: 'title', label: 'What was it for', required: true, wide: true, maxLength: 120, placeholder: 'Office rent' },
@@ -108,6 +111,7 @@ export default function ExpensesPanel({ description, onChanged, children }) {
                 { name: 'date', label: 'Date', type: 'date', required: true },
                 { name: 'status', label: 'Status', options: [['paid', 'Paid'], ['pending', 'Pending']] },
                 { name: 'paymentMethod', label: 'Payment method' },
+                ...(knows && form.status === 'paid' ? accountFields(accounts, form, form.currency) : []),
               ],
             },
             {

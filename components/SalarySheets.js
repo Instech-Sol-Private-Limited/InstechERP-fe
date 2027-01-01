@@ -30,14 +30,14 @@ export default function SalarySheets({ runs, money, onChanged }) {
   };
   const review = (r, status, message, comment = '') => run(() => payrollRunsAPI.review(r._id, { status, comment }), message);
   const askChanges = async (r) => {
-    const comment = await confirm({ title: 'Ask for changes?', body: `HR gets the ${formatMonth(r.month)} sheet back with your note.`, action: 'Send back', danger: false, input: { label: 'What should change', required: true } });
-    if (comment) review(r, 'amendment_requested', 'Sent back to HR', comment);
+    const comment = await confirm({ title: 'Ask for changes?', body: `Whoever prepared the ${formatMonth(r.month)} sheet gets it back with your note.`, action: 'Send back', danger: false, input: { label: 'What should change', required: true } });
+    if (comment) review(r, 'amendment_requested', 'Sent back', comment);
   };
   const approve = async (r) => {
     if (await confirm({ title: `Approve ${formatMonth(r.month)}?`, body: `${plural(r.employeeCount, 'person', 'people')}, ${money.text(r.netTotal)} in total.`, action: 'Approve', danger: false })) review(r, 'approved', 'Salary sheet approved');
   };
 
-  if (!runs.length) return <Empty title="No salary sheets sent yet">HR prepares the month under Payroll, then sends it here for approval.</Empty>;
+  if (!runs.length) return <Empty title="No salary sheets sent yet">Accounts or HR prepares the month under Salaries, then sends it here for approval.</Empty>;
   return (
     <>
       {paying && (

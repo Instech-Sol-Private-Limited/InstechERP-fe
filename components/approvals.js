@@ -14,7 +14,7 @@ import Change from './requests/Change';
 import { Badge, Person, StatusBadge } from './ui';
 
 export const RequestStatus = ({ request }) =>
-  request.status === 'pending' ? <Badge tone="warn" dot>{request.canDecide ? 'Waiting for you' : request.stage === 'manager' ? 'With the manager' : request.stage ? `With ${stageLabel(request.stage)}` : 'Waiting'}</Badge> : <StatusBadge status={request.status} />;
+  request.status === 'pending' ? <Badge tone="warn" dot>{request.forYou ? 'Waiting for you' : request.stage === 'manager' ? 'With the manager' : request.stage ? `With ${stageLabel(request.stage)}` : 'Waiting'}</Badge> : <StatusBadge status={request.status} />;
 
 // Who answered, and who is still to come.
 export function Steps({ request }) {
@@ -70,6 +70,14 @@ function SalaryAnswer({ request: r, onClose, onSave }) {
       ] }]}
     />
   );
+}
+
+// What they have left of this kind of leave this year, for whoever answers.
+function Balance({ request: r }) {
+  const b = r.balance;
+  if (!b) return null;
+  const over = r.days - b.left;
+  return <p className={`mt-1 ${over > 0 ? 'font-medium text-warn' : 'text-ink-2'}`}>{b.left > 0 ? `${b.left} of ${plural(b.allowed, 'day')} left this year` : `Nothing left of ${plural(b.allowed, 'day')} this year`}{over > 0 && b.left > 0 && `, ${plural(over, 'day')} too few`}</p>;
 }
 
 // One request with the buttons that answer it. `kind` is leave, expense, attendance or payroll.
@@ -128,6 +136,7 @@ export function RequestRow({ request: r, onChanged }) {
             <p className="mt-2 font-medium">{title}</p>
             <p className="text-ink-2">{detail}</p>
             {text && <p className="mt-1 whitespace-pre-wrap break-words text-ink-2">{text}</p>}
+            <Balance request={r} />
             {r.kind === 'attendance' && <Change request={r} />}
             {r.outcome?.side && <p className="mt-1 font-medium">{OUTCOME[r.outcome.side](r.outcome)}</p>}
             {r.link && <a href={r.link} target="_blank" rel="noreferrer" className="link">Open proof</a>}

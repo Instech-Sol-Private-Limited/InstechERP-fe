@@ -62,7 +62,7 @@ export default function ApprovalsPage() {
   return (
     <>
       <PageHeader title="Approvals" description="Everything that needs an answer from you" actions={<Link href="/dashboard/approvals?tab=mine&add=1" className="btn-secondary"><Plus size={16} strokeWidth={1.5} /> Request an expense</Link>} />
-      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'To answer', data && data.waiting.length + more.length + (data.hr?.length || 0) + (data.accounts?.length || 0) + (data.projects?.length || 0) + (data.development?.length || 0)], ['others', 'Everything else', data && rest.length], ['mine', 'My expense requests']]} />
+      <Tabs className="mb-6" label="Requests" value={tab} onChange={setTab} items={[['waiting', 'To answer', data && data.waiting.length + (data.hr?.length || 0) + (data.accounts?.length || 0) + (data.projects?.length || 0) + (data.development?.length || 0)], ['others', 'Everything else', data && rest.length], ['mine', 'My expense requests']]} />
       {tab === 'mine' ? (
         <ExpenseRequests asking={asking} setAsking={setAsking} />
       ) : failed ? (
