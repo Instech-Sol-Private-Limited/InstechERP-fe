@@ -7,7 +7,7 @@ import { proposalsAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { useAddParam } from '../../hooks/useTab';
 import { CLOSED, EXTRAS, LEAD_STATUSES, LEAD_TONES, PLACES, STRATEGIES, namesFor } from '../../lib/bd';
-import { downloadCsv } from '../../lib/csv';
+import { usePageExport } from '../../hooks/usePageExport';
 import { dayText } from '../../lib/delivery';
 import { formatMonth, localToday } from '../../lib/people';
 import { labelOf } from '../../lib/projects';
@@ -108,6 +108,7 @@ export default function LogPanel() {
 
 function Log({ month, setMonth, router, confirm }) {
   const { data, failed, busy, load, run } = useRecords(() => proposalsAPI.list(month));
+  const exportPage = usePageExport();
   const [editing, setEditing] = useState(null);
   const [answered, setAnswered] = useState(null);
   const [show, setShow] = useState('all');
@@ -133,7 +134,7 @@ function Log({ month, setMonth, router, confirm }) {
   const remove = async (p) => {
     if (await confirm({ title: 'Delete this proposal?', body: p.title })) run(() => proposalsAPI.delete(p._id), 'Deleted');
   };
-  const csv = () => downloadCsv(`daily-log-${month}.csv`, [
+  const csv = () => exportPage(`the daily log of ${formatMonth(month)}`, `daily-log-${month}.csv`, [
     ['Date', 'By', 'Profile', 'Job title', 'Link', 'Country', 'Client history', 'Strategy', 'Proposals it had', 'Value added', 'Boost', 'Connects', 'Came back', 'Viewed', 'Result', 'Client', 'Activity'],
     ...rows.map((p) => [p.sentOn, personOf(p), p.profile, p.title, p.link, p.country, p.clientHistory, p.strategy, p.place, p.extras.join(', '), p.boost, p.connects, p.refunded, p.viewedOn || p.lead ? 'Yes' : 'No', resultOf(p)[0], p.lead?.clientName || '', p.activity]),
   ]);

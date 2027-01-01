@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, ChevronDown, Lock, Printer } from 'lucide-react';
 import { balanceAPI } from '../../lib/api';
 import { lastDayOf, readable } from '../../lib/accounts';
-import { downloadCsv } from '../../lib/csv';
+import { usePageExport } from '../../hooks/usePageExport';
 import { formatMoney } from '../../lib/currency';
 import { localToday, shortDate, thisMonth } from '../../lib/people';
 import MonthPicker from '../MonthPicker';
@@ -104,6 +104,7 @@ function Paper({ sheet: s, before, company }) {
 }
 
 export default function BalanceSheet() {
+  const exportPage = usePageExport();
   const [month, setMonth] = useState(thisMonth());
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -130,7 +131,7 @@ export default function BalanceSheet() {
   const was = equity(before);
   const csv = () => {
     const rows = (name) => visible(s[name], before[name]).map((l) => [l.label, l.amount, l.before]);
-    downloadCsv(`Balance sheet ${s.on}.csv`, [['In PKR', s.on, before.on], ['Assets'], ...rows('assets'), ['Total assets', s.owned, before.owned], ['Liabilities'], ...rows('debts'), ['Total liabilities', s.owed, before.owed], ['Equity'], ...equity(s).map(([l, n]) => [l, n, was.find(([k]) => k === l)?.[1] || 0]), ['Total equity', s.worth, before.worth]]);
+    exportPage(`the balance sheet of ${s.on}`, `Balance sheet ${s.on}.csv`, [['In PKR', s.on, before.on], ['Assets'], ...rows('assets'), ['Total assets', s.owned, before.owned], ['Liabilities'], ...rows('debts'), ['Total liabilities', s.owed, before.owed], ['Equity'], ...equity(s).map(([l, n]) => [l, n, was.find(([k]) => k === l)?.[1] || 0]), ['Total equity', s.worth, before.worth]]);
   };
   return (
     <>

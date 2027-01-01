@@ -150,7 +150,7 @@ export default function EmployeesPanel() {
 
   return (
     <>
-      <PageHeader title="Employees" actions={add && <>{runsHr(user) && <Link href="/hr/import" className="btn-secondary"><Upload size={16} strokeWidth={1.5} /> Import</Link>}{add}</>} />
+      <PageHeader title="Employees" actions={add && <>{runsHr(user) && <Link href={hasFullAccess(user) ? '/hr/import' : '/data?import=employees'} className="btn-secondary"><Upload size={16} strokeWidth={1.5} /> Import</Link>}{add}</>} />
       {signInDetails}
       {opened && (
         <EmployeeProfile

@@ -7,7 +7,7 @@ import { Plus, Upload } from 'lucide-react';
 import { projectsAPI } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMoney } from '../../../hooks/useMoney';
-import { canManageProjects } from '../../../lib/roles';
+import { canManageProjects, hasFullAccess } from '../../../lib/roles';
 import { shortDate } from '../../../lib/people';
 import { PLATFORMS, PROJECT_STATUSES, isOverdue, labelOf } from '../../../lib/projects';
 import HealthBadge from '../../../components/HealthBadge';
@@ -52,7 +52,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <PageHeader title="Projects" description="Delivery, deadlines and earnings for every client" actions={canManage && <><Link href="/dashboard/projects/import" className="btn-secondary"><Upload size={16} strokeWidth={1.5} /> Import</Link>{add}</>} />
+      <PageHeader title="Projects" description="Delivery, deadlines and earnings for every client" actions={canManage && <><Link href={hasFullAccess(user) ? '/dashboard/projects/import' : '/data?import=projects'} className="btn-secondary"><Upload size={16} strokeWidth={1.5} /> Import</Link>{add}</>} />
       <div className="space-y-6">
         <Stats>
           <Stat label="Active" value={projects.filter((p) => p.status === 'active').length} note={`of ${projects.length} projects`} />

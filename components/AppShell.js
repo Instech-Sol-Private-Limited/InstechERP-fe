@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, LogOut, Menu, Search, Sparkles, Star, X } from 'lucide-react';
+import { ArrowDownUp, ChevronDown, LogOut, Menu, Search, Sparkles, Star, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { WaitingProvider } from '../contexts/WaitingContext';
 import { ROLE_LABELS, canOpen, homeFor, navFor } from '../lib/nav';
@@ -14,8 +14,9 @@ import ChoosePassword from './ChoosePassword';
 import SetUpTwoStep from './SetUpTwoStep';
 import { approvalsAPI, bdAPI, forgetCopies, mailAPI, managementAPI, meetingsAPI, requestsAPI, tasksAPI } from '../lib/api';
 import { pinnedPages, togglePin } from '../lib/pins';
+import { LISTS, FOR_MANAGEMENT } from '../lib/data';
 import { rememberPage } from '../lib/recent';
-import { isPortalUser, runsAccounts, worksInBd } from '../lib/roles';
+import { hasFullAccess, isPortalUser, movesData, runsAccounts, worksInBd } from '../lib/roles';
 import { useAi } from '../hooks/useAi';
 import { useCards } from '../hooks/useCards';
 import { openAskAi } from '../lib/ai';
@@ -305,6 +306,7 @@ function Shell({ children }) {
   if (user?.mustSetUpTwoStep) return <SetUpTwoStep onDone={() => updateUser({ mustSetUpTwoStep: false, twoStepOn: true })} onSignOut={signOut} />;
 
   const pinned = pins.includes(activeHref);
+  const lists = movesData(user) && (hasFullAccess(user) || !LISTS[activeHref]?.split(',').every((l) => FOR_MANAGEMENT.includes(l))) && LISTS[activeHref];
   return (
     <PicturesProvider on={!!user}>
     <div className="lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
@@ -327,6 +329,7 @@ function Shell({ children }) {
                 </button>
               )}
             </div>
+            {lists && <Link href={`/data?set=${lists}`} aria-label="Import and export this list" title="Import and export this list" className="btn-icon hidden sm:inline-flex"><ArrowDownUp size={17} strokeWidth={1.75} /></Link>}
             <button type="button" aria-label="Find anything" onClick={() => setSearchOpen(true)} disabled={!user} className="flex h-11 w-11 shrink-0 items-center justify-center gap-2.5 rounded-lg text-ink-3 transition-colors hover:bg-ink/[.07] sm:h-10 md:w-64 md:justify-start md:bg-canvas md:px-3">
               <Search size={17} strokeWidth={1.75} className="shrink-0" /> <span className="hidden md:inline">Find anything</span>
               <kbd className="ml-auto hidden rounded border border-line-2 bg-surface px-1.5 font-sans text-[12px] leading-5 md:block">Ctrl K</kbd>

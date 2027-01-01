@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { approvalsAPI, correctionsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRecords } from '../../hooks/useRecords';
-import { downloadCsv } from '../../lib/csv';
+import { usePageExport } from '../../hooks/usePageExport';
 import { formatMoney } from '../../lib/currency';
 import { formatDay, formatMonth, plural, statusLabel, thisMonth } from '../../lib/people';
 import { clock, correctionReason, hours } from '../../lib/requests';
@@ -40,6 +40,7 @@ function PayForm({ correction: c, onClose, onSave }) {
 export default function CorrectionsPanel() {
   const { user } = useAuth();
   const confirm = useConfirm();
+  const exportPage = usePageExport();
   const [month, setMonth] = useState(thisMonth());
   const { data, failed, busy, load, run } = useRecords(() => correctionsAPI.report(month));
   const [paying, setPaying] = useState(null);
@@ -50,7 +51,7 @@ export default function CorrectionsPanel() {
   if (failed) return <LoadError what="the corrections" onRetry={load} />;
   const rows = report?.rows || [];
   const fresh = rows.filter((r) => !r.checkedAt);
-  const download = () => downloadCsv(`attendance-corrections-${month}.csv`, [
+  const download = () => exportPage(`attendance corrections in ${month}`, `attendance-corrections-${month}.csv`, [
     ['Employee', 'Department', 'Day', 'Recorded status', 'Recorded in', 'Recorded out', 'Corrected in', 'Corrected out', 'Half day', 'Reason', 'Explanation', 'Approved by', 'Checked by'],
     ...rows.map((r) => [nameOf(r), r.employee?.department, r.date, statusLabel(r.before?.status || 'no_record'), clock(r.before?.checkIn), clock(r.before?.checkOut), clock(r.checkIn), clock(r.checkOut), r.halfDay ? 'Yes' : 'No', correctionReason(r.reason), r.note, approver(r), r.checkedBy?.name]),
   ]);

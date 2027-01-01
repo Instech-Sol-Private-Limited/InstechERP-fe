@@ -33,6 +33,7 @@ const ALSO = {
   '/documents/letterhead': 'company template logo paper header footer upload word pdf',
   '/accounts?tab=bills': 'suppliers vendors',
   '/accounts?tab=bank': 'cash balance transfer reconcile',
+  '/data': 'excel csv download upload backup spreadsheet template',
   '/accounts?tab=close': 'month close',
   '/delivery?tab=projects': 'milestones payments brief launch client updates',
   '/delivery?tab=milestones': 'payments dates late',

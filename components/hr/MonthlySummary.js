@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Download } from 'lucide-react';
 import { attendanceAPI } from '../../lib/api';
-import { downloadCsv } from '../../lib/csv';
+import { usePageExport } from '../../hooks/usePageExport';
 import { formatMinutes, formatMonth, thisMonth } from '../../lib/people';
 import MonthPicker from '../MonthPicker';
 import TimesheetTable from '../TimesheetTable';
@@ -46,8 +46,9 @@ export default function MonthlySummary() {
   const [month, setMonth] = useState(thisMonth());
   const [open, setOpen] = useState(null);
   const { data: rows, failed, retry } = useLoaded(useCallback(() => attendanceAPI.summary({ month }), [month]));
+  const exportPage = usePageExport();
   const download = () =>
-    downloadCsv(`attendance-${month}.csv`, [
+    exportPage(`attendance in ${formatMonth(month)}`, `attendance-${month}.csv`, [
       ['Employee', 'Department', ...COLUMNS.map(([, label]) => label), 'Late minutes', 'Hours worked', 'Shift hours'],
       ...rows.map((r) => [r.employee.employeeName, r.employee.department, ...COLUMNS.map(([id]) => r[id]), r.lateMinutes, hours(r.workedMinutes), hours(r.expectedMinutes)]),
     ]);

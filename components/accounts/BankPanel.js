@@ -7,7 +7,7 @@ import { ArrowLeftRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cashAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { ACCOUNT_KINDS, KIND_SHORT, RECORD_KINDS, lastDayOf, readable } from '../../lib/accounts';
-import { downloadCsv } from '../../lib/csv';
+import { usePageExport } from '../../hooks/usePageExport';
 import { formatMoney } from '../../lib/currency';
 import { errorText, formatMonth, localToday, plural, shortDate, thisMonth } from '../../lib/people';
 import { useConfirm } from '../Confirm';
@@ -125,6 +125,7 @@ function Unlinked({ rows, accounts, busy, run }) {
 function AccountView({ id, onChanged }) {
   const router = useRouter();
   const confirm = useConfirm();
+  const exportPage = usePageExport();
   const [month, setMonth] = useState(thisMonth());
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -186,7 +187,7 @@ function AccountView({ id, onChanged }) {
         actions={
           <>
             <MonthPicker value={month} max={thisMonth()} onChange={setMonth} />
-            {!!rows.length && <button type="button" onClick={() => downloadCsv(`${a.name} ${month}.csv`, [['Date', 'What', 'Detail', 'Kind', a.currency], ...rows.map((r) => [r.day, r.title, r.detail, RECORD_KINDS[r.kind], r.amount])])} className="btn-secondary">Export CSV</button>}
+            {!!rows.length && <button type="button" onClick={() => exportPage(`${a.name}, ${formatMonth(month)}`, `${a.name} ${month}.csv`, [['Date', 'What', 'Detail', 'Kind', a.currency], ...rows.map((r) => [r.day, r.title, r.detail, RECORD_KINDS[r.kind], r.amount])])} className="btn-secondary">Export CSV</button>}
             <button type="button" onClick={() => setChecking(true)} className="btn-primary">Compare with statement</button>
           </>
         }
