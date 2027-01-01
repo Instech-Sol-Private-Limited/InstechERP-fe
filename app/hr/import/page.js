@@ -12,6 +12,7 @@ import { EMPLOYMENT_TYPES } from '../../../lib/hr';
 import { ROLE_LABELS } from '../../../lib/nav';
 import { errorText, shortDate } from '../../../lib/people';
 import { AddressInput, KINDS, partOf, useCompanyEmail, wantedEmail } from '../../../components/hr/CompanyEmail';
+import SendAccess from '../../../components/hr/SendAccess';
 import { noLoginText, signInText } from '../../../components/hr/SignInDetails';
 import { Badge, Card, DataTable, Empty, PageHeader } from '../../../components/ui';
 
@@ -116,7 +117,7 @@ export default function ImportEmployeesPage() {
         <Card
           flush
           title={added ? `${count(added)} added` : 'Nobody was added'}
-          description={ready.length ? 'Give the sign-in details to each person yourself. The one-time passwords are only shown now.' : undefined}
+          description={ready.length ? 'Email the sign-in details to each person, or copy them. The one-time passwords are only shown now.' : undefined}
           action={ready.length > 1 && <button type="button" className="btn-secondary" onClick={() => copy(ready)}><Copy size={16} strokeWidth={1.5} /> Copy all</button>}
         >
           <DataTable
@@ -127,7 +128,7 @@ export default function ImportEmployeesPage() {
               { label: 'Employee', cell: (r) => <span className="font-medium">{r.name}</span> },
               { label: 'Result', cell: (r) => (r.error ? <Badge tone="bad">Not added</Badge> : <Badge tone="good">Added</Badge>) },
               { label: 'Sign-in', cell: (r) => (r.login?.state === 'ready'
-                ? <span className="block break-all">{r.login.email}<span className="block font-mono font-medium">{r.login.password}</span><button type="button" className="link" onClick={() => copy([r])}>Copy</button></span>
+                ? <div className="break-all">{r.login.email}<span className="block font-mono font-medium">{r.login.password}</span><button type="button" className="link" onClick={() => copy([r])}>Copy</button><div className="mt-2 min-w-[16rem]"><SendAccess short employee={r.login.employee} name={r.name} password={r.login.password} /></div></div>
                 : <span className={`block max-w-md text-[13px] ${r.error ? 'text-bad' : 'text-ink-2'}`}>{r.error || (r.login?.state === 'no_email' ? 'No login yet. Add their company email from their profile.' : noLoginText(r.login, r.companyEmail))}</span>) },
             ]}
           />

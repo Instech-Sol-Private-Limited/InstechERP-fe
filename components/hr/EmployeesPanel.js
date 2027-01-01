@@ -49,7 +49,7 @@ export default function EmployeesPanel() {
   const [rate, setRate] = useState();
   const [managers, setManagers] = useState([]);
   const [designations, setDesignations] = useState([]);
-  const [signInDetails, showLogin] = useSignInDetails();
+  const [signInDetails, showLogin] = useSignInDetails(() => load());
   const [query, setQuery] = useState(linked || '');
   const [status, setStatus] = useState(linked ? '' : 'active');
   const [openId, setOpenId] = useState(null);
@@ -158,6 +158,8 @@ export default function EmployeesPanel() {
           salary={showSalaries && money.show(opened.basicSalary, 'PKR')}
           canManage={canManage}
           givesAccess={runsHr(user)}
+          sendsAccess={runsHr(user) && (!opened.portalAccount?.isStaff || hasFullAccess(user))}
+          onSent={load}
           paid={showSalaries}
           seesDocuments={canManage || user?.role === 'accountant'}
           onEdit={() => edit(opened)}
@@ -186,7 +188,7 @@ export default function EmployeesPanel() {
                 { name: 'designationRef', label: 'Designation', options: designationOptions(editing), required: !editing._id, hint: designationHint(form.designationRef) },
                 { name: 'department', label: 'Department', optional: true, list: 'departments', hint: departments.length ? `In use: ${departments.slice(0, 4).join(', ')}` : undefined },
                 { name: 'manager', label: 'Manager', options: managerOptions(editing), hint: editing.supervisor && !editing.manager ? `Supervisor on record: ${editing.supervisor}` : 'Approves their leave and expenses, and reviews their work' },
-                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : hasCompanyEmail(form, welcome) ? 'Their private address, if you have it' : 'People sign in with a company email. With one here, their login is made as soon as you add them' },
+                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : hasCompanyEmail(form, welcome) ? 'Their personal address. You can email their login to it' : 'People sign in with a company email. With one here, their login is made as soon as you add them' },
                 showSalaries && { name: 'basicSalary', label: 'Monthly salary (PKR)', type: 'number' },
                 { name: 'dateOfJoining', label: 'Joining date', type: 'date', ...(editing._id ? { optional: true } : { required: true }) },
                 !editing._id && companyEmailField({ setup: welcome, name: (f) => f.employeeName }),

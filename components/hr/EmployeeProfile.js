@@ -7,6 +7,7 @@ import { EMPLOYMENT_TYPES, nameIn } from '../../lib/hr';
 import { ROLE_LABELS } from '../../lib/nav';
 import { formatDay, shortDate } from '../../lib/people';
 import { slackText } from './CompanyEmail';
+import SendAccess from './SendAccess';
 import RecordDocuments from '../documents/RecordDocuments';
 import SidePanel from '../SidePanel';
 import { Avatar, IconButton, StatusBadge } from '../ui';
@@ -52,7 +53,7 @@ const copy = async (text) => {
 };
 
 // Everything on record about one person. `salary` is only given to people who may see it.
-export default function EmployeeProfile({ employee: e, salary, paid, canManage, givesAccess, seesDocuments, welcome, onEmail, onInvite, onEdit, onAccess, onDelete, onClose }) {
+export default function EmployeeProfile({ employee: e, salary, paid, canManage, givesAccess, sendsAccess, onSent, seesDocuments, welcome, onEmail, onInvite, onEdit, onAccess, onDelete, onClose }) {
   const account = e.portalAccount;
   const active = e.status === 'active';
   return (
@@ -128,7 +129,8 @@ export default function EmployeeProfile({ employee: e, salary, paid, canManage, 
             ['Account number', e.bankAccountNumber && <span className="flex items-center gap-1"><span className="min-w-0 break-all">{e.bankAccountNumber}</span><IconButton icon={Copy} label="Copy account number" onClick={() => copy(e.bankAccountNumber)} className="-my-2" /></span>],
           ]}
         />}
-        {canManage && <Section title="Sign-in" lines={[['State', signInText(account)], ['Role', account && !account.waiting && ROLE_LABELS[account.role]], ['Email', account?.email]]} />}
+        {canManage && <Section title="Sign-in" lines={[['State', signInText(account)], ['Role', account && !account.waiting && ROLE_LABELS[account.role]], ['Email', account?.email], ['Details sent', account?.mustChangePassword && e.accessSent && `${shortDate(e.accessSent.at)}, to ${e.accessSent.to}`]]} />}
+        {sendsAccess && active && account?.status === 'active' && account.mustChangePassword && !account.waiting && <SendAccess key={e._id} employee={e._id} name={e.employeeName} onSent={onSent} />}
         {e.notes && <section><h3 className="font-semibold">Notes</h3><p className="mt-2 whitespace-pre-line break-words text-ink-2">{e.notes}</p></section>}
       </div>
     </SidePanel>
