@@ -99,6 +99,7 @@ export default function LeadView({ lead, data, busy, run }) {
             {data.manages && !lead.project && <IconButton icon={Trash2} label="Delete" disabled={busy} onClick={remove} />}
             {!lead.project && (!data.manages || lead.bd?._id !== user?._id) && <button type="button" onClick={() => setForm('ask')} className="btn-quiet">{data.manages ? `Write to ${lead.bd?.name || 'the BD'}` : 'Ask the BD Manager'}</button>}
             {open && <Link href={`/documents?about=lead&record=${lead._id}`} className="btn-quiet">Write a proposal</Link>}
+            {open && user?.role !== 'superadmin' && <Link href={`/meetings?add=1&lead=${lead._id}`} className="btn-quiet">Book the founder</Link>}
             <IconButton icon={Pencil} label="Edit" onClick={() => setForm('edit')} />
             {open && <button type="button" onClick={() => setForm('dead')} className="btn-secondary">Dead</button>}
             {open && <button type="button" onClick={() => setForm('won')} className="btn-secondary">Won</button>}
