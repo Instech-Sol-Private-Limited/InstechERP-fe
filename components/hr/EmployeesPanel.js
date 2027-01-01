@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Pencil, Plus } from 'lucide-react';
-import { designationsAPI, employeesAPI, settingsAPI } from '../../lib/api';
+import { companyEmailAPI, designationsAPI, employeesAPI, settingsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAddParam } from '../../hooks/useTab';
 import { useMoney } from '../../hooks/useMoney';
@@ -15,6 +15,7 @@ import { errorText, toDateInput } from '../../lib/people';
 import { EMPLOYMENT_TYPES } from '../../lib/hr';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
+import { CompanyEmailForm, addressIn, companyEmailField, useCompanyEmail } from './CompanyEmail';
 import EmployeeProfile from './EmployeeProfile';
 import PortalAccessForm from './PortalAccessForm';
 import { useSignInDetails } from './SignInDetails';
@@ -53,8 +54,11 @@ export default function EmployeesPanel() {
   const [openId, setOpenId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [access, setAccess] = useState(null);
+  const [emailFor, setEmailFor] = useState(null);
+  const welcome = useCompanyEmail(user);
   const money = useMoney(rate);
-  useAddParam(() => setEditing(blank), canManage);
+  const startAdding = () => setEditing({ ...blank, makeEmail: true });
+  useAddParam(startAdding, canManage);
   // Someone picked in the search shows up whatever their status, with their profile open when it can only be them.
   const answered = useRef(null);
   useEffect(() => {
@@ -105,10 +109,19 @@ export default function EmployeesPanel() {
     if (showSalaries) data.basicSalary = Number(form.basicSalary || 0);
     else delete data.basicSalary;
     if (!data.designationRef) delete data.designationRef;
-    const res = await (form._id ? employeesAPI.update(form._id, data) : employeesAPI.create(data));
+    const res = await (form._id ? employeesAPI.update(form._id, data) : employeesAPI.create({ ...data, ...(welcome.domain && { createEmail: addressIn(form, form.employeeName) }) }));
     toast.success(form._id ? 'Employee updated' : 'Employee added');
-    showLogin(form.employeeName, res.data.data.login);
+    showLogin(form.employeeName, res.data.data.login, null, form._id ? null : res.data.data.companyEmail);
     load();
+  };
+  const invite = async (e) => {
+    try {
+      const { slack } = (await companyEmailAPI.invite(e._id)).data.data;
+      toast.success(slack === 'sending' ? 'The Slack invite is on its way' : 'It is sent once the Slack link is renewed');
+      load();
+    } catch (err) {
+      toast.error(errorText(err, 'Could not send the invite'));
+    }
   };
   const remove = async (e) => {
     if (!(await confirm({ title: `Delete ${e.employeeName}?`, body: 'Their portal login, attendance and leave history are deleted too, and this cannot be undone. To keep the history, edit them and set the status to inactive.' }))) return;
@@ -123,7 +136,7 @@ export default function EmployeesPanel() {
   };
   const edit = (e) => setEditing({ ...blank, ...e, manager: e.manager?._id || '', formerManager: e.manager, dateOfJoining: toDateInput(e.dateOfJoining), basicSalary: e.basicSalary ?? '' });
   const opened = rows?.find((e) => e._id === openId);
-  const add = canManage && <button type="button" onClick={() => setEditing(blank)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add employee</button>;
+  const add = canManage && <button type="button" onClick={startAdding} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add employee</button>;
 
   const columns = [
     { label: 'Employee', cell: (e) => <Person name={e.employeeName} detail={e.designation || 'No designation'} /> },
@@ -146,11 +159,15 @@ export default function EmployeesPanel() {
           seesDocuments={canManage || user?.role === 'accountant'}
           onEdit={() => edit(opened)}
           onAccess={() => setAccess(opened)}
+          welcome={welcome}
+          onEmail={() => setEmailFor(opened)}
+          onInvite={() => invite(opened)}
           onDelete={() => remove(opened)}
           onClose={closeProfile}
         />
       )}
       {access && <PortalAccessForm onLogin={showLogin} employee={access} onClose={() => setAccess(null)} onSaved={load} />}
+      {emailFor && <CompanyEmailForm employee={emailFor} setup={welcome} onClose={() => setEmailFor(null)} onDone={(login, made) => { showLogin(emailFor.employeeName, login, null, made); load(); }} />}
       {editing && (
         <RecordForm
           title={editing._id ? `Edit ${editing.employeeName}` : 'Add employee'}
@@ -166,9 +183,10 @@ export default function EmployeesPanel() {
                 { name: 'designationRef', label: 'Designation', options: designationOptions(editing), required: !editing._id, hint: designationHint(form.designationRef) },
                 { name: 'department', label: 'Department', optional: true, list: 'departments', hint: departments.length ? `In use: ${departments.slice(0, 4).join(', ')}` : undefined },
                 { name: 'manager', label: 'Manager', options: managerOptions(editing), hint: editing.supervisor && !editing.manager ? `Supervisor on record: ${editing.supervisor}` : 'Approves their leave and expenses, and reviews their work' },
-                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : 'They sign in with it. Their login is made as soon as you add them' },
+                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : welcome.domain && form.makeEmail ? 'Their private address, if you have it' : 'They sign in with it. Their login is made as soon as you add them' },
                 showSalaries && { name: 'basicSalary', label: 'Monthly salary (PKR)', type: 'number' },
                 { name: 'dateOfJoining', label: 'Joining date', type: 'date', ...(editing._id ? { optional: true } : { required: true }) },
+                !editing._id && companyEmailField({ setup: welcome, name: (f) => f.employeeName }),
                 editing._id && { name: 'status', label: 'Status', options: [['active', 'Active'], ['inactive', 'Inactive'], ['terminated', 'Terminated']] },
               ],
             },

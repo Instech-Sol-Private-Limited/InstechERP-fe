@@ -24,7 +24,7 @@ export default function PortalAccessForm({ employee, onClose, onSaved, onLogin }
       title={`Sign-in access for ${employee.employeeName}`}
       description={fixed ? `Signs in as ${employee.designation}` : 'They sign in to see their own attendance, leave and work'}
       submitLabel={account ? 'Save changes' : 'Create login'}
-      initial={{ email: account?.email || employee.email || '', newPassword: false, status: account?.status || 'active', role: account?.role || suggested }}
+      initial={{ email: account?.email || employee.companyEmail || employee.email || '', newPassword: false, status: account?.status || 'active', role: account?.role || suggested }}
       onClose={onClose}
       onSave={save}
       sections={[

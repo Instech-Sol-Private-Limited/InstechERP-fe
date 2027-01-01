@@ -6,6 +6,7 @@ import { Copy } from 'lucide-react';
 import { EMPLOYMENT_TYPES, nameIn } from '../../lib/hr';
 import { ROLE_LABELS } from '../../lib/nav';
 import { formatDay, shortDate } from '../../lib/people';
+import { slackText } from './CompanyEmail';
 import RecordDocuments from '../documents/RecordDocuments';
 import SidePanel from '../SidePanel';
 import { Avatar, IconButton, StatusBadge } from '../ui';
@@ -51,8 +52,9 @@ const copy = async (text) => {
 };
 
 // Everything on record about one person. `salary` is only given to people who may see it.
-export default function EmployeeProfile({ employee: e, salary, canManage, seesDocuments, onEdit, onAccess, onDelete, onClose }) {
+export default function EmployeeProfile({ employee: e, salary, canManage, seesDocuments, welcome, onEmail, onInvite, onEdit, onAccess, onDelete, onClose }) {
   const account = e.portalAccount;
+  const active = e.status === 'active';
   return (
     <SidePanel
       label={e.employeeName}
@@ -103,6 +105,20 @@ export default function EmployeeProfile({ employee: e, salary, canManage, seesDo
           ]}
         />
         {salary && <Section title="Salary" lines={[['Each month', <span key="salary" className="font-semibold">{salary}</span>]]} />}
+        {(e.companyEmail || (welcome?.domain && active)) && (
+          <section>
+            <Section
+              title="Company email"
+              empty="They have none from the ERP yet."
+              lines={[
+                ['Address', e.companyEmail && <a href={`mailto:${e.companyEmail}`} className="link">{e.companyEmail}</a>],
+                ['Slack', slackText(e.slackInvite)],
+              ]}
+            />
+            {!e.companyEmail && <button type="button" onClick={onEmail} className="btn-secondary btn-sm mt-2">Create company email</button>}
+            {e.companyEmail && active && welcome?.slackLink && e.slackInvite?.state !== 'waiting' && <button type="button" onClick={onInvite} className="btn-secondary btn-sm mt-2">{e.slackInvite ? 'Send the Slack invite again' : 'Send the Slack invite'}</button>}
+          </section>
+        )}
         <Section
           title="Bank"
           empty="No bank details yet."
