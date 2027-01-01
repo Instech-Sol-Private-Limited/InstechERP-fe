@@ -175,7 +175,7 @@ function Timesheet() {
   );
 }
 
-function Leaves({ onChange, asking, setAsking, taken = {} }) {
+function Leaves({ onChange, asking, setAsking, taken = {}, balance = {} }) {
   const confirm = useConfirm();
   const [rows, setRows] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -209,6 +209,13 @@ function Leaves({ onChange, asking, setAsking, taken = {} }) {
       toast.error(errorText(err, 'Could not cancel the request'));
     }
   };
+  const left = Object.entries(balance);
+  // Said while they choose, so nobody asks for more than they have without knowing it.
+  const hint = (type) => {
+    const b = balance[type];
+    if (!b) return used ? `Taken this year: ${used}` : 'You took no leave this year yet';
+    return `${b.left > 0 ? `${b.left} of ${plural(b.allowed, 'day')} left this year` : `Nothing left of ${plural(b.allowed, 'day')} this year`}${b.waiting ? `, ${b.waiting} asked for already` : ''}`;
+  };
   return (
     <>
       {asking && (
@@ -222,7 +229,7 @@ function Leaves({ onChange, asking, setAsking, taken = {} }) {
           sections={(form) => [
             {
               fields: [
-                { name: 'type', label: 'Type', options: LEAVE_TYPES, wide: true, hint: used ? `Taken this year: ${used}` : 'You took no leave this year yet' },
+                { name: 'type', label: 'Type', options: LEAVE_TYPES, wide: true, hint: hint(form.type) },
                 { name: 'startDate', label: 'First day', type: 'date', required: true },
                 { name: 'endDate', label: 'Last day', type: 'date', min: form.startDate, optional: true, hint: 'Leave empty for a single day' },
                 { name: 'reason', label: 'Reason', type: 'textarea', wide: true, optional: true, maxLength: 500 },
@@ -231,6 +238,12 @@ function Leaves({ onChange, asking, setAsking, taken = {} }) {
           ]}
         />
       )}
+      {left.length > 0 && (
+        <Stats columns={Math.max(left.length, 2)}>
+          {left.map(([type, b], i) => <Stat key={type} label={`${leaveLabel(type)} leave left`} value={plural(Math.max(b.left, 0), 'day')} note={`${b.taken} of ${b.allowed} taken this year${b.waiting ? `, ${b.waiting} asked for` : ''}`} className={left.length === 1 ? 'col-span-2' : left.length === 3 && i === 2 ? 'col-span-2 lg:col-span-1' : ''} />)}
+        </Stats>
+      )}
+      {left.length > 0 && <div className="h-6" />}
       {failed ? (
         <LoadError what="your leave" onRetry={load} />
       ) : (
@@ -310,7 +323,7 @@ export default function EmployeePortalPage() {
       <PageHeader title={TITLES[tab]} actions={actions} />
       {tab === 'overview' && <Overview overview={overview} reload={load} />}
       {tab === 'attendance' && <Timesheet />}
-      {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} taken={overview.leaveDaysByType} />}
+      {tab === 'leaves' && <Leaves onChange={load} asking={asking} setAsking={setAsking} taken={overview.leaveDaysByType} balance={overview.leaveBalance} />}
       {tab === 'requests' && <MyRequests asking={request} setAsking={setRequest} />}
       {tab === 'documents' && <MyDocuments adding={handing} setAdding={setHanding} />}
       {tab === 'payslips' && <MyPayslips onAsked={() => setTab('requests')} />}

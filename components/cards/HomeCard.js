@@ -22,7 +22,7 @@ function Me() {
       <Link href="/cards?tab=me" aria-label="My card" className="-my-2 w-[112px] shrink-0 rounded-2xl sm:w-[176px]"><MemberCard person={me} tilt /></Link>
       <div className="min-w-0 max-w-sm flex-1">
         <p className="text-[13px] text-ink-3">{formatDay(localToday())}</p>
-        <p className="mb-2.5 mt-0.5"><Link href="/cards?tab=me" className="underline-offset-4 hover:underline"><b className="text-[20px] font-semibold leading-7">{me.total}</b> <span className="ml-1 text-ink-2">points this month</span></Link></p>
+        <p className="mb-2.5 mt-0.5"><Link href="/cards?tab=me" className="underline-offset-4 hover:underline"><b className="text-[20px] font-semibold leading-7">{me.total}</b> <span className="ml-1 text-ink-2">{me.total === 1 ? 'point' : 'points'} this month</span></Link></p>
         <Bar value={me.total} most={100} />
         <p className="mt-2 text-[13px] text-ink-3">{STAGES[stageOf(me.level)][0]}, {plural(missing, 'point')} to level {me.level + 1}{next && me.level + 1 < next.level ? `. Your card changes at level ${next.level}.` : next ? ', and a new card.' : ''}</p>
         {rose && <Link href="/cards?tab=me" className="btn-primary btn-sm mr-2 mt-3"><Sparkles size={15} strokeWidth={1.75} /> You reached level {me.level}</Link>}

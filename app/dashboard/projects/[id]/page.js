@@ -9,17 +9,21 @@ import { paymentsAPI, projectsAPI } from '../../../../lib/api';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useMoney } from '../../../../hooks/useMoney';
 import { useTab } from '../../../../hooks/useTab';
-import { canManageProjects } from '../../../../lib/roles';
+import { canManageProjects, runsAccounts } from '../../../../lib/roles';
 import { errorText, localToday, plural, shortDate, toDateInput } from '../../../../lib/people';
 import { CURRENCIES, PLATFORMS, PRIORITIES, PROJECT_STATUSES, STAGES, healthOptions, isOverdue, labelOf } from '../../../../lib/projects';
 import { useConfirm } from '../../../../components/Confirm';
 import HealthBadge from '../../../../components/HealthBadge';
 import ManagerPicker from '../../../../components/ManagerPicker';
 import RecordForm, { Field, FieldGrid } from '../../../../components/RecordForm';
+import { accountFields, useAccounts } from '../../../../components/accounts/money';
 import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, Stat, StatusBadge, Stats, Tabs } from '../../../../components/ui';
 
 function PaymentForm({ project, onClose, onSaved }) {
   const hourly = project.type === 'hourly';
+  const { user } = useAuth();
+  const knows = runsAccounts(user);
+  const accounts = useAccounts(knows);
   const save = async (form) => {
     await paymentsAPI.create({
       projectId: project._id,
@@ -31,6 +35,8 @@ function PaymentForm({ project, onClose, onSaved }) {
       paymentMethod: form.paymentMethod,
       date: form.date,
       note: form.note,
+      account: form.account,
+      accountAmount: form.accountAmount,
       ...(hourly && form.hours && { hours: parseFloat(form.hours) }),
     });
     toast.success('Payment added');
@@ -43,7 +49,7 @@ function PaymentForm({ project, onClose, onSaved }) {
       submitLabel="Save payment"
       onClose={onClose}
       onSave={save}
-      initial={{ date: localToday(), hours: '', amount: '', currency: project.currency || 'USD', feeAmount: '', taxAmount: '', status: 'received', paymentMethod: '', note: '' }}
+      initial={{ date: localToday(), hours: '', amount: '', currency: project.currency || 'USD', feeAmount: '', taxAmount: '', status: 'received', paymentMethod: '', note: '', account: '', accountAmount: '' }}
       // Hours times the rate gives the amount; it can still be typed over.
       derive={(patch) => (hourly && patch.hours && project.hourlyRate ? { amount: (parseFloat(patch.hours) * project.hourlyRate).toFixed(2) } : {})}
       sections={(form) => [
@@ -55,6 +61,7 @@ function PaymentForm({ project, onClose, onSaved }) {
             { name: 'date', label: 'Date', type: 'date', required: true },
             { name: 'status', label: 'Status', options: [['received', 'Received'], ['pending', 'Pending']] },
             { name: 'paymentMethod', label: 'Paid through', optional: true, placeholder: 'Wise, Payoneer, bank' },
+            ...(knows && form.status === 'received' ? accountFields(accounts, form, form.currency, 'Arrived on') : []),
           ],
         },
         {

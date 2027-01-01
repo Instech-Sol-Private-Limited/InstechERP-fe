@@ -9,6 +9,8 @@ import { canSeeSalaries } from '../../../lib/roles';
 import { downloadCsv } from '../../../lib/csv';
 import { formatMonth, plural, sentence, thisMonth } from '../../../lib/people';
 import { HEALTH, PLATFORMS, PROJECT_STATUSES, labelOf } from '../../../lib/projects';
+
+const HEALTH_NAMES = [['late', 'Late'], ...HEALTH, ['delivered', 'Delivered'], ...PROJECT_STATUSES];
 import MonthPicker from '../../../components/MonthPicker';
 import SalarySheets from '../../../components/SalarySheets';
 import { SERIES } from '../../../components/charts';
@@ -130,7 +132,7 @@ export default function ReportsPage() {
                 <select aria-label="Platform" className="input" value={filters.platform} onChange={(e) => set({ platform: e.target.value })}><option value="">All platforms</option>{PLATFORMS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                 <select aria-label="Project status" className="input" value={filters.projectStatus} onChange={(e) => set({ projectStatus: e.target.value })}><option value="">Any status</option>{PROJECT_STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
               </div>
-              <BarList rows={(data.projectHealth || []).map((r) => ({ label: labelOf(HEALTH, r.status), value: r.count }))} format={(v) => v} empty="No projects match" />
+              <BarList rows={[...(data.projectHealth || [])].sort((a, b) => b.count - a.count).map((r) => ({ label: labelOf(HEALTH_NAMES, r.status), value: r.count }))} format={(v) => v} empty="No projects match" />
             </Card>
           </div>
           {showSalaries && <Card title="Salary sheets" description="Sent for approval this year" flush><SalarySheets runs={runs} money={money} onChanged={load} /></Card>}
