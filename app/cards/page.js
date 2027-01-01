@@ -8,14 +8,15 @@ import { cardsAPI } from '../../lib/api';
 import Confirm from '../../components/cards/Confirm';
 import MyCard from '../../components/cards/MyCard';
 import Rules from '../../components/cards/Rules';
+import Story from '../../components/cards/Story';
 import Team from '../../components/cards/Team';
 
-const PANELS = { me: MyCard, confirm: Confirm, team: Team, rules: Rules };
+const PANELS = { me: MyCard, story: Story, confirm: Confirm, team: Team, rules: Rules };
 
 export default function CardsPage() {
   const { data, failed, load } = useRecords(cardsAPI.on);
   // Management finds the switch here, also while they have no card themselves.
-  const open = data ? Object.keys(PANELS).filter((id) => id === 'confirm' || data.on || (data.manages && id !== 'me')) : [];
+  const open = data ? Object.keys(PANELS).filter((id) => id === 'confirm' || data.on || (data.manages && !['me', 'story'].includes(id))) : [];
   const [tab] = useTab(open, data?.on ? 'me' : data?.manages ? 'rules' : 'confirm');
   // Somebody without a card, who came to confirm: the page stays after the last answer.
   const confirming = useRef(false);

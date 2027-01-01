@@ -8,9 +8,11 @@ import { PARTS, RANKS, RULES, STAGES } from '../../lib/cards';
 import { formatDay, plural } from '../../lib/people';
 import { useRecords } from '../../hooks/useRecords';
 import RecordForm from '../RecordForm';
+import { CRAFTS } from '../../lib/cardStory';
 import MemberCard from './MemberCard';
 import { Card, DataTable, LoadError, PageLoading, Person, SearchInput, Segmented } from '../ui';
 
+const FACES = ['m1', 'f4', 's1', 'm4', 'f2', 'm5', 'f1', 'm2', 's2', 'm3', 'f3', 'm6'];
 const MODES = [['all', 'Everybody'], ['some', 'Chosen people'], ['off', 'Nobody']];
 
 // Who has a card. It works at once.
@@ -92,6 +94,7 @@ function EditRules({ data, onClose, onSaved }) {
 export default function Rules() {
   const { data, failed, busy, load, run } = useRecords(cardsAPI.rules);
   const [editing, setEditing] = useState(false);
+  const [view, setView] = useState('guide');
   if (failed && !data) return <LoadError what="the rules" onRetry={load} />;
   if (!data) return <PageLoading />;
   const setRank = async (p, value) => {
@@ -101,70 +104,88 @@ export default function Rules() {
   return (
     <div className="space-y-6">
       {editing && <EditRules data={data} onClose={() => setEditing(false)} onSaved={load} />}
-      {data.manages && <Switch data={data} busy={busy} run={run} />}
-      <div className="grid gap-4 md:grid-cols-3">
-        {[
-          ['The job decides the card', 'Every kind of work has its own colour, emblem and landscape. The rank decides the clothes, so a promotion shows at once.'],
-          ['The level makes it grow', 'Every 100 points are a level, and each full month at the company adds 25 points. A card never goes back.'],
-          ['The month gives the points', 'You can earn up to 100 points a month, whatever your job is.'],
-        ].map(([title, text]) => <section key={title} className="card p-5"><h2 className="font-semibold">{title}</h2><p className="mt-1 text-ink-2">{text}</p></section>)}
-      </div>
-      <Card title="How a card grows" description="The seven stages, here on the card of a developer">
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 xl:grid-cols-7">
-          {STAGES.map(([name, level, about], i) => (
-            <li key={name} className="text-center">
-              <MemberCard person={{ craft: 'code', rank: 1, art: { look: 'm1' } }} stage={i} plain />
-              <p className="mt-1.5 font-semibold">{name}</p>
-              <p className="text-[13px] text-ink-3">From level {level}</p>
-              <p className="text-[13px] text-ink-3">{about}</p>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {data.manages && <Segmented label="What to show" value={view} onChange={setView} items={[['guide', 'The guide'], ['settings', 'Settings']]} />}
       {data.next && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-info-tint px-5 py-3 text-info">
           <p className="font-medium">New rules start on {formatDay(`${data.next.from}-01`)}. This page still shows the ones that count now.</p>
           {data.manages && <button type="button" disabled={busy} onClick={() => run(cardsAPI.dropRules, 'The rules stay as they are')} className="btn-secondary btn-sm">Keep the old rules</button>}
         </div>
       )}
-      <Card title="What gives points" description="Each piece of work counts once" action={data.manages && <button type="button" onClick={() => setEditing(true)} className="btn-secondary"><Pencil size={16} strokeWidth={1.75} /> Change the rules</button>}>
-        <div className="grid gap-x-10 gap-y-7 md:grid-cols-2">
-          {PARTS.map(([name], part) => (
-            <section key={name}>
-              <h3 className="mb-1 font-semibold">{name}</h3>
-              {part === 4 ? <p className="text-ink-2">The share of your working days on which you came on time. Approved leave costs nothing. Where nobody records attendance, the other four parts make up the 100.</p> : (
-                <ul className="divide-y divide-line">
-                  {Object.keys(RULES).filter((k) => data.parts[k] === part && data.points[k] > 0).map((k) => <li key={k} className="flex justify-between gap-4 py-2"><span className="text-ink-2">{RULES[k]}</span><b className="shrink-0 text-brand">+{data.points[k]}</b></li>)}
-                </ul>
-              )}
-            </section>
-          ))}
-          <section>
-            <h3 className="mb-1 font-semibold">Kept fair</h3>
-            <p className="text-ink-2">Long hours give nothing extra, nobody confirms their own work, and there is no list of best and worst. Only you, your manager, HR and the management see your points. They are not used for salaries.</p>
-          </section>
-        </div>
-      </Card>
-      <Card title="The most each part can give" description="It depends on the rank and always adds up to 100" flush>
-        <DataTable label="Most points by rank" rowKey={(r) => r.name} rows={RANKS.map((r, i) => ({ ...r, weights: data.weights[i] }))} columns={[{ label: 'Rank', cell: (r) => <span className="font-medium">{r.name}</span> }, ...PARTS.map(([label], i) => ({ label, right: true, cell: (r) => r.weights[i] }))]} />
-      </Card>
-      {data.manages && (
-        <Card title="Everybody's rank" description="It follows the designation. Choose another one where that does not fit." flush>
-          <DataTable
-            label="Ranks"
-            rows={data.people}
-            columns={[
-              { label: 'Employee', cell: (p) => <Person name={p.name} detail={p.job} /> },
-              { label: 'Department', cell: (p) => p.department || '—' },
-              { label: 'Rank', cell: (p) => (
-                <select aria-label={`Rank of ${p.name}`} disabled={busy} value={p.chosen ? p.rank : ''} onChange={(e) => setRank(p, e.target.value)} className="input w-full md:w-60">
-                  <option value="">{RANKS[p.byJob].name}, by designation</option>
-                  {RANKS.map((r, i) => <option key={r.name} value={i}>{r.name}</option>)}
-                </select>
-              ) },
-            ]}
-          />
-        </Card>
+      {view === 'settings' ? (
+        <>
+          <Switch data={data} busy={busy} run={run} />
+          <Card title="Points and limits" description="How much each piece of work gives, the team goal, and the most each part can give. New numbers start next month." action={<button type="button" onClick={() => setEditing(true)} className="btn-secondary"><Pencil size={16} strokeWidth={1.75} /> Change the rules</button>} flush />
+            <Card title="Everybody's rank" description="It follows the designation. Choose another one where that does not fit." flush>
+              <DataTable
+                label="Ranks"
+                rows={data.people}
+                columns={[
+                  { label: 'Employee', cell: (p) => <Person name={p.name} detail={p.job} /> },
+                  { label: 'Department', cell: (p) => p.department || '—' },
+                  { label: 'Rank', cell: (p) => (
+                    <select aria-label={`Rank of ${p.name}`} disabled={busy} value={p.chosen ? p.rank : ''} onChange={(e) => setRank(p, e.target.value)} className="input w-full md:w-60">
+                      <option value="">{RANKS[p.byJob].name}, by designation</option>
+                      {RANKS.map((r, i) => <option key={r.name} value={i}>{r.name}</option>)}
+                    </select>
+                  ) },
+                ]}
+              />
+            </Card>
+        </>
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              ['The job decides the card', 'Every kind of work has its own colour, emblem and landscape. The rank decides the clothes, so a promotion shows at once.'],
+              ['The level makes it grow', 'Every 100 points are a level, and each full month at the company adds 25 points. A card never goes back.'],
+              ['The month gives the points', 'You can earn up to 100 points a month, whatever your job is.'],
+            ].map(([title, text]) => <section key={title} className="card p-5"><h2 className="font-semibold">{title}</h2><p className="mt-1 text-ink-2">{text}</p></section>)}
+          </div>
+          <Card title="How a card grows" description="The seven stages, here on the card of a developer">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 xl:grid-cols-7">
+              {STAGES.map(([name, level, about], i) => (
+                <li key={name} className="text-center">
+                  <MemberCard person={{ craft: 'code', rank: 1, art: { look: 'm1' } }} stage={i} plain tilt />
+                  <p className="mt-1.5 font-semibold">{name}</p>
+                  <p className="text-[13px] text-ink-3">From level {level}</p>
+                  <p className="text-[13px] text-ink-3">{about}</p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card title="Every job has its own card" description="Find yours. The name on it is who you are in the story.">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4 xl:grid-cols-7">
+              {Object.entries(CRAFTS).map(([id, c], i) => (
+                <li key={id} className="text-center">
+                  <MemberCard person={{ craft: id, rank: 1 + (i % 3), art: { look: FACES[i % FACES.length] } }} stage={2 + (i % 2)} plain tilt />
+                  <p className="mt-1.5 font-semibold leading-5">{c.title}</p>
+                  <p className="mt-0.5 text-[13px] text-ink-3">{c.for}</p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card title="What gives points" description="Each piece of work counts once">
+            <div className="grid gap-x-10 gap-y-7 md:grid-cols-2">
+              {PARTS.map(([name], part) => (
+                <section key={name}>
+                  <h3 className="mb-1 font-semibold">{name}</h3>
+                  {part === 4 ? <p className="text-ink-2">The share of your working days on which you came on time. Approved leave costs nothing. Where nobody records attendance, the other four parts make up the 100.</p> : (
+                    <ul className="divide-y divide-line">
+                      {Object.keys(RULES).filter((k) => data.parts[k] === part && data.points[k] > 0).map((k) => <li key={k} className="flex justify-between gap-4 py-2"><span className="text-ink-2">{RULES[k]}</span><b className="shrink-0 text-brand">+{data.points[k]}</b></li>)}
+                    </ul>
+                  )}
+                </section>
+              ))}
+              <section>
+                <h3 className="mb-1 font-semibold">Kept fair</h3>
+                <p className="text-ink-2">Long hours give nothing extra, nobody confirms their own work, and there is no list of best and worst. Only you, your manager, HR and the management see your points. They are not used for salaries.</p>
+              </section>
+            </div>
+          </Card>
+          <Card title="The most each part can give" description="It depends on the rank and always adds up to 100" flush>
+            <DataTable label="Most points by rank" rowKey={(r) => r.name} rows={RANKS.map((r, i) => ({ ...r, weights: data.weights[i] }))} columns={[{ label: 'Rank', cell: (r) => <span className="font-medium">{r.name}</span> }, ...PARTS.map(([label], i) => ({ label, right: true, cell: (r) => r.weights[i] }))]} />
+          </Card>
+        </>
       )}
     </div>
   );

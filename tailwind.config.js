@@ -43,6 +43,8 @@ module.exports = {
         'fade-out': 'fade-out .16s ease-in forwards',
         'drawer-out': 'drawer-out .16s ease-in forwards',
         // A page that loads at once never flashes its grey shapes.
+        grow: 'grow .8s cubic-bezier(.2,.7,.2,1) both',
+        pop: 'pop .5s cubic-bezier(.2,.7,.2,1) both',
         late: 'fade .2s ease-out .15s both',
       },
     },
