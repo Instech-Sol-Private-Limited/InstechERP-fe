@@ -10,7 +10,7 @@ import { useAddParam } from '../../hooks/useTab';
 import { useMoney } from '../../hooks/useMoney';
 import { useRecords } from '../../hooks/useRecords';
 import { ROLE_LABELS } from '../../lib/nav';
-import { PORTAL_ROLES, canSeeSalaries, hasFullAccess } from '../../lib/roles';
+import { PORTAL_ROLES, canSeeSalaries, hasFullAccess, runsHr } from '../../lib/roles';
 import { errorText, toDateInput } from '../../lib/people';
 import { EMPLOYMENT_TYPES } from '../../lib/hr';
 import { useConfirm } from '../Confirm';
@@ -156,6 +156,8 @@ export default function EmployeesPanel() {
           employee={opened}
           salary={showSalaries && money.show(opened.basicSalary, 'PKR')}
           canManage={canManage}
+          givesAccess={runsHr(user)}
+          paid={showSalaries}
           seesDocuments={canManage || user?.role === 'accountant'}
           onEdit={() => edit(opened)}
           onAccess={() => setAccess(opened)}
@@ -183,7 +185,7 @@ export default function EmployeesPanel() {
                 { name: 'designationRef', label: 'Designation', options: designationOptions(editing), required: !editing._id, hint: designationHint(form.designationRef) },
                 { name: 'department', label: 'Department', optional: true, list: 'departments', hint: departments.length ? `In use: ${departments.slice(0, 4).join(', ')}` : undefined },
                 { name: 'manager', label: 'Manager', options: managerOptions(editing), hint: editing.supervisor && !editing.manager ? `Supervisor on record: ${editing.supervisor}` : 'Approves their leave and expenses, and reviews their work' },
-                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : hasCompanyEmail(form, welcome) ? 'Their private address, if you have it' : 'They sign in with it. Their login is made as soon as you add them' },
+                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : hasCompanyEmail(form, welcome) ? 'Their private address, if you have it' : 'People sign in with a company email. With one here, their login is made as soon as you add them' },
                 showSalaries && { name: 'basicSalary', label: 'Monthly salary (PKR)', type: 'number' },
                 { name: 'dateOfJoining', label: 'Joining date', type: 'date', ...(editing._id ? { optional: true } : { required: true }) },
                 !editing._id && companyEmailField({ setup: welcome, name: (f) => f.employeeName }),
@@ -192,18 +194,18 @@ export default function EmployeesPanel() {
             },
             {
               title: 'Contact and personal details',
-              about: 'Phone, CNIC, birthday, address, emergency contact',
+              about: `Phone, ${showSalaries ? 'CNIC, ' : ''}birthday, address, emergency contact`,
               more: true,
               fields: [
                 { name: 'contactNumber', label: 'Phone', type: 'tel', optional: true },
-                { name: 'cnic', label: 'CNIC', optional: true },
+                showSalaries && { name: 'cnic', label: 'CNIC', optional: true },
                 { name: 'birthday', label: 'Birthday', type: 'date', optional: true },
                 { name: 'address', label: 'Home address', wide: true, optional: true, maxLength: 300 },
                 { name: 'emergencyName', label: 'Emergency contact', optional: true, maxLength: 90, hint: 'They can fill these in under My account' },
                 { name: 'emergencyPhone', label: 'Emergency phone', type: 'tel', optional: true, maxLength: 40 },
               ],
             },
-            {
+            showSalaries && {
               title: 'Bank',
               about: 'Where the salary goes',
               more: true,
@@ -225,7 +227,7 @@ export default function EmployeesPanel() {
                 { name: 'notes', label: 'Notes', type: 'textarea', wide: true, optional: true },
               ],
             },
-          ]}
+          ].filter(Boolean)}
         />
       )}
       {failed ? (

@@ -6,6 +6,7 @@ import { settingsAPI } from '../../../lib/api';
 import { STAGES } from '../../../lib/approvals';
 import { errorText } from '../../../lib/people';
 import { Field } from '../../../components/RecordForm';
+import SecurityCard from '../../../components/SecurityCard';
 import { Card, PageHeader } from '../../../components/ui';
 
 function RateCard() {
@@ -82,7 +83,10 @@ export default function SettingsPage() {
       <PageHeader title="Settings" />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <ApprovalsCard />
-        <RateCard />
+        <div className="space-y-6">
+          <SecurityCard />
+          <RateCard />
+        </div>
       </div>
     </>
   );
