@@ -20,6 +20,11 @@ const SLACK = { no_sender: ' The Slack invite was not sent, because the ERP has 
 const READING = { created: 'is ready. They read it in the ERP under Email.', existing: 'is saved. To read it in the ERP, they connect it once under Email with its password.' };
 const emailText = (e) => (READING[e.state] ? `Company email ${e.address} ${READING[e.state]}${SLACK[e.slack] || ''}` : `The company email was not added. ${e.reason} Open their profile under Employees to try again. Their login is made then.`);
 
+// What to copy for somebody whose login is ready.
+export const signInText = (l) => `Your Instech ERP login\nAddress: ${window.location.origin}/login\nEmail: ${l.email}\nOne-time password: ${l.password}\nIt works until ${shortDate(l.expiresAt)}. You choose your own password when you sign in.`;
+// Why there is no login, in a sentence. Nothing when there is one.
+export const noLoginText = (login, email) => (email && !READING[email.state] ? emailText(email) : TEXT[login?.state]?.(login)[1]);
+
 // `email` is what happened with their company email, when one was asked for.
 function Dialog({ name, login: l, email, onClose }) {
   const ref = useDialog(onClose);
@@ -29,7 +34,7 @@ function Dialog({ name, login: l, email, onClose }) {
   const rows = ready && [['Address', address], ['Email', l.email], ['One-time password', l.password], ['Works until', shortDate(l.expiresAt)], ['Role', ROLE_LABELS[l.role]]];
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`Your Instech ERP login\nAddress: ${address}\nEmail: ${l.email}\nOne-time password: ${l.password}\nIt works until ${shortDate(l.expiresAt)}. You choose your own password when you sign in.`);
+      await navigator.clipboard.writeText(signInText(l));
       toast.success('Copied');
     } catch {
       toast.error('Could not copy. Select the text instead');

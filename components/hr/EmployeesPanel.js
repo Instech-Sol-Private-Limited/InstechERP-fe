@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Upload } from 'lucide-react';
 import { companyEmailAPI, designationsAPI, employeesAPI, settingsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAddParam } from '../../hooks/useTab';
@@ -149,7 +150,7 @@ export default function EmployeesPanel() {
 
   return (
     <>
-      <PageHeader title="Employees" actions={add} />
+      <PageHeader title="Employees" actions={add && <>{runsHr(user) && <Link href="/hr/import" className="btn-secondary"><Upload size={16} strokeWidth={1.5} /> Import</Link>}{add}</>} />
       {signInDetails}
       {opened && (
         <EmployeeProfile
