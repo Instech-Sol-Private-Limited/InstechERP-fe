@@ -1,25 +1,29 @@
-import Brand, { Mark } from './Brand';
+import Brand from './Brand';
+import LoginCards from './LoginCards';
 
+// The page around signing in and choosing the first password.
 export default function AuthScreen({ title, description, children, footer }) {
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-2">
-      <div className="hidden flex-col justify-between overflow-hidden bg-brand-dark p-12 text-white lg:flex">
+    <div className="min-h-screen bg-brand-dark lg:grid lg:grid-cols-[1.1fr_1fr]">
+      <div className="hidden min-h-screen flex-col overflow-hidden p-10 text-white lg:flex xl:p-12">
         <Brand dark />
-        <div>
-          <Mark dark className="h-auto w-64" />
-          <p className="mt-14 max-w-md text-[40px] font-medium leading-[1.1] tracking-tight">Projects, money and people, in one place</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-10 py-8">
+          <LoginCards />
+          <p className="text-center text-[28px] font-medium leading-[1.2] tracking-tight xl:text-[32px]">Good work makes your card grow</p>
         </div>
-        <p className="text-[13px] leading-5 text-white/70">Instech Sol (Pvt) Ltd<br />AI and software development company, Islamabad</p>
+        <p className="text-[13px] text-white/70">Instech Sol (Pvt) Ltd, Islamabad</p>
       </div>
-      <main className="flex min-h-screen flex-col justify-center px-4 py-10 sm:px-8">
-        <div className="mx-auto w-full max-w-sm animate-rise">
-          <Brand className="mb-10 text-ink lg:hidden" />
-          <h1 className="text-[30px] leading-9">{title}</h1>
-          <p className="mt-1 text-ink-3">{description}</p>
-          <div className="mt-8">{children}</div>
-          <p className="mt-8 text-ink-3">{footer}</p>
-        </div>
-      </main>
+      <div className="flex min-h-screen flex-col lg:bg-surface">
+        <div className="px-6 py-8 text-white lg:hidden"><Brand dark /></div>
+        <main className="flex flex-1 flex-col rounded-t-[24px] bg-surface px-6 py-10 sm:px-8 lg:justify-center lg:rounded-none">
+          <div className="mx-auto w-full max-w-sm animate-rise">
+            <h1 className="text-[32px] leading-10">{title}</h1>
+            <p className="mt-2 text-base text-ink-2">{description}</p>
+            <div className="mt-8">{children}</div>
+            {footer && <div className="mt-8 border-t border-line pt-6 text-ink-2">{footer}</div>}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

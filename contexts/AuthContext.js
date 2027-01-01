@@ -47,12 +47,6 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const register = async (name, email, password, currency, role = 'admin') => {
-    const { data } = await authAPI.register({ name, email, password, currency, role });
-    saveSession(data.token, data.user);
-    return data.user;
-  };
-
   const logout = () => {
     forgetCards();
     clearSession();
@@ -66,7 +60,7 @@ export function AuthProvider({ children }) {
   const updateUser = (updates) => setUser((prev) => ({ ...prev, ...updates }));
 
   return (
-    <AuthContext.Provider value={{ user, loading, retry, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, retry, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
