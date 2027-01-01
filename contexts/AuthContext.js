@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { authAPI } from '../lib/api';
+import { forgetCards } from '../lib/portrait';
 
 const AuthContext = createContext(null);
 
@@ -52,7 +53,10 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const logout = () => clearSession();
+  const logout = () => {
+    forgetCards();
+    clearSession();
+  };
 
   const retry = () => {
     setLoading(true);

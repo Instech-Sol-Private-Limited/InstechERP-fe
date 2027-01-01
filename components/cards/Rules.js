@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Pencil } from 'lucide-react';
 import { cardsAPI } from '../../lib/api';
-import { PARTS, RANKS, RULES, TIERS } from '../../lib/cards';
+import { PARTS, RANKS, RULES, STAGES } from '../../lib/cards';
 import { formatDay, plural } from '../../lib/people';
 import { useRecords } from '../../hooks/useRecords';
-import { Mark } from '../Brand';
 import RecordForm from '../RecordForm';
+import MemberCard from './MemberCard';
 import { Card, DataTable, LoadError, PageLoading, Person, SearchInput, Segmented } from '../ui';
 
 const MODES = [['all', 'Everybody'], ['some', 'Chosen people'], ['off', 'Nobody']];
@@ -17,19 +17,17 @@ const MODES = [['all', 'Everybody'], ['some', 'Chosen people'], ['off', 'Nobody'
 function Switch({ data, busy, run }) {
   const [mode, setMode] = useState(data.mode);
   const [chosen, setChosen] = useState(data.chosen.map(String));
-  const [shows, setShows] = useState(data.showSuits);
   const [query, setQuery] = useState('');
-  const saved = JSON.stringify([data.mode, data.chosen, data.showSuits]);
+  const saved = JSON.stringify([data.mode, data.chosen]);
   useEffect(() => {
     setMode(data.mode);
     setChosen(data.chosen.map(String));
-    setShows(data.showSuits);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const departments = [...new Set(data.people.map((p) => p.department).filter(Boolean))].sort();
   const toggle = (ids, on) => setChosen((now) => (on ? [...new Set([...now, ...ids])] : now.filter((id) => !ids.includes(id))));
-  const same = mode === data.mode && shows === data.showSuits && (mode !== 'some' || [...chosen].sort().join() === data.chosen.map(String).sort().join());
+  const same = mode === data.mode && (mode !== 'some' || [...chosen].sort().join() === data.chosen.map(String).sort().join());
   const save = async () => {
-    await run(() => cardsAPI.saveSettings({ mode, showSuits: shows, ...(mode === 'some' && { people: chosen }) }), 'Saved');
+    await run(() => cardsAPI.saveSettings({ mode, ...(mode === 'some' && { people: chosen }) }), 'Saved');
     window.dispatchEvent(new Event('cards-changed'));
   };
   const people = data.people.filter((p) => `${p.name} ${p.job} ${p.department}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -53,7 +51,6 @@ function Switch({ data, busy, run }) {
           <p className="mt-2 text-[13px] text-ink-3">{plural(chosen.length, 'person', 'people')} chosen</p>
         </div>
       )}
-      {mode !== 'off' && <label className="mt-5 flex cursor-pointer items-center gap-3"><input type="checkbox" checked={shows} onChange={(e) => setShows(e.target.checked)} className="h-[18px] w-[18px] accent-brand" /> Colleagues see each other&apos;s card of the month</label>}
     </Card>
   );
 }
@@ -61,13 +58,12 @@ function Switch({ data, busy, run }) {
 const toForm = (r) => ({
   teamGoal: r.teamGoal,
   ...Object.fromEntries(Object.entries(r.points).map(([k, n]) => [`p_${k}`, n])),
-  ...Object.fromEntries(r.cut.map((n, i) => [`c_${i}`, n])),
   ...Object.fromEntries(r.weights.flatMap((w, i) => w.map((n, j) => [`w_${i}_${j}`, n]))),
 });
-const fromForm = (f) => ({
+const fromForm = (f, cut) => ({
+  cut,
   teamGoal: Number(f.teamGoal),
   points: Object.fromEntries(Object.keys(RULES).map((k) => [k, Number(f[`p_${k}`])])),
-  cut: [0, 1, 2, 3].map((i) => Number(f[`c_${i}`])),
   weights: RANKS.map((_, i) => PARTS.map((__, j) => Number(f[`w_${i}_${j}`]))),
 });
 const number = (name, label, max, more = {}) => ({ name, label, type: 'number', required: true, step: 1, max, ...more });
@@ -80,12 +76,11 @@ function EditRules({ data, onClose, onSaved }) {
       initial={toForm(data.next?.weights ? data.next : data)}
       onClose={onClose}
       onSave={async (form) => {
-        await cardsAPI.saveRules(fromForm(form));
+        await cardsAPI.saveRules(fromForm(form, data.cut));
         toast.success(`The new rules start on ${formatDay(data.startsOn)}`);
         onSaved();
       }}
       sections={(form) => [
-        { title: 'Points each card needs in a month', fields: TIERS.slice(1).map((s, i) => number(`c_${i}`, s.name, 100, { min: 1 })) },
         { title: 'The team goal', fields: [number('teamGoal', 'Finished tasks a week', 500, { min: 1 })] },
         ...PARTS.slice(0, 4).map(([name], part) => ({ title: `Points for ${name.toLowerCase()}`, more: true, fields: Object.keys(RULES).filter((k) => data.parts[k] === part).map((k) => number(`p_${k}`, RULES[k], 20)) })),
         ...RANKS.map((r, i) => ({ title: `Most points: ${r.name}`, about: `${PARTS.reduce((n, _, j) => n + (Number(form[`w_${i}_${j}`]) || 0), 0)} of 100 shared out`, more: true, fields: PARTS.map(([name], j) => number(`w_${i}_${j}`, name, j === 4 ? 60 : 100)) })),
@@ -109,18 +104,19 @@ export default function Rules() {
       {data.manages && <Switch data={data} busy={busy} run={run} />}
       <div className="grid gap-4 md:grid-cols-3">
         {[
-          ['The rank follows the job', 'It changes with a promotion, never with points.'],
-          ['The card follows the month', 'You can earn up to 100 points a month. The card you reach is yours at once, and stays for the month after.'],
-          ['The level follows your whole time', 'Every 100 points are a level, and each full month at the company adds 25 points. It never goes down.'],
+          ['The job decides the card', 'Every kind of work has its own colour, emblem and landscape. The rank decides the clothes, so a promotion shows at once.'],
+          ['The level makes it grow', 'Every 100 points are a level, and each full month at the company adds 25 points. A card never goes back.'],
+          ['The month gives the points', 'You can earn up to 100 points a month, whatever your job is.'],
         ].map(([title, text]) => <section key={title} className="card p-5"><h2 className="font-semibold">{title}</h2><p className="mt-1 text-ink-2">{text}</p></section>)}
       </div>
-      <Card title="The five cards" description="Points you need in one month">
-        <ul className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {TIERS.map((t, i) => (
-            <li key={t.name}>
-              <div className={`flex aspect-[1.586] items-start justify-between rounded-xl p-3.5 shadow-lift ${t.card}`}><Mark dark={t.dark} className="h-4" /></div>
-              <p className="mt-2.5 font-semibold">{t.name}</p>
-              <p className="text-[13px] text-ink-3">{i ? `From ${data.cut[i - 1]} points` : 'Where everybody starts'}</p>
+      <Card title="How a card grows" description="The seven stages, here on the card of a developer">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 xl:grid-cols-7">
+          {STAGES.map(([name, level, about], i) => (
+            <li key={name} className="text-center">
+              <MemberCard person={{ craft: 'code', rank: 1, art: { look: 'm1' } }} stage={i} plain />
+              <p className="mt-1.5 font-semibold">{name}</p>
+              <p className="text-[13px] text-ink-3">From level {level}</p>
+              <p className="text-[13px] text-ink-3">{about}</p>
             </li>
           ))}
         </ul>
