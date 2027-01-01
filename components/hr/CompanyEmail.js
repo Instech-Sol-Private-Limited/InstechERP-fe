@@ -26,21 +26,21 @@ export const suggestAddress = (name) => {
 // The form keeps `emailKind` ("new", "existing" or "none") and, once somebody typed one, `localPart`.
 // A new mailbox needs Hostinger. Without it, HR can only type an address that exists.
 const kindOf = (form, setup) => (!setup.domain && form.emailKind === 'new' ? 'existing' : form.emailKind);
-const partOf = (form, setup, name) => form.localPart ?? (kindOf(form, setup) === 'new' ? suggestAddress(name) : '');
+export const partOf = (form, setup, name) => form.localPart ?? (kindOf(form, setup) === 'new' ? suggestAddress(name) : '');
 // What the server asks for, or nothing.
 export const wantedEmail = (form, setup, name) => (!setup.companyDomain || kindOf(form, setup) === 'none' ? undefined : { kind: kindOf(form, setup), localPart: partOf(form, setup, name) });
 export const hasCompanyEmail = (form, setup) => !!setup.companyDomain && kindOf(form, setup) !== 'none';
 
-function AddressInput({ domain, value, onChange }) {
+export function AddressInput({ domain, value, onChange, ...props }) {
   return (
     <span className="flex items-center gap-2">
-      <input name="localPart" className="input min-w-0 flex-1" required maxLength={50} autoComplete="off" autoCapitalize="none" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))} />
+      <input name="localPart" className="input min-w-0 flex-1" required maxLength={50} autoComplete="off" autoCapitalize="none" spellCheck={false} {...props} value={value} onChange={(e) => onChange(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))} />
       <span className="max-w-[55%] shrink-0 truncate text-ink-2">@{domain}</span>
     </span>
   );
 }
 
-const KINDS = [['new', 'Create a new one'], ['existing', 'Already exists'], ['none', 'Not now']];
+export const KINDS = [['new', 'Create a new one'], ['existing', 'Already exists'], ['none', 'Not now']];
 
 // A field for RecordForm. `later` offers to leave it out.
 export const companyEmailField = ({ setup, name, later = true }) => setup.companyDomain && {
