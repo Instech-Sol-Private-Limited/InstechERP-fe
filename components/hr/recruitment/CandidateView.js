@@ -10,7 +10,7 @@ import { formatDay, formatMoment, plural, sentence, shortDate, statusLabel } fro
 import { canSeeSalaries, hasFullAccess, runsHr } from '../../../lib/roles';
 import { useConfirm } from '../../Confirm';
 import RecordForm from '../../RecordForm';
-import { addressIn, companyEmailField, useCompanyEmail } from '../CompanyEmail';
+import { companyEmailField, useCompanyEmail, wantedEmail } from '../CompanyEmail';
 import { useSignInDetails } from '../SignInDetails';
 import { Badge, Card, Empty, PageHeader, StatusBadge } from '../../ui';
 import { CandidateForm, InterviewForm, OfferForm, ScorecardForm } from './forms';
@@ -63,14 +63,14 @@ function Offer({ candidate: c, user, busy, run, onPrepare }) {
     if (reason !== null) set('declined', 'Saved', { reason });
   };
   const about = `This adds them to Employees with the salary from the offer, and starts their onboarding for ${formatDay(o.joiningDate)}. Their login is made too.`;
-  const hireNow = async (createEmail) => {
+  const hireNow = async (wanted) => {
     let made;
-    const done = await run(async () => { made = (await recruitmentAPI.hire(c._id, { createEmail })).data.data; }, `${c.name} is hired`);
+    const done = await run(async () => { made = (await recruitmentAPI.hire(c._id, { wantedEmail: wanted })).data.data; }, `${c.name} is hired`);
     if (done) showLogin(c.name, made.login, () => router.push('/hr?tab=onboarding'), made.companyEmail);
     return done;
   };
   const hire = async () => {
-    if (welcome.domain) setHiring(true);
+    if (welcome.companyDomain) setHiring(true);
     else if (await confirm({ title: `Hire ${c.name}?`, body: about, action: 'Hire', danger: false })) hireNow();
   };
   if (!isHr) return null;
@@ -83,7 +83,7 @@ function Offer({ candidate: c, user, busy, run, onPrepare }) {
   return (
     <>
     {signInDetails}
-    {hiring && <RecordForm title={`Hire ${c.name}?`} description={about} submitLabel="Hire" initial={{ makeEmail: true }} onClose={() => setHiring(false)} onSave={(form) => hireNow(addressIn(form, c.name))} sections={[{ fields: [companyEmailField({ setup: welcome, name: () => c.name })] }]} />}
+    {hiring && <RecordForm title={`Hire ${c.name}?`} description={about} submitLabel="Hire" initial={{ emailKind: 'new' }} onClose={() => setHiring(false)} onSave={(form) => hireNow(wantedEmail(form, welcome, c.name))} sections={[{ fields: [companyEmailField({ setup: welcome, name: () => c.name })] }]} />}
     <Card title="Job offer" description={status === 'none' ? undefined : nameIn(OFFER_STEPS, status)} action={<>{c.stage !== 'hired' && status !== 'accepted' && status !== 'declined' && status !== 'none' && <button type="button" onClick={onPrepare} className="btn-quiet btn-sm">Change</button>}{buttons}</>}>
       {status === 'none' && o.comment && <p className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-warn">Changes requested: {o.comment}</p>}
       {o.salary ? (

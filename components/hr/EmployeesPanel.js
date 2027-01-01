@@ -15,7 +15,7 @@ import { errorText, toDateInput } from '../../lib/people';
 import { EMPLOYMENT_TYPES } from '../../lib/hr';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
-import { CompanyEmailForm, addressIn, companyEmailField, useCompanyEmail } from './CompanyEmail';
+import { CompanyEmailForm, companyEmailField, hasCompanyEmail, useCompanyEmail, wantedEmail } from './CompanyEmail';
 import EmployeeProfile from './EmployeeProfile';
 import PortalAccessForm from './PortalAccessForm';
 import { useSignInDetails } from './SignInDetails';
@@ -57,7 +57,7 @@ export default function EmployeesPanel() {
   const [emailFor, setEmailFor] = useState(null);
   const welcome = useCompanyEmail(user);
   const money = useMoney(rate);
-  const startAdding = () => setEditing({ ...blank, makeEmail: true });
+  const startAdding = () => setEditing({ ...blank, emailKind: 'new' });
   useAddParam(startAdding, canManage);
   // Someone picked in the search shows up whatever their status, with their profile open when it can only be them.
   const answered = useRef(null);
@@ -109,7 +109,7 @@ export default function EmployeesPanel() {
     if (showSalaries) data.basicSalary = Number(form.basicSalary || 0);
     else delete data.basicSalary;
     if (!data.designationRef) delete data.designationRef;
-    const res = await (form._id ? employeesAPI.update(form._id, data) : employeesAPI.create({ ...data, ...(welcome.domain && { createEmail: addressIn(form, form.employeeName) }) }));
+    const res = await (form._id ? employeesAPI.update(form._id, data) : employeesAPI.create({ ...data, wantedEmail: wantedEmail(form, welcome, form.employeeName) }));
     toast.success(form._id ? 'Employee updated' : 'Employee added');
     showLogin(form.employeeName, res.data.data.login, null, form._id ? null : res.data.data.companyEmail);
     load();
@@ -183,7 +183,7 @@ export default function EmployeesPanel() {
                 { name: 'designationRef', label: 'Designation', options: designationOptions(editing), required: !editing._id, hint: designationHint(form.designationRef) },
                 { name: 'department', label: 'Department', optional: true, list: 'departments', hint: departments.length ? `In use: ${departments.slice(0, 4).join(', ')}` : undefined },
                 { name: 'manager', label: 'Manager', options: managerOptions(editing), hint: editing.supervisor && !editing.manager ? `Supervisor on record: ${editing.supervisor}` : 'Approves their leave and expenses, and reviews their work' },
-                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : welcome.domain && form.makeEmail ? 'Their private address, if you have it' : 'They sign in with it. Their login is made as soon as you add them' },
+                { name: 'email', label: 'Email', type: 'email', optional: true, hint: editing._id ? undefined : hasCompanyEmail(form, welcome) ? 'Their private address, if you have it' : 'They sign in with it. Their login is made as soon as you add them' },
                 showSalaries && { name: 'basicSalary', label: 'Monthly salary (PKR)', type: 'number' },
                 { name: 'dateOfJoining', label: 'Joining date', type: 'date', ...(editing._id ? { optional: true } : { required: true }) },
                 !editing._id && companyEmailField({ setup: welcome, name: (f) => f.employeeName }),

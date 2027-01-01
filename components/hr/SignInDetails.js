@@ -15,14 +15,15 @@ const TEXT = {
   failed: () => ['No login yet', 'The login could not be made. Open their profile under Employees and choose Sign-in access to try again.'],
 };
 
-const SLACK = { sending: ' The Slack invite is on its way to it.', old_link: ' The Slack invite waits, because the invite link has run out. Add a new one under Onboarding, Email and Slack.' };
-const emailText = (e) => (e.state === 'created' ? `Company email ${e.address} is ready. They read it in the ERP under Email.${SLACK[e.slack] || ''}` : `The company email was not created. ${e.reason} You can try again from their profile under Employees.`);
+const SLACK = { no_sender: ' The Slack invite was not sent, because the ERP has no mailbox to send it from. Add a shared one, such as hr@, under Email, Mailboxes.', sending: ' The Slack invite is on its way to it.', old_link: ' The Slack invite waits, because the invite link has run out. Add a new one under Onboarding, Email and Slack.' };
+const READING = { created: 'is ready. They read it in the ERP under Email.', existing: 'is saved. To read it in the ERP, they connect it once under Email with its password.' };
+const emailText = (e) => (READING[e.state] ? `Company email ${e.address} ${READING[e.state]}${SLACK[e.slack] || ''}` : `The company email was not added. ${e.reason} Open their profile under Employees to try again. Their login is made then.`);
 
 // `email` is what happened with their company email, when one was asked for.
 function Dialog({ name, login: l, email, onClose }) {
   const ref = useDialog(onClose);
   const ready = l?.state === 'ready';
-  const [title, body] = ready ? [`Sign-in details for ${name}`, 'Give these to them yourself; the ERP does not email them. The password is only shown now, and they choose their own when they sign in.'] : TEXT[l?.state]?.(l) || [email.state === 'created' ? 'Company email created' : 'No company email yet', ''];
+  const [title, body] = ready ? [`Sign-in details for ${name}`, 'Give these to them yourself; the ERP does not email them. The password is only shown now, and they choose their own when they sign in.'] : TEXT[l?.state]?.(l) || [READING[email.state] ? 'Company email saved' : 'No company email yet', ''];
   const address = `${window.location.origin}/login`;
   const rows = ready && [['Address', address], ['Email', l.email], ['One-time password', l.password], ['Works until', shortDate(l.expiresAt)], ['Role', ROLE_LABELS[l.role]]];
   const copy = async () => {
@@ -38,7 +39,7 @@ function Dialog({ name, login: l, email, onClose }) {
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="w-full max-w-md rounded-xl bg-surface p-5 shadow-float animate-rise focus:outline-none">
         <h2 className="text-base">{title}</h2>
         {body && <p className="mt-1 text-ink-2">{!ready && <>{name}: </>}{body}</p>}
-        {email && <p className={`mt-3 break-words rounded-lg px-3 py-2.5 ${email.state === 'created' ? 'bg-canvas' : 'bg-warn-tint text-warn'}`}>{emailText(email)}</p>}
+        {email && <p className={`mt-3 break-words rounded-lg px-3 py-2.5 ${READING[email.state] ? 'bg-canvas' : 'bg-warn-tint text-warn'}`}>{emailText(email)}</p>}
         {rows && (
           <dl className="mt-4 divide-y divide-line rounded-lg border border-line">
             {rows.map(([label, value]) => <div key={label} className="flex gap-3 px-4 py-2"><dt className="w-36 shrink-0 text-ink-3">{label}</dt><dd className={`min-w-0 flex-1 break-all ${label === 'One-time password' ? 'font-mono font-medium' : 'font-medium'}`}>{value}</dd></div>)}
