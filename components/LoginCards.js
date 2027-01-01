@@ -7,7 +7,7 @@ import Words from './cards/Words';
 const CARDS = [
   { file: 'design', person: { name: 'The Architect', job: 'UI/UX Design', level: 15 }, stage: 3, className: 'z-0 -mr-[6%] w-[35%] -rotate-[9deg]', delay: '.1s' },
   { file: 'code', person: { name: 'The Codesmith', job: 'Development', level: 25 }, stage: 5, className: 'z-10 w-[41%]', delay: '.25s' },
-  { file: 'money', person: { name: 'The Keeper of Coins', job: 'Accounts', level: 20 }, stage: 4, className: 'z-0 -ml-[6%] w-[35%] rotate-[9deg]', delay: '.4s' },
+  { file: 'test', person: { name: 'The Bug Hunter', job: 'Quality', level: 20 }, stage: 4, className: 'z-0 -ml-[6%] w-[35%] rotate-[9deg]', delay: '.4s' },
 ];
 
 function LoginCard({ file, person, stage, className, delay }) {
