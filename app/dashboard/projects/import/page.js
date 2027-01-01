@@ -16,6 +16,9 @@ const FORMAT = 'instech-projects';
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
+// What a project that is here already still gets from the file.
+const fillsIn = ({ brief, milestones, tasks }) => [brief && 'the brief', milestones > 0 && plural(milestones, 'milestone'), tasks > 0 && plural(tasks, 'task')].filter(Boolean).join(', ');
+
 // Work whose last date was more than a month ago is probably finished. The person decides.
 function looksFinished({ deadline, steps }) {
   const dates = [deadline, ...listOf(steps).map((s) => s?.due)].filter(Boolean);
@@ -58,7 +61,7 @@ export default function ImportProjectsPage() {
       if (content?.format !== FORMAT || !Array.isArray(content.projects)) throw new Error('This is not a project import file.');
       const { data } = await deliveryAPI.checkImport(content.projects);
       const only = managers.length === 1 ? managers[0]._id : '';
-      setRows(content.projects.map((entry, i) => ({ id: i, entry, ...data.data[i], chosen: !data.data[i].exists && !data.data[i].problem, finished: !!entry && looksFinished(entry), manager: only })));
+      setRows(content.projects.map((entry, i) => ({ id: i, entry, ...data.data[i], chosen: (!data.data[i].exists || !!data.data[i].adds) && !data.data[i].problem, finished: data.data[i].exists ? !!data.data[i].finished : !!entry && looksFinished(entry), manager: only })));
       setFile(chosen.name);
     } catch (err) {
       setFile('');
@@ -70,13 +73,13 @@ export default function ImportProjectsPage() {
 
   const change = (id, patch) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const chosen = rows.filter((r) => r.chosen);
-  const unmanaged = chosen.filter((r) => !r.finished && !r.manager).length;
+  const unmanaged = chosen.filter((r) => !r.finished && !r.manager && (!r.exists || r.adds.manager)).length;
 
   const save = async () => {
     setBusy(true);
     try {
       const { data } = await deliveryAPI.importProjects(chosen.map((r) => ({ ...r.entry, finished: r.finished, manager: r.manager || null })));
-      setResult(data.data);
+      setResult({ updated: [], ...data.data });
       setRows([]);
     } catch (err) {
       toast.error(errorText(err, 'Could not import the projects'));
@@ -103,9 +106,9 @@ export default function ImportProjectsPage() {
     <>
       <PageHeader title="Import projects" description="Bring projects in from a prepared file. You see everything before it is saved." back={{ href: '/dashboard/projects', label: 'Projects' }} actions={(rows.length > 0 || result) && pickFile} />
       {result && (
-        <Card title={result.added.length ? `${plural(result.added.length, 'project')} added` : 'Nothing was added'} description={result.skipped.length ? `Already here, so left alone: ${result.skipped.join(', ')}` : 'Prices are empty. Open each project to fill in what the client pays.'}>
+        <Card title={result.added.length || result.updated.length ? [result.added.length > 0 && `${plural(result.added.length, 'project')} added`, result.updated.length > 0 && `${plural(result.updated.length, 'project')} filled in`].filter(Boolean).join(', ') : 'Nothing was added'} description={result.skipped.length ? `Already complete, so left alone: ${result.skipped.join(', ')}` : result.added.length ? 'New projects have no price yet. Open each one to fill in what the client pays.' : undefined}>
           <ul className="space-y-2">
-            {result.added.map((p) => <li key={p._id}><Link href={`/dashboard/projects/${p._id}`} className="link">{p.name}</Link></li>)}
+            {[...result.added, ...result.updated].map((p) => <li key={p._id}><Link href={`/dashboard/projects/${p._id}`} className="link">{p.name}</Link></li>)}
           </ul>
         </Card>
       )}
@@ -115,7 +118,7 @@ export default function ImportProjectsPage() {
           <Card
             flush
             title={file}
-            description="Finished projects are kept as a record and do not count in the KPIs. Open work with a past date counts as late."
+            description="Projects that are already here only get what they do not have yet. Finished projects are kept as a record and do not count in the KPIs. Open work with a past date counts as late."
             action={managers.length > 1 && (
               <select aria-label="Project manager for all" className="input" value="" onChange={(e) => setRows((all) => all.map((r) => ({ ...r, manager: e.target.value })))}>
                 <option value="" disabled>Same manager for all</option>
@@ -130,7 +133,7 @@ export default function ImportProjectsPage() {
               columns={[
                 { label: 'Project', cell: (r) => (
                   <label className="flex items-start gap-3">
-                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={r.chosen} disabled={r.exists || !!r.problem} onChange={(e) => change(r.id, { chosen: e.target.checked })} />
+                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={r.chosen} disabled={(r.exists && !r.adds) || !!r.problem} onChange={(e) => change(r.id, { chosen: e.target.checked })} />
                     <span className="min-w-0 break-words text-left"><span className="block font-medium">{r.entry?.name || 'No name'}</span><span className="block text-[13px] text-ink-3">{r.entry?.clientName || 'No client'}, {labelOf(PLATFORMS, r.entry?.platform)}</span>{r.problem && <span className="block text-[13px] text-bad">{r.problem}</span>}</span>
                   </label>
                 ) },
@@ -140,13 +143,13 @@ export default function ImportProjectsPage() {
                   return <span className="block"><span className={`block whitespace-nowrap ${deadline && deadline < localToday() && !r.finished ? 'text-bad' : ''}`}>{deadline ? `Due ${shortDate(deadline)}` : 'No deadline'}</span>{early && <span className="block text-[13px] text-bad">A step is due before the start</span>}</span>;
                 } },
                 { label: 'Work', cell: (r) => plural(listOf(r.entry?.steps).reduce((n, s) => n + listOf(s?.tasks).length, 0), 'task') },
-                { label: 'Status', cell: (r) => (r.exists ? <Badge>Already here</Badge> : r.problem ? <Badge tone="bad">Not possible</Badge> : (
+                { label: 'Status', cell: (r) => (r.exists ? <span className="block"><Badge>Already here</Badge>{r.adds && <span className="mt-1 block text-[13px] text-ink-3">{`Adds ${fillsIn(r.adds)}`}</span>}</span> : r.problem ? <Badge tone="bad">Not possible</Badge> : (
                   <select aria-label={`Status of ${r.entry.name}`} className="input min-w-[8rem]" value={r.finished ? 'finished' : 'active'} disabled={!r.chosen} onChange={(e) => change(r.id, { finished: e.target.value === 'finished' })}>
                     <option value="active">Active</option>
                     <option value="finished">Finished</option>
                   </select>
                 )) },
-                { label: 'Project manager', cell: (r) => (r.exists || r.problem ? '—' : picker(r)) },
+                { label: 'Project manager', cell: (r) => (r.problem || (r.exists && !r.adds?.manager) ? '—' : picker(r)) },
               ]}
             />
           </Card>
