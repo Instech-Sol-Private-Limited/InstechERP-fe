@@ -46,6 +46,7 @@ const ALSO = {
   '/portal?tab=account': 'password picture photo address phone emergency salary designation profile',
   '/dashboard/automations': 'workflow reminders',
   '/dashboard/ai': 'claude artificial intelligence cost price usage limit key',
+  '/dashboard/activity': 'audit history deleted records trash recycle bin serilog errors who changed',
 };
 
 export default function CommandSearch({ user, groups, onClose }) {
