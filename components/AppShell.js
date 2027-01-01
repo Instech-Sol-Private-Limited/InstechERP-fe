@@ -11,6 +11,7 @@ import { PicturesProvider } from '../contexts/PicturesContext';
 import { ShellProvider } from '../contexts/ShellContext';
 import Brand from './Brand';
 import ChoosePassword from './ChoosePassword';
+import SetUpTwoStep from './SetUpTwoStep';
 import { approvalsAPI, bdAPI, forgetCopies, mailAPI, managementAPI, meetingsAPI, requestsAPI, tasksAPI } from '../lib/api';
 import { pinnedPages, togglePin } from '../lib/pins';
 import { rememberPage } from '../lib/recent';
@@ -30,7 +31,7 @@ import { useDialog } from './useDialog';
 // How much waits for this person, by menu item. Checked again on every page and after each answer.
 function useWaiting(user, pathname) {
   const [waiting, setWaiting] = useState({});
-  const signedIn = !!user && !user.mustChangePassword;
+  const signedIn = !!user && !user.mustChangePassword && !user.mustSetUpTwoStep;
   const approves = signedIn && !isPortalUser(user);
   const sells = signedIn && (worksInBd(user) || runsAccounts(user));
   const founder = signedIn && user.role === 'superadmin';
@@ -259,7 +260,7 @@ function Shell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [pins, setPins] = useState([]);
-  const cards = useCards(!!user && !user.mustChangePassword);
+  const cards = useCards(!!user && !user.mustChangePassword && !user.mustSetUpTwoStep);
   const groups = useMemo(() => navFor(user, cards), [user, cards]);
   const activeHref = useActiveHref(groups);
   const ai = useAi();
@@ -301,6 +302,7 @@ function Shell({ children }) {
     router.push('/login');
   };
   if (user?.mustChangePassword) return <ChoosePassword user={user} onDone={() => updateUser({ mustChangePassword: false })} onSignOut={signOut} />;
+  if (user?.mustSetUpTwoStep) return <SetUpTwoStep onDone={() => updateUser({ mustSetUpTwoStep: false, twoStepOn: true })} onSignOut={signOut} />;
 
   const pinned = pins.includes(activeHref);
   return (

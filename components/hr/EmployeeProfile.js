@@ -52,7 +52,7 @@ const copy = async (text) => {
 };
 
 // Everything on record about one person. `salary` is only given to people who may see it.
-export default function EmployeeProfile({ employee: e, salary, canManage, seesDocuments, welcome, onEmail, onInvite, onEdit, onAccess, onDelete, onClose }) {
+export default function EmployeeProfile({ employee: e, salary, paid, canManage, givesAccess, seesDocuments, welcome, onEmail, onInvite, onEdit, onAccess, onDelete, onClose }) {
   const account = e.portalAccount;
   const active = e.status === 'active';
   return (
@@ -72,7 +72,7 @@ export default function EmployeeProfile({ employee: e, salary, canManage, seesDo
         <>
           <button type="button" onClick={onDelete} className="btn-quiet -ml-3 mr-auto px-3 text-bad hover:text-bad">Delete</button>
           {e.email && <Link href={`/email?about=employee&record=${e._id}`} className="btn-secondary">Email</Link>}
-          {!account?.isStaff && !account?.waiting && <button type="button" onClick={onAccess} className="btn-secondary">Sign-in access</button>}
+          {givesAccess && !account?.isStaff && !account?.waiting && <button type="button" onClick={onAccess} className="btn-secondary">Sign-in access</button>}
           <button type="button" data-autofocus onClick={onEdit} className="btn-primary">Edit</button>
         </>
       )}
@@ -119,7 +119,7 @@ export default function EmployeeProfile({ employee: e, salary, canManage, seesDo
             {e.companyEmail && active && welcome?.slackLink && e.slackInvite?.state !== 'waiting' && <button type="button" onClick={onInvite} className="btn-secondary btn-sm mt-2">{e.slackInvite ? 'Send the Slack invite again' : 'Send the Slack invite'}</button>}
           </section>
         )}
-        <Section
+        {paid && <Section
           title="Bank"
           empty="No bank details yet."
           lines={[
@@ -127,7 +127,7 @@ export default function EmployeeProfile({ employee: e, salary, canManage, seesDo
             ['Account title', e.bankAccountTitle],
             ['Account number', e.bankAccountNumber && <span className="flex items-center gap-1"><span className="min-w-0 break-all">{e.bankAccountNumber}</span><IconButton icon={Copy} label="Copy account number" onClick={() => copy(e.bankAccountNumber)} className="-my-2" /></span>],
           ]}
-        />
+        />}
         {canManage && <Section title="Sign-in" lines={[['State', signInText(account)], ['Role', account && !account.waiting && ROLE_LABELS[account.role]], ['Email', account?.email]]} />}
         {e.notes && <section><h3 className="font-semibold">Notes</h3><p className="mt-2 whitespace-pre-line break-words text-ink-2">{e.notes}</p></section>}
       </div>

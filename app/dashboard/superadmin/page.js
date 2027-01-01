@@ -98,7 +98,7 @@ export default function AccountsPage() {
 
   const save = async ({ _id, employeeId, employee, ...form }) => {
     if (_id) {
-      const { email, password, ...payload } = form;
+      const { password, ...payload } = form;
       await usersAPI.update(_id, { ...payload, employee: employee || null, ...(password && { password }) });
       toast.success('Account updated');
     } else if (PORTAL_ROLES.includes(form.role)) {
@@ -121,6 +121,16 @@ export default function AccountsPage() {
       load();
     } catch (err) {
       toast.error(errorText(err, 'Could not change the account'));
+    }
+  };
+  const twoStepOff = async (u) => {
+    if (!(await confirm({ title: `Turn off two-step sign-in for ${u.name}?`, body: 'For somebody who lost their phone and recovery codes. Their password alone then lets them in, so make sure it is really them who asks.', action: 'Turn off' }))) return;
+    try {
+      await usersAPI.twoStepOff(u._id);
+      toast.success('Two-step sign-in turned off');
+      load();
+    } catch (err) {
+      toast.error(errorText(err, 'Could not turn it off'));
     }
   };
   const remove = async (u) => {
@@ -152,7 +162,7 @@ export default function AccountsPage() {
   const waiting = (users || []).filter((u) => u.accessRequest?.role);
   const derive = (patch) => {
     if (patch.role) return { permissions: DEFAULTS[patch.role] || {} };
-    if (patch.employeeId !== undefined) return { email: employees.find((e) => e._id === patch.employeeId)?.email || '' };
+    if (patch.employeeId !== undefined) return { email: employees.find((e) => e._id === patch.employeeId)?.companyEmail || '' };
     return {};
   };
   const sections = (form) => {
@@ -164,8 +174,8 @@ export default function AccountsPage() {
           isEmployee
             ? { name: 'employeeId', label: 'Employee', wide: true, required: true, options: [['', 'Choose an employee'], ...withoutLogin.map((e) => [e._id, e.employeeName])], hint: <>Lists active employees without a login. Add someone new under <Link href="/hr?tab=employees" className="link">Employees</Link></> }
             : { name: 'name', label: 'Full name', wide: true, required: true, maxLength: 60 },
-          { name: 'email', label: 'Email', type: 'email', wide: true, required: true, disabled: !!form._id, hint: form._id ? 'The email cannot be changed' : undefined },
-          !isEmployee && { name: 'password', label: form._id ? 'New password' : 'Temporary password', optional: !!form._id, required: !form._id, minLength: 6, autoComplete: 'off', wide: true, hint: 'At least 6 characters. Share it with them yourself; it is not emailed. They choose their own when they sign in' },
+          { name: 'email', label: 'Email', type: 'email', wide: true, required: true, hint: 'Their company email. They sign in with it' },
+          !isEmployee && { name: 'password', label: form._id ? 'New password' : 'Temporary password', optional: !!form._id, required: !form._id, minLength: 10, autoComplete: 'off', wide: true, hint: 'At least 10 characters. Share it with them yourself; it is not emailed. They choose their own when they sign in' },
           !isEmployee && { name: 'employee', label: 'Their employee record', optional: true, wide: true, hint: 'Gives them their own timesheet and leave requests', options: [['', 'Not linked'], ...employees.filter((e) => e._id === form.employee || (e.status === 'active' && !e.portalAccount)).map((e) => [e._id, e.employeeName])] },
           !isEmployee && { name: 'status', label: 'Status', options: [['active', 'Active'], ['disabled', 'Turned off']] },
         ],
@@ -216,12 +226,13 @@ export default function AccountsPage() {
                 { label: 'Person', cell: (u) => <Person name={u.name} detail={u.email} /> },
                 { label: 'Role', cell: (u) => ROLE_LABELS[u.role] || u.role },
                 { label: 'Can use', cell: (u) => <span className="block max-w-sm text-[13px] text-ink-2">{hasFullAccess(u) ? 'Everything' : PORTAL_ROLES.includes(u.role) ? 'Their own portal' : u.role === 'bd_manager' ? 'Their team and approvals' : AREAS.filter(([id]) => u.permissions?.[id]).map(([, label]) => label).join(', ') || 'Nothing'}</span> },
-                { label: 'Status', cell: (u) => (u.accessRequest?.fresh ? <Badge tone="warn" dot>Waiting for approval</Badge> : <StatusBadge status={u.status} />) },
+                { label: 'Status', cell: (u) => (u.accessRequest?.fresh ? <Badge tone="warn" dot>Waiting for approval</Badge> : <><StatusBadge status={u.status} />{u.twoStepOn && <span className="mt-1 block text-[13px] text-ink-3">Two-step on</span>}</>) },
               ]}
               actions={(u) =>
                 u.role !== 'superadmin' && u._id !== user._id && !u.accessRequest?.role && (
                   <>
                     <button type="button" onClick={() => toggle(u)} className="btn-quiet btn-sm">{u.status === 'active' ? 'Turn off' : 'Turn on'}</button>
+                    {u.twoStepOn && <button type="button" onClick={() => twoStepOff(u)} className="btn-quiet btn-sm">Lost phone</button>}
                     {PORTAL_ROLES.includes(u.role) ? <Link href={`/hr?tab=employees&q=${encodeURIComponent(u.name)}`} className="btn-quiet btn-sm">Open record</Link> : <IconButton icon={Pencil} label={`Edit ${u.name}`} onClick={() => edit(u)} />}
                     <IconButton icon={Trash2} label={`Delete ${u.name}`} onClick={() => remove(u)} />
                   </>

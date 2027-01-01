@@ -9,10 +9,15 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const saveSession = (token, userData) => {
+  const keepToken = (token) => {
     localStorage.setItem('token', token);
+    // Only says that somebody is signed in, for middleware.js. The token itself stays out of it.
+    document.cookie = `token=1; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+  };
+
+  const saveSession = (token, userData) => {
+    keepToken(token);
     localStorage.setItem('user', JSON.stringify(userData));
-    document.cookie = `token=${token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
     setUser(userData);
   };
 
@@ -39,12 +44,22 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     fetchMe();
+    window.addEventListener('account-changed', fetchMe);
+    return () => window.removeEventListener('account-changed', fetchMe);
   }, [fetchMe]);
 
   const login = async (email, password) => {
     const { data } = await authAPI.login({ email, password });
+    if (data.needsCode) return { ticket: data.ticket };
     saveSession(data.token, data.user);
-    return data.user;
+    return { user: data.user };
+  };
+
+  // The second step, for whoever uses a code from their phone.
+  const verify = async (ticket, code) => {
+    const { data } = await authAPI.verifyCode({ ticket, code });
+    saveSession(data.token, data.user);
+    return { user: data.user };
   };
 
   const logout = () => {
@@ -60,7 +75,7 @@ export function AuthProvider({ children }) {
   const updateUser = (updates) => setUser((prev) => ({ ...prev, ...updates }));
 
   return (
-    <AuthContext.Provider value={{ user, loading, retry, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, retry, login, verify, logout, updateUser, renewSession: keepToken }}>
       {children}
     </AuthContext.Provider>
   );

@@ -15,6 +15,7 @@ import { errorText, formatDay, localToday, plural, shiftDays, shiftHours, shortD
 import { squarePicture } from '../../lib/picture';
 import { worksInDevelopment } from '../../lib/roles';
 import PasswordForm from '../PasswordForm';
+import TwoStep from './TwoStep';
 import RecordForm from '../RecordForm';
 import { Avatar, Badge, Card, LoadError, PageLoading } from '../ui';
 
@@ -194,6 +195,7 @@ export default function MyAccount() {
               <p className="text-ink-2">Choose one that you don&apos;t use anywhere else.</p>
             </Card>
           )}
+          <TwoStep />
         </div>
       </div>
     </div>
