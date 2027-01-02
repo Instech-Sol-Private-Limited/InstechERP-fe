@@ -7,7 +7,7 @@ import { useRecords } from '../../hooks/useRecords';
 import { formatMoney } from '../../lib/currency';
 import { dayText, projectLink } from '../../lib/delivery';
 import { formatDay } from '../../lib/people';
-import { hasFullAccess, runsBd } from '../../lib/roles';
+import { BD_TEAMS, bdTeamsOf, hasFullAccess, runsBd } from '../../lib/roles';
 import AttentionList from '../AttentionList';
 import WaitingStrip from '../WaitingStrip';
 import { Badge, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, Person, Stat, Stats } from '../ui';
@@ -19,27 +19,34 @@ export default function TodayPanel() {
   if (!data) return <PageLoading />;
   const { stats } = data;
   const manages = runsBd(user);
+  const teams = bdTeamsOf(user);
+  const sends = teams.includes('upwork') || teams.includes('fiverr');
+  const [addTo, addText] = { upwork: ['/bd?tab=log&add=1', 'Log a proposal'], fiverr: ['/bd?tab=fiverr&add=1', 'Add a buyer or offer'], outreach: ['/bd?tab=outreach', 'Start outreach'] }[teams[0]];
+  const logged = (p) => p.teams.reduce((s, t) => s + p[t], 0);
   return (
     <>
-      <PageHeader title="Business development" description={user.role !== 'bd_manager' && formatDay(data.today)} actions={user.role !== 'bd_manager' && <><Link href="/bd?tab=handovers" className="btn-secondary">Handovers</Link><Link href="/bd?tab=log&add=1" className="btn-primary">Log a proposal</Link></>} />
+      <PageHeader title="Business development" description={user.role !== 'bd_manager' && formatDay(data.today)} actions={user.role !== 'bd_manager' && <><Link href="/bd?tab=handovers" className="btn-secondary">Handovers</Link><Link href={addTo} className="btn-primary">{addText}</Link></>} />
       <div className="space-y-6">
         <WaitingStrip except="/bd?tab=today" />
         {data.items.length ? <AttentionList items={data.items} /> : <Card><p className="text-ink-2">Nothing to follow up or ask for today.</p></Card>}
         <Stats>
-          <Stat label="Proposals today" value={stats.sentToday} note={`${stats.sentMonth} this month`} href="/bd?tab=log" />
+          {sends && <Stat label={teams.includes('upwork') ? 'Proposals and offers today' : 'Offers today'} value={stats.sentToday} note={`${stats.sentMonth} this month`} href={teams.includes('upwork') ? '/bd?tab=log' : '/bd?tab=fiverr'} />}
+          {teams.includes('fiverr') && <Stat label="Fiverr buyers today" value={stats.buyersToday} href="/bd?tab=fiverr" />}
+          {teams.includes('outreach') && <Stat label="People contacted today" value={stats.contactedToday} href="/bd?tab=outreach" />}
           <Stat label="Open leads" value={stats.open} href="/bd?tab=leads" />
           <Stat label="Won this month" value={stats.won} note={stats.won ? `Worth ${formatMoney(stats.wonValue)}` : undefined} href="/bd?tab=leads&show=won" />
           <Stat label="To ask clients for" value={formatMoney(stats.ready)} note={`${formatMoney(stats.requested)} asked, not paid yet`} href="/delivery?tab=milestones" />
         </Stats>
         <div className={`grid gap-6 ${manages ? 'xl:grid-cols-2' : ''}`}>
           {manages && (
-            <Card title="Logged today" action={<Link href="/bd?tab=log" className="link">Daily log</Link>} flush>
+            <Card title="Logged today" flush>
               <DataTable
-                label="Proposals logged today"
+                label="Logged today"
                 rows={data.team}
                 columns={[
                   { label: 'Person', cell: (p) => <Person name={p.name} /> },
-                  { label: 'Proposals', right: true, cell: (p) => (p.sent ? p.sent : <Badge tone="warn">Nothing yet</Badge>) },
+                  ...BD_TEAMS.map(([id, text]) => ({ label: text, right: true, cell: (p) => (p.teams.includes(id) || p[id] > 0 ? p[id] : '—') })),
+                  { label: 'So far', cell: (p) => (logged(p) ? <Badge tone="good">Started</Badge> : <Badge tone="warn">Nothing yet</Badge>) },
                 ]}
                 empty={<Empty title="No BD executives yet">They show up here once they have a login.</Empty>}
               />
