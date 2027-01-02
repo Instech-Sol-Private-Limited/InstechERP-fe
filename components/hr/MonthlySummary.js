@@ -20,6 +20,7 @@ const COLUMNS = [
   ['missingCheckOuts', 'No check-out'],
   ['correctedDays', 'Corrected'],
 ];
+const RARE = ['earlyDays', 'halfDays', 'missingCheckOuts', 'correctedDays']; // only shown in a month that has them
 const hours = (minutes) => (minutes === null ? '' : (minutes / 60).toFixed(2));
 
 // Loads again when `call` changes, and ignores an answer that arrives after a newer question.
@@ -79,7 +80,6 @@ export default function MonthlySummary() {
               rowKey={(r) => r.employee._id}
               columns={[
                 { label: 'Employee', cell: (r) => <button type="button" onClick={() => setOpen(r.employee._id)} className="link text-left">{r.employee.employeeName}</button> },
-                ...COLUMNS.map(([id, label]) => ({ label, right: true, cell: (r) => <span className={r[id] ? 'text-ink' : 'text-ink-3'}>{r[id]}</span> })),
                 { label: 'Hours', right: true, cell: (r) => (
                   <span className="whitespace-nowrap font-medium text-ink">
                     {formatMinutes(r.workedMinutes)}
@@ -87,6 +87,7 @@ export default function MonthlySummary() {
                     {r.overtimeMinutes > 0 && <span className="block text-[13px] font-normal text-brand">{formatMinutes(r.overtimeMinutes)} overtime</span>}
                   </span>
                 ) },
+                ...COLUMNS.filter(([id]) => !RARE.includes(id) || rows.some((r) => r[id])).map(([id, label]) => ({ label, right: true, cell: (r) => <span className={r[id] ? 'text-ink' : 'text-ink-3'}>{r[id]}</span> })),
               ]}
               empty={<Empty title="No active employees" />}
             />
