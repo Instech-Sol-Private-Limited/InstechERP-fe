@@ -64,6 +64,7 @@ function TodayCard({ overview, onChange }) {
           {canOut && <button type="button" disabled={busy} onClick={checkOut} className="btn-secondary order-1 max-sm:flex-1 sm:order-2"><LogOut size={16} strokeWidth={1.5} /> Check out</button>}
         </div>
       </div>
+      {overview.holiday && <p className="mt-4 text-ink-2">{overview.holiday.startDate <= overview.today ? 'Holiday today' : 'Next holiday'}: {overview.holiday.name}, {formatRange(overview.holiday.startDate, overview.holiday.endDate)}{overview.holiday.confirmed === false && ' (the date may still change)'}</p>}
       {row?.status === 'late' && row.lateMinutes > 0 && <p className="mt-4 text-ink-3">You checked in {formatMinutes(row.lateMinutes)} after your shift started.</p>}
       {overview.needsLocation && (canIn || canOut) && <p className="mt-4 text-[13px] text-ink-3">You need to be at the office. Your browser asks for your location, which is checked and not saved.</p>}
       {overview.usesDevice && <p className="mt-4 text-[13px] text-ink-3">Your times come from the attendance device. Checked out shows your latest scan.</p>}
@@ -150,7 +151,7 @@ function Timesheet() {
   const waiting = new Set((mine?.items || []).filter((r) => r.kind === 'attendance' && r.status === 'pending').map((r) => r.date));
   const earliest = mine && new Date(Date.now() - mine.rules.correctionDays * 86400000).toLocaleDateString('en-CA');
   const correct = (d) => (waiting.has(d.date) ? <Badge tone="warn" dot>Correction sent</Badge> : mine && d.date >= earliest && d.date < localToday() && <button type="button" onClick={() => setFixing(d)} className="btn-quiet btn-sm">Correct</button>);
-  const problems = s && [s.absentDays > 0 && `${plural(s.absentDays, 'day')} absent`, s.noRecordDays > 0 && `${plural(s.noRecordDays, 'working day')} with no record`, s.missingCheckOuts > 0 && `${plural(s.missingCheckOuts, 'day')} without a check-out`].filter(Boolean);
+  const problems = s && [s.absentDays > 0 && `${plural(s.absentDays, 'day')} absent`, s.noRecordDays > 0 && `${plural(s.noRecordDays, 'working day')} with no record`, s.missingCheckIns > 0 && `${plural(s.missingCheckIns, 'day')} without a check-in`, s.missingCheckOuts > 0 && `${plural(s.missingCheckOuts, 'day')} without a check-out`].filter(Boolean);
   return (
     <div className="space-y-6">
       {fixing && <CorrectionForm day={fixing} rules={mine?.rules} onClose={() => setFixing(null)} onDone={loadMine} />}
@@ -162,7 +163,7 @@ function Timesheet() {
       ) : (
         <>
           <Stats>
-            <Stat label="Hours worked" value={formatMinutes(s.workedMinutes)} note={s.expectedMinutes === null ? undefined : `of ${formatMinutes(s.expectedMinutes)} so far`} />
+            <Stat label="Hours worked" value={formatMinutes(s.workedMinutes)} note={[s.expectedMinutes !== null && `of ${formatMinutes(s.expectedMinutes)} so far`, s.overtimeMinutes > 0 && `${formatMinutes(s.overtimeMinutes)} overtime`].filter(Boolean).join(', ') || undefined} />
             <Stat label="Days worked" value={s.workedDays} />
             <Stat label="Days late" value={s.lateDays} />
             <Stat label="Days on leave" value={s.leaveDays} />

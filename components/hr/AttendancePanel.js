@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Check } from 'lucide-react';
-import { attendanceAPI, employeesAPI, loadFrom } from '../../lib/api';
-import { ATTENDANCE_STATUSES, errorText, formatDay, formatTime, localToday, plural, toDateInput } from '../../lib/people';
+import { attendanceAPI, employeesAPI, holidaysAPI, loadFrom } from '../../lib/api';
+import { ATTENDANCE_STATUSES, WHY_ABSENT, errorText, formatDay, formatTime, localToday, plural, toDateInput } from '../../lib/people';
 import { Card, DataTable, Empty, LoadError, Loading, PageHeader, Person, SearchInput, Tabs } from '../ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { runsHr } from '../../lib/roles';
@@ -30,9 +30,9 @@ function Day() {
     wanted.current = date;
     setFailed(false);
     try {
-      const [e, d] = await Promise.all([employeesAPI.list({ status: 'active' }), attendanceAPI.list({ date })]);
+      const [e, d, h] = await Promise.all([employeesAPI.list({ status: 'active' }), attendanceAPI.list({ date }), holidaysAPI.list({ year: date.slice(0, 4) })]);
       if (wanted.current !== date) return;
-      setData({ date, employees: e.data.data, day: byEmployee(d) });
+      setData({ date, employees: e.data.data, day: byEmployee(d), holiday: h.data.data.find((x) => x.startDate <= date && x.endDate >= date)?.name });
     } catch {
       setFailed(true);
     }
@@ -106,8 +106,8 @@ function Day() {
         <SearchInput value={query} onChange={setQuery} placeholder="Search employees" />
         {data && !stale && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
-            <p className="text-ink-3">{marked} of {data.employees.length} marked for {formatDay(date)}</p>
-            {(rest.length > 0 || marking) && <button type="button" disabled={!!marking} onClick={() => markRest(rest)} className="btn-secondary">{marking || 'Mark the rest present'}</button>}
+            <p className="text-ink-3">{marked} of {data.employees.length} marked for {formatDay(date)}{data.holiday && `, a holiday (${data.holiday})`}</p>
+            {((rest.length > 0 && !data.holiday) || marking) && <button type="button" disabled={!!marking} onClick={() => markRest(rest)} className="btn-secondary">{marking || 'Mark the rest present'}</button>}
           </div>
         )}
       </div>
@@ -118,7 +118,7 @@ function Day() {
           label={`Attendance for ${formatDay(date)}`}
           rows={rows}
           columns={[
-            { label: 'Employee', cell: (e) => <Person name={e.employeeName} detail={e.department} /> },
+            { label: 'Employee', cell: (e) => <Person name={e.employeeName} detail={data.day[e._id]?.why ? `${WHY_ABSENT[data.day[e._id].why]}, counts as absent` : e.department} /> },
             { label: 'In', cell: (e) => formatTime(data.day[e._id]?.checkIn) },
             { label: 'Out', cell: (e) => formatTime(data.day[e._id]?.checkOut) },
             {

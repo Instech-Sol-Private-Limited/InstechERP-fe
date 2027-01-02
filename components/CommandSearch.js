@@ -19,6 +19,7 @@ const ALSO = {
   '/hr?tab=requests': 'payroll sheet approve',
   '/hr?tab=leaves': 'holiday vacation absence time off',
   '/portal?tab=leaves': 'holiday vacation absence time off',
+  '/hr?tab=shifts': 'working hours holidays eid late overtime absent rules',
   '/hr?tab=attendance': 'timesheet check in hours office location geofence',
   '/portal?tab=attendance': 'attendance hours check in',
   '/hr?tab=devices': 'fingerprint hikvision scanner',

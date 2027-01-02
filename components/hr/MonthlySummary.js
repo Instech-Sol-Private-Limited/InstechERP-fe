@@ -12,6 +12,7 @@ import { Card, DataTable, Empty, LoadError, Loading } from '../ui';
 const COLUMNS = [
   ['workedDays', 'Worked'],
   ['lateDays', 'Late'],
+  ['earlyDays', 'Left early'],
   ['halfDays', 'Half days'],
   ['leaveDays', 'Leave'],
   ['absentDays', 'Absent'],
@@ -49,8 +50,8 @@ export default function MonthlySummary() {
   const exportPage = usePageExport();
   const download = () =>
     exportPage(`attendance in ${formatMonth(month)}`, `attendance-${month}.csv`, [
-      ['Employee', 'Department', ...COLUMNS.map(([, label]) => label), 'Late minutes', 'Hours worked', 'Shift hours'],
-      ...rows.map((r) => [r.employee.employeeName, r.employee.department, ...COLUMNS.map(([id]) => r[id]), r.lateMinutes, hours(r.workedMinutes), hours(r.expectedMinutes)]),
+      ['Employee', 'Department', ...COLUMNS.map(([, label]) => label), 'Late minutes', 'Hours worked', 'Shift hours', 'Overtime hours'],
+      ...rows.map((r) => [r.employee.employeeName, r.employee.department, ...COLUMNS.map(([id]) => r[id]), r.lateMinutes, hours(r.workedMinutes), hours(r.expectedMinutes), hours(r.overtimeMinutes)]),
     ]);
 
   return (
@@ -80,6 +81,7 @@ export default function MonthlySummary() {
                 { label: 'Employee', cell: (r) => <button type="button" onClick={() => setOpen(r.employee._id)} className="link text-left">{r.employee.employeeName}</button> },
                 ...COLUMNS.map(([id, label]) => ({ label, right: true, cell: (r) => <span className={r[id] ? 'text-ink' : 'text-ink-3'}>{r[id]}</span> })),
                 { label: 'Hours', right: true, cell: (r) => <span className="whitespace-nowrap font-medium text-ink">{formatMinutes(r.workedMinutes)}</span> },
+                { label: 'Overtime', right: true, cell: (r) => <span className={`whitespace-nowrap ${r.overtimeMinutes ? 'text-ink' : 'text-ink-3'}`}>{formatMinutes(r.overtimeMinutes)}</span> },
                 { label: 'Shift hours', right: true, cell: (r) => <span className="whitespace-nowrap">{r.expectedMinutes === null ? '—' : formatMinutes(r.expectedMinutes)}</span> },
               ]}
               empty={<Empty title="No active employees" />}
