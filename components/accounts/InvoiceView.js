@@ -69,14 +69,15 @@ function Paper({ invoice: i, company = {} }) {
   );
 }
 
-export function PaymentForm({ invoice: i, onClose, onSave }) {
+// `start`: what is known already, for example from a bank statement.
+export function PaymentForm({ invoice: i, start, onClose, onSave }) {
   const accounts = useAccounts();
   return (
     <RecordForm
       title={`Payment for ${i.number}`}
       description={`${formatMoney(i.left, i.currency)} is left`}
       submitLabel="Save payment"
-      initial={{ amount: i.left, date: localToday(), feeAmount: '', taxAmount: '', paymentMethod: '', account: '', accountAmount: '', note: '' }}
+      initial={{ amount: i.left, date: localToday(), feeAmount: '', taxAmount: '', paymentMethod: '', account: '', accountAmount: '', note: '', ...start }}
       onClose={onClose}
       onSave={onSave}
       sections={(form) => [

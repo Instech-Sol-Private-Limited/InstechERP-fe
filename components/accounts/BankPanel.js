@@ -14,6 +14,8 @@ import { useConfirm } from '../Confirm';
 import MonthPicker from '../MonthPicker';
 import RecordForm from '../RecordForm';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, PageLoading, Stat, Stats } from '../ui';
+import StatementCheck from './StatementCheck';
+import { AccountTabs } from './AccountTabs';
 import { accountFields } from './money';
 
 const base = '/accounts?tab=bank';
@@ -40,22 +42,24 @@ function AccountForm({ account, onClose, onSave }) {
   );
 }
 
-function TransferForm({ accounts, onClose, onSave }) {
-  const options = [['', 'None, this is a correction'], ...accounts.map((a) => [a._id, `${a.name} (${a.currency})`])];
+// `start`: what is known already, for example from a bank statement.
+export function TransferForm({ accounts, start, onClose, onSave }) {
+  const options = [['', start ? 'Choose an account' : 'None, this is a correction'], ...accounts.map((a) => [a._id, `${a.name} (${a.currency})`])];
   const find = (id) => accounts.find((a) => a._id === id);
   return (
     <RecordForm
       title="Move money"
-      description="Between two accounts, or a correction on one of them, such as a bank charge"
+      description={start ? 'Between two of your own accounts' : 'Between two accounts, or a correction on one of them, such as a bank charge'}
       submitLabel="Save"
-      initial={{ from: accounts[0]?._id || '', to: accounts[1]?._id || '', amountOut: '', amountIn: '', date: localToday(), note: '' }}
+      initial={{ from: accounts[0]?._id || '', to: accounts[1]?._id || '', amountOut: '', amountIn: '', date: localToday(), note: '', ...start }}
+      derive={(patch, form) => (start?.amountIn && patch.from ? { amountOut: find(patch.from).currency === find(form.to)?.currency ? start.amountIn : '' } : {})}
       onClose={onClose}
       onSave={onSave}
       sections={(form) => {
         const [from, to] = [find(form.from), find(form.to)];
         return [{ fields: [
-          { name: 'from', label: 'From', options },
-          { name: 'to', label: 'To', options },
+          { name: 'from', label: 'From', options, required: !!start },
+          { name: 'to', label: 'To', options, required: !!start },
           from && { name: 'amountOut', label: `Amount out (${from.currency})`, type: 'number', required: true },
           to && (!from || from.currency !== to.currency) && { name: 'amountIn', label: `Amount in (${to.currency})`, type: 'number', required: true },
           { name: 'date', label: 'Date', type: 'date', required: true, max: localToday() },
@@ -143,7 +147,10 @@ function AccountView({ id, onChanged }) {
   }, [load]);
   if (failed) return <LoadError what="this account" onRetry={load} />;
   if (!data) return <PageLoading />;
-  const { account: a, rows, start, end, check } = data;
+  const { account: a, rows, start, end, bank } = data;
+  // An uploaded statement says it by itself, so nobody has to type it in.
+  const uploaded = bank && bank.balance !== null;
+  const check = uploaded ? { balance: bank.balance, note: '' } : data.check;
   const show = (n) => formatMoney(n, a.currency);
   const off = check ? Math.round((check.balance - end) * 100) / 100 : 0;
   const matches = check && Math.abs(off) < 1;
@@ -188,11 +195,12 @@ function AccountView({ id, onChanged }) {
           <>
             <MonthPicker value={month} max={thisMonth()} onChange={setMonth} />
             {!!rows.length && <button type="button" onClick={() => exportPage(`${a.name}, ${formatMonth(month)}`, `${a.name} ${month}.csv`, [['Date', 'What', 'Detail', 'Kind', a.currency], ...rows.map((r) => [r.day, r.title, r.detail, RECORD_KINDS[r.kind], r.amount])])} className="btn-secondary">Export CSV</button>}
-            <button type="button" onClick={() => setChecking(true)} className="btn-primary">Compare with statement</button>
+            {!uploaded && <button type="button" onClick={() => setChecking(true)} className="btn-secondary">{a.kind === 'cash' ? 'Enter what was counted' : 'Enter the balance'}</button>}
           </>
         }
       />
       <div className="space-y-6">
+        <AccountTabs account={a} view="movements" />
         <Stats columns={3}>
           <Stat label="Start of the month" value={show(start)} />
           <Stat label={month === thisMonth() ? 'Now' : 'End of the month'} value={show(end)} tone={end < 0 ? 'bad' : undefined} />
@@ -226,6 +234,7 @@ export default function BankPanel() {
   const [moving, setMoving] = useState(false);
   const [hidden, setHidden] = useState(false);
   const open = params.get('open');
+  if (open && params.get('view') === 'statement') return <StatementCheck key={open} id={open} onChanged={load} />;
   if (open) return <AccountView key={open} id={open} onChanged={load} />;
   if (failed) return <LoadError what="your accounts" onRetry={load} />;
   if (!data) return <PageLoading />;
@@ -253,7 +262,7 @@ export default function BankPanel() {
             rows={shown}
             columns={[
               { label: 'Account', cell: (a) => <button type="button" onClick={() => router.push(`${base}&open=${a._id}`)} className="stretch text-left"><span className="block font-medium">{a.name}</span><span className="block text-[13px] text-ink-3">{KIND_SHORT[a.kind]}{a.archived ? ', hidden' : ''}</span></button> },
-              { label: `${formatMonth(last)} statement`, cell: (a) => (a.openingDate > lastDayOf(last) ? '—' : a.checks.some((c) => c.month === last) ? <Badge tone="good" dot>Compared</Badge> : <Badge tone="warn" dot>Not compared yet</Badge>) },
+              { label: `${formatMonth(last)} statement`, cell: (a) => (a.openingDate > lastDayOf(last) ? '—' : a.statement?.covered || a.checks.some((c) => c.month === last) ? <Badge tone="good" dot>Compared</Badge> : <Badge tone="warn" dot>Not compared yet</Badge>) },
               { label: 'Balance', right: true, cell: (a) => <span className={`whitespace-nowrap font-medium ${a.balance < 0 ? 'text-bad' : 'text-ink'}`}>{formatMoney(a.balance, a.currency)}{a.currency !== 'PKR' && <span className="block text-[13px] font-normal text-ink-3">{formatMoney(a.balancePKR, 'PKR')}</span>}</span> },
             ]}
             actions={(a) => <><IconButton icon={Pencil} label={`Edit ${a.name}`} onClick={() => setEditing(a)} /><IconButton icon={Trash2} label={`Delete ${a.name}`} disabled={busy} onClick={() => remove(a)} /></>}

@@ -12,7 +12,7 @@ import { errorText, formatMonth, localToday, sentence, shortDate, thisMonth, toD
 import { useConfirm } from './Confirm';
 import MonthPicker from './MonthPicker';
 import RecordForm from './RecordForm';
-import { accountFields, useAccounts } from './accounts/money';
+import { accountFields, useAccounts, useDoubleCheck } from './accounts/money';
 import RecordView from './accounts/RecordView';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, Loading, PageHeader, SearchInput, Segmented, StatusBadge } from './ui';
 
@@ -20,13 +20,54 @@ const CATEGORIES = ['software', 'office', 'salary', 'marketing', 'internet', 'eq
 // Made by, or approved through, the Accounts department, which is also where they change.
 const ORIGIN = { staff_loan: 'Advance or loan', settlement: 'Final settlement', tax_deposit: 'Tax deposit', company_loan: 'Company loan' };
 const viaAccounts = (e) => !!e.origin || ['waiting', 'rejected', 'approved'].includes(e.approval?.status);
-const blank = () => ({ title: '', category: 'office', amount: '', currency: 'PKR', date: localToday(), paidBy: '', paymentMethod: 'Bank Transfer', vendor: '', status: 'paid', note: '', account: '', accountAmount: '' });
+const categoriesFor = (user) => CATEGORIES.filter((c) => canSeeSalaries(user) || c !== 'salary');
+export const blankExpense = () => ({ title: '', category: 'office', amount: '', currency: 'PKR', date: localToday(), paidBy: '', paymentMethod: 'Bank Transfer', vendor: '', status: 'paid', note: '', link: '', account: '', accountAmount: '' });
+
+export function ExpenseForm({ expense, onClose, onSave }) {
+  const { user } = useAuth();
+  const categories = categoriesFor(user);
+  const knows = runsAccounts(user);
+  const accounts = useAccounts(knows);
+  return (
+    <RecordForm
+      title={expense._id ? 'Edit expense' : 'Add expense'}
+      submitLabel={expense._id ? 'Save changes' : 'Add expense'}
+      initial={expense}
+      onClose={onClose}
+      onSave={onSave}
+      sections={(form) => [
+        {
+          fields: [
+            { name: 'title', label: 'What was it for', required: true, wide: true, maxLength: 120, placeholder: 'Office rent' },
+            { name: 'amount', label: 'Amount', type: 'number', required: true },
+            { name: 'currency', label: 'Currency', options: [['PKR', 'PKR'], ['USD', 'USD']] },
+            { name: 'category', label: 'Category', options: categories.map((c) => [c, sentence(c)]) },
+            { name: 'date', label: 'Date', type: 'date', required: true },
+            { name: 'status', label: 'Status', options: [['paid', 'Paid'], ['pending', 'Pending']] },
+            { name: 'paymentMethod', label: 'Payment method' },
+            ...(knows && form.status === 'paid' ? accountFields(accounts, form, form.currency) : []),
+          ],
+        },
+        {
+          title: 'Details',
+          fields: [
+            { name: 'vendor', label: 'Paid to', optional: true, placeholder: 'Shop or supplier' },
+            { name: 'paidBy', label: 'Paid by', optional: true, placeholder: 'Who paid' },
+            { name: 'link', label: 'Link to the receipt', type: 'url', optional: true, wide: true, placeholder: 'https://', maxLength: 500 },
+            { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 300 },
+          ],
+        },
+      ]}
+    />
+  );
+}
 
 // The one place to add, find and correct expenses. `children` sits between the title and the list.
 export default function ExpensesPanel({ description, onChanged, children }) {
   const { user } = useAuth();
   const confirm = useConfirm();
-  const categories = CATEGORIES.filter((c) => canSeeSalaries(user) || c !== 'salary');
+  const categories = categoriesFor(user);
+  const checkDouble = useDoubleCheck();
   const [rows, setRows] = useState(null);
   const [failed, setFailed] = useState(false);
   const [rate, setRate] = useState();
@@ -39,8 +80,7 @@ export default function ExpensesPanel({ description, onChanged, children }) {
   const [viewing, setViewing] = useState(null);
   const money = useMoney(rate);
   const knows = runsAccounts(user);
-  const accounts = useAccounts(knows);
-  useAddParam(() => setEditing(blank()));
+  useAddParam(() => setEditing(blankExpense()));
 
   const wanted = useRef();
   const load = useCallback(async () => {
@@ -71,11 +111,16 @@ export default function ExpensesPanel({ description, onChanged, children }) {
   };
 
   const save = async (form) => {
-    const data = Object.fromEntries(Object.keys(blank()).map((k) => [k, form[k] ?? '']));
+    const data = Object.fromEntries(Object.keys(blankExpense()).map((k) => [k, form[k] ?? '']));
     if (form._id) await expensesAPI.update(form._id, data);
-    else await expensesAPI.create(data);
+    else {
+      const sure = knows && form.category !== 'salary' ? await checkDouble(data) : {};
+      if (!sure) return false;
+      await expensesAPI.create({ ...data, ...sure });
+    }
     toast.success(form._id ? 'Expense updated' : 'Expense added');
     changed();
+    return true;
   };
   const remove = async (e) => {
     if (!(await confirm({ title: `Delete ${e.title}?`, body: `This removes ${money.text(e.amount, e.currency)} from your records.` }))) return;
@@ -88,42 +133,14 @@ export default function ExpensesPanel({ description, onChanged, children }) {
     }
   };
   // What Accounts made can be read here, and changes on their own pages.
-  const open = (e) => (viaAccounts(e) ? setViewing(e) : setEditing({ ...blank(), ...e, date: toDateInput(e.date) || localToday() }));
-  const add = <button type="button" onClick={() => setEditing(blank())} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add expense</button>;
+  const open = (e) => (viaAccounts(e) ? setViewing(e) : setEditing({ ...blankExpense(), ...e, date: toDateInput(e.date) || localToday() }));
+  const add = <button type="button" onClick={() => setEditing(blankExpense())} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add expense</button>;
 
   return (
     <>
       <PageHeader title="Expenses" description={description} actions={add} />
       {editing && (
-        <RecordForm
-          title={editing._id ? 'Edit expense' : 'Add expense'}
-          submitLabel={editing._id ? 'Save changes' : 'Add expense'}
-          initial={editing}
-          onClose={() => setEditing(null)}
-          onSave={save}
-          sections={(form) => [
-            {
-              fields: [
-                { name: 'title', label: 'What was it for', required: true, wide: true, maxLength: 120, placeholder: 'Office rent' },
-                { name: 'amount', label: 'Amount', type: 'number', required: true },
-                { name: 'currency', label: 'Currency', options: [['PKR', 'PKR'], ['USD', 'USD']] },
-                { name: 'category', label: 'Category', options: categories.map((c) => [c, sentence(c)]) },
-                { name: 'date', label: 'Date', type: 'date', required: true },
-                { name: 'status', label: 'Status', options: [['paid', 'Paid'], ['pending', 'Pending']] },
-                { name: 'paymentMethod', label: 'Payment method' },
-                ...(knows && form.status === 'paid' ? accountFields(accounts, form, form.currency) : []),
-              ],
-            },
-            {
-              title: 'Details',
-              fields: [
-                { name: 'vendor', label: 'Paid to', optional: true, placeholder: 'Shop or supplier' },
-                { name: 'paidBy', label: 'Paid by', optional: true, placeholder: 'Who paid' },
-                { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 300 },
-              ],
-            },
-          ]}
-        />
+        <ExpenseForm expense={editing} onClose={() => setEditing(null)} onSave={save} />
       )}
       {viewing && (
         <RecordView
