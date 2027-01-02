@@ -78,28 +78,18 @@ function useActiveHref(groups) {
   const pathname = usePathname();
   const tab = useSearchParams().get('tab');
   const items = groups.flatMap((g) => g.items);
-  // The BD results are one place in the menu, with sections inside.
-  if (pathname === '/bd' && ['money', 'incentives', 'settings'].includes(tab) && !items.some((i) => i.href === `/bd?tab=${tab}`)) return '/bd?tab=month';
   const exact = items.find((i) => i.href === `${pathname}?tab=${tab}`);
   if (exact) return exact.href;
-  const plain = items.filter((i) => !i.href.includes('?') && (pathname === i.href || pathname.startsWith(`${i.href}/`)));
-  if (plain.length) return plain.sort((a, b) => b.href.length - a.href.length)[0].href;
   // Without a tab in the address, the page shows its overview or its first section.
   const sections = items.filter((i) => i.href.split('?')[0] === pathname);
-  return (sections.find((i) => /tab=(overview|dashboard|today)$/.test(i.href)) || sections[0])?.href;
+  if (sections.length) return (sections.find((i) => !i.href.includes('?') || /tab=(overview|dashboard|today)$/.test(i.href)) || sections[0]).href;
+  // A page below another one, such as a single project.
+  return items.filter((i) => !i.href.includes('?') && pathname.startsWith(`${i.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
 const Waiting = ({ count, className = '' }) => (count > 0 ? <span className={`${className.includes('absolute') ? '' : 'relative '}min-w-[20px] rounded-md px-1 text-center text-[11px] font-semibold leading-5 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting</span></span> : null);
+// Of a department, or of one line of the menu.
 const sumOf = (group, waiting) => group.items.reduce((n, item) => n + (waiting[item.href] || 0), 0);
-
-// A long department shows its first pages, and whatever is open, waiting or a shortcut. The others are one click away.
-const LONG = 8;
-const SHORT = 6;
-function shortOf(items, activeHref, waiting, pins) {
-  if (items.length <= LONG) return items;
-  const short = items.filter((i, at) => at < SHORT || i.href === activeHref || waiting[i.href] > 0 || pins.includes(i.href));
-  return items.length - short.length < 2 ? items : short;
-}
 
 const sideRow = (active) => `flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${active ? 'bg-white/[.14] text-white' : 'text-white/75 hover:bg-white/[.07] hover:text-white'}`;
 
@@ -107,7 +97,6 @@ const sideRow = (active) => `flex h-9 shrink-0 items-center gap-3 rounded-lg px-
 function Side({ groups, group, activeHref, waiting, home, pins }) {
   const nav = useRef(null);
   const [open, setOpen] = useState(group?.title);
-  const [whole, setWhole] = useState({});
   useEffect(() => {
     setOpen(group?.title);
   }, [group?.title, activeHref]);
@@ -126,13 +115,11 @@ function Side({ groups, group, activeHref, waiting, home, pins }) {
       )}
       {groups.map((g) => {
         const icon = <g.icon size={18} strokeWidth={1.75} className={`shrink-0 ${g === group ? 'text-brand-light' : ''}`} />;
-        if (g.items.length === 1) {
-          const [item] = g.items;
-          return <Link key={g.title} href={item.href} aria-current={item.href === activeHref ? 'page' : undefined} className={sideRow(item.href === activeHref)}>{icon}<span className="truncate">{g.name}</span>{count(waiting[item.href])}</Link>;
+        if (g.lines.length === 1) {
+          const [l] = g.lines;
+          return <Link key={g.title} href={l.items[0].href} aria-current={g === group ? 'page' : undefined} className={sideRow(g === group)}>{icon}<span className="truncate">{l.items.length > 1 ? g.name : l.title}</span>{count(sumOf(g, waiting))}</Link>;
         }
         const shown = open === g.title;
-        const items = whole[g.title] ? g.items : shortOf(g.items, activeHref, waiting, pins);
-        const more = g.items.length - items.length;
         return (
           <div key={g.title} className="flex flex-col">
             <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : g.title)} className={sideRow(false)}>
@@ -143,19 +130,17 @@ function Side({ groups, group, activeHref, waiting, home, pins }) {
             </button>
             <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
               <ul className={`min-h-0 overflow-hidden ${shown ? '' : 'invisible'}`}>
-                {items.map((item) => (
-                  <li key={item.href} className="py-px pl-[21px]">
-                    <Link href={item.href} aria-current={item.href === activeHref ? 'page' : undefined} className={`flex h-[34px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors ${item.href === activeHref ? 'bg-white/[.14] text-white' : 'text-white/70 hover:bg-white/[.07] hover:text-white'}`}>
-                      <span className="truncate">{item.tab}</span>
-                      {count(waiting[item.href])}
-                    </Link>
-                  </li>
-                ))}
-                {(more > 0 || (whole[g.title] && g.items.length > LONG)) && (
-                  <li className="py-px pl-[21px]">
-                    <button type="button" onClick={() => setWhole((now) => ({ ...now, [g.title]: more > 0 }))} className="flex h-[34px] w-full items-center rounded-lg px-3 text-left text-[13px] font-medium text-brand-light transition-colors hover:bg-white/[.07]">{more > 0 ? `${more} more pages` : 'Show fewer'}</button>
-                  </li>
-                )}
+                {g.lines.map((l) => {
+                  const on = l.items.some((i) => i.href === activeHref);
+                  return (
+                    <li key={l.name} className="py-px pl-[21px]">
+                      <Link href={l.items[0].href} aria-current={on ? 'page' : undefined} className={`flex h-[34px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors ${on ? 'bg-white/[.14] text-white' : 'text-white/70 hover:bg-white/[.07] hover:text-white'}`}>
+                        <span className="truncate">{l.name}</span>
+                        {count(sumOf(l, waiting))}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -165,25 +150,24 @@ function Side({ groups, group, activeHref, waiting, home, pins }) {
   );
 }
 
-// On a phone: the other pages of the open department, without opening the menu.
-function DepartmentTabs({ group, activeHref, waiting }) {
+// Pages that share a line of the menu, as tabs above the page. On a phone also the other lines of the department, so
+// that the menu can stay closed.
+function PageTabs({ label, items, active, waiting, className = '' }) {
   const nav = useRef(null);
   useEffect(() => {
-    nav.current.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [activeHref]);
+    const on = nav.current.querySelector('[aria-current]');
+    if (on) nav.current.scrollTo({ left: on.offsetLeft - (nav.current.clientWidth - on.offsetWidth) / 2 });
+  }, [active]);
   return (
-    <nav ref={nav} aria-label={group.title} className="flex gap-5 overflow-x-auto border-b border-line bg-surface px-5 [scrollbar-width:none] lg:hidden">
-      {group.items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          aria-current={item.href === activeHref ? 'page' : undefined}
-          className={`flex h-11 shrink-0 items-center gap-1.5 border-b-2 font-medium transition-colors ${item.href === activeHref ? 'border-brand text-brand' : 'border-transparent text-ink-2'}`}
-        >
-          {item.tab}
-          <Waiting count={waiting[item.href]} className="bg-brand-tint text-brand" />
-        </Link>
-      ))}
+    <nav ref={nav} aria-label={label} className={`relative border-b border-line bg-surface overflow-x-auto [scrollbar-width:none] ${className}`}>
+      <div className="mx-auto flex w-max min-w-full max-w-[1440px] gap-6 px-5 md:px-8">
+        {items.map(({ key, href, name, count }) => (
+          <Link key={key} href={href} aria-current={key === active ? 'page' : undefined} className={`flex h-11 shrink-0 items-center gap-1.5 border-b-2 font-medium transition-colors ${key === active ? 'border-brand text-brand' : 'border-transparent text-ink-2 hover:text-ink'}`}>
+            {name}
+            <Waiting count={count} className="bg-brand-tint text-brand" />
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -202,14 +186,17 @@ function MobileMenu({ user, groups, activeHref, waiting, onSignOut, onClose }) {
           <section key={g.title}>
             <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><g.icon size={18} strokeWidth={1.75} className="text-brand" /> {g.title}</h2>
             <ul className="-mx-2 grid grid-cols-2 gap-x-2">
-              {g.items.map((item) => (
-                <li key={item.href} className="min-w-0">
-                  <Link href={item.href} onClick={onClose} aria-current={item.href === activeHref ? 'page' : undefined} className={`flex h-11 items-center gap-2 rounded-lg px-2 ${item.href === activeHref ? 'bg-brand-tint font-semibold text-brand' : 'text-ink-2'}`}>
-                    <span className="truncate">{item.tab}</span>
-                    <Waiting count={waiting[item.href]} className="ml-auto bg-brand text-white" />
-                  </Link>
-                </li>
-              ))}
+              {(g.lines.length > 1 ? g.lines : g.items.map((i) => ({ name: i.tab, items: [i] }))).map((l) => {
+                const on = l.items.some((i) => i.href === activeHref);
+                return (
+                  <li key={l.name} className="min-w-0">
+                    <Link href={l.items[0].href} onClick={onClose} aria-current={on ? 'page' : undefined} className={`flex min-h-[44px] items-center gap-2 rounded-lg px-2 py-1.5 leading-5 ${on ? 'bg-brand-tint font-semibold text-brand' : 'text-ink-2'}`}>
+                      {l.name}
+                      <Waiting count={sumOf(l, waiting)} className="ml-auto bg-brand text-white" />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}
@@ -271,6 +258,7 @@ function Shell({ children }) {
   const waiting = useMemo(() => ({ ...others, '/cards?tab=confirm': cards.waiting }), [others, cards.waiting]);
   const group = groups.find((g) => g.items.some((i) => i.href === activeHref));
   const item = group?.items.find((i) => i.href === activeHref);
+  const line = group?.lines.find((l) => l.items.includes(item));
   const home = group?.title === 'Home' && group.items[0] === item;
 
   useEffect(() => {
@@ -321,8 +309,8 @@ function Shell({ children }) {
           <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-5 md:px-8">
             <div className="group/title flex min-w-0 flex-1 items-center gap-1.5">
               <div className="min-w-0">
-                {!home && group?.items.length > 1 && <p className="truncate text-[12px] leading-4 text-ink-3 max-lg:hidden">{group.title}</p>}
-                {item && <h1 className="truncate text-[17px] font-semibold leading-6 md:text-[20px]">{home ? <><span className="max-sm:hidden">{greeting()}</span><span className="sm:hidden">Hello</span>, {user.name.split(' ')[0]}</> : item.label}</h1>}
+                {!home && group?.lines.length > 1 && <p className="truncate text-[12px] leading-4 text-ink-3 max-lg:hidden">{group.title}</p>}
+                {item && <h1 className="truncate text-[17px] font-semibold leading-6 md:text-[20px]">{home ? <><span className="max-sm:hidden">{greeting()}</span><span className="sm:hidden">Hello</span>, {user.name.split(' ')[0]}</> : line.items.length > 1 ? (group.lines.length > 1 ? line.title : group.title) : line.title}</h1>}
               </div>
               {item && !home && (
                 <button type="button" aria-pressed={pinned} aria-label={pinned ? 'Take this page out of my shortcuts' : 'Add this page to my shortcuts'} title={pinned ? 'Take out of my shortcuts' : 'Add to my shortcuts'} onClick={() => setPins(togglePin(user, activeHref))} className={`btn-icon hidden shrink-0 self-end lg:inline-flex ${pinned ? 'text-brand' : 'opacity-0 focus-visible:opacity-100 group-hover/title:opacity-100'}`}>
@@ -341,7 +329,8 @@ function Shell({ children }) {
             {user && <ProfileMenu user={user} onSignOut={signOut} />}
           </div>
         </header>
-        {group?.items.length > 1 && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
+        {group?.lines.length > 1 && <PageTabs label={group.title} active={line?.name} className="lg:hidden" items={group.lines.map((l) => ({ key: l.name, href: l.items[0].href, name: l.name, count: sumOf(l, waiting) }))} />}
+        {line?.items.length > 1 && <PageTabs label={line.title} active={activeHref} className={group.lines.length > 1 ? 'max-lg:bg-canvas' : ''} items={line.items.map((i) => ({ key: i.href, href: i.href, name: i.tab, count: waiting[i.href] }))} />}
         <main id="content" className="mx-auto max-w-[1440px] px-5 pb-28 pt-6 md:px-8 lg:pb-16">
           <ShellProvider value>
             {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeCard user={user} cards={cards.on} />}{home && ai?.ask && <DayPlan key={user._id} groups={groups} why={ai.why} />}{children}</div></WaitingProvider> : !loading && !user && localStorage.getItem('token') ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
