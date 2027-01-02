@@ -29,6 +29,7 @@ function TemplatePicker({ about: startAbout, record: startRecord, template: star
     mailTemplatesAPI.list().then((res) => setData(res.data.data)).catch((err) => { toast.error(errorText(err, 'Could not load the templates')); onClose(); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const list = data?.templates.filter((t) => !startAbout || t.about === startAbout || t.about === 'none') || [];
+  const groups = [...new Set(list.map((t) => t.group || 'Your own'))].sort((a, b) => (b === 'Your own') - (a === 'Your own'));
   const chosen = list.find((t) => t._id === template);
   const about = chosen?.about !== 'none' ? chosen?.about : null;
   useEffect(() => {
@@ -50,7 +51,7 @@ function TemplatePicker({ about: startAbout, record: startRecord, template: star
     <div className="flex flex-wrap items-center gap-2 rounded-lg bg-canvas p-3">
       <select aria-label="Template" className="input w-full sm:w-auto sm:flex-1" value={template} onChange={(e) => { setTemplate(e.target.value); if (!startRecord) setRecord(''); }}>
         <option value="">Choose a template</option>
-        {list.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
+        {groups.map((g) => <optgroup key={g} label={g}>{list.filter((t) => (t.group || 'Your own') === g).map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</optgroup>)}
       </select>
       {about && !(startRecord && startAbout === about) && (
         <select aria-label={data.kinds.find((k) => k.key === about)?.label} className="input w-full sm:w-auto sm:flex-1" value={record} onChange={(e) => setRecord(e.target.value)}>

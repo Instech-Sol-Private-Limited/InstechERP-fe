@@ -13,11 +13,14 @@ import { hasFullAccess } from '../../lib/roles';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Blocks, Card, DataTable, Empty, LoadError, Loading, PageHeader, PageLoading, Person, Tabs } from '../ui';
+import { RulesForm, RulesInPolicy, RulesNotice } from './PolicyRules';
 import PolicyText from './PolicyText';
 
 const BASE = '/hr?tab=policies';
 const blank = { title: '', category: 'other', summary: '', body: '', departments: [], mustConfirm: true, confirmWithinDays: 7, reviewEveryMonths: 12, changeNote: '' };
 const contentOf = (p) => p.draft || p.current;
+// What goes in the form: the text with its {{rules}}, not with the figures of the day it was published.
+const writtenOf = (p) => p.draft || { ...p.current, changeNote: '', ...p.current?.source };
 
 function PolicyStatus({ policy: p }) {
   return (
@@ -26,6 +29,7 @@ function PolicyStatus({ policy: p }) {
       {p.draftStatus === 'waiting' && <Badge tone="warn" dot>With Operations</Badge>}
       {p.draftStatus === 'draft' && <Badge tone="info" dot>{p.current ? 'Changes in draft' : 'Draft'}</Badge>}
       {p.reviewDue && <Badge tone="warn" dot>Review due</Badge>}
+      {p.changed?.length > 0 && !p.draft && <Badge tone="warn" dot>Figures changed</Badge>}
     </span>
   );
 }
@@ -37,7 +41,7 @@ function PolicyForm({ policy, departments, onClose, onSave }) {
       title={policy._id ? `Edit ${contentOf(policy).title}` : 'New policy'}
       description={policy.current ? 'Employees keep reading the current version until this one is approved' : 'Nobody sees it until it is approved'}
       submitLabel="Save draft"
-      initial={{ ...blank, ...contentOf(policy) }}
+      initial={{ ...blank, ...writtenOf(policy) }}
       onClose={onClose}
       onSave={onSave}
       sections={(form) => [
@@ -47,7 +51,7 @@ function PolicyForm({ policy, departments, onClose, onSave }) {
             { name: 'category', label: 'Category', options: POLICY_CATEGORIES },
             { name: 'reviewEveryMonths', label: 'Review again after, in months', type: 'number', min: 1, max: 60, step: 1, required: true },
             { name: 'summary', label: 'In one sentence', wide: true, maxLength: 300, optional: true },
-            { name: 'body', label: 'Policy', type: 'textarea', rows: 18, wide: true, required: true, maxLength: 30000, hint: 'Start a line with # for a heading or - for a list item. Fill in everything in [square brackets]' },
+            { name: 'body', label: 'Policy', type: 'textarea', rows: 18, wide: true, required: true, maxLength: 30000, hint: 'Start a line with # for a heading or - for a list item. Figures in {{double brackets}} are company rules, which the ERP fills in' },
             policy.current && { name: 'changeNote', label: 'What changed', wide: true, maxLength: 300, required: true, hint: 'Employees see this next to the new version' },
           ],
         },
@@ -113,15 +117,15 @@ function Confirmations({ policy }) {
   );
 }
 
-function PolicyDetail({ policy: p, user, busy, run, onEdit }) {
+function PolicyDetail({ policy: p, user, busy, run, onEdit, onRules }) {
   const confirm = useConfirm();
   const router = useRouter();
   const [version, setVersion] = useState('now');
   const final = hasFullAccess(user);
   const waiting = p.draftStatus === 'waiting';
   const drafted = !!p.draft;
-  const view = version === 'draft' || !p.current ? p.draft : p.current;
-  const showing = view === p.draft ? 'draft' : 'now';
+  const showing = version === 'draft' || !p.current ? 'draft' : 'now';
+  const view = showing === 'draft' ? { ...p.draft, ...p.shown } : p.current;
 
   const publish = async () => {
     const ok = await confirm({ title: `Publish ${p.draft.title}?`, body: `${p.draft.departments.length ? `Everyone in ${p.draft.departments.join(' and ')}` : 'Every employee'} sees it in their portal${p.draft.mustConfirm ? ` and has ${plural(p.draft.confirmWithinDays, 'day')} to confirm it` : ''}.`, action: 'Publish', danger: false });
@@ -160,6 +164,15 @@ function PolicyDetail({ policy: p, user, busy, run, onEdit }) {
       />
       <div className="space-y-6">
         {p.sentBack && p.draftStatus === 'draft' && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Changes requested: {p.sentBack}</p>}
+        {p.changed?.length > 0 && !drafted && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-tint px-4 py-3 text-warn">
+            <div className="min-w-0 flex-1 basis-72">
+              <p className="font-medium">The ERP now says something else than this policy</p>
+              <ul className="mt-1 space-y-0.5">{p.changed.map((c) => <li key={c.key} className="break-words">{c.label}: {c.now.replace(/\n- /g, '; ')} (the policy says {c.was.replace(/\n- /g, '; ')})</li>)}</ul>
+            </div>
+            <button type="button" disabled={busy} onClick={() => run(() => policiesAPI.refresh(p._id), 'Draft made with the new figures')} className="btn-secondary btn-sm">Update the policy</button>
+          </div>
+        )}
         {p.reviewDue && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-tint px-4 py-3 text-warn">
             <p>It is time to check that this policy is still right.</p>
@@ -171,6 +184,7 @@ function PolicyDetail({ policy: p, user, busy, run, onEdit }) {
             {p.current && drafted && <Tabs className="px-5 pt-3 md:px-5" label="Versions" value={showing} onChange={setVersion} items={[['now', 'Published now'], ['draft', waiting ? 'Waiting for approval' : 'Draft']]} />}
             <div className="p-5 md:p-6">{view.changeNote && <p className="mb-5 rounded-lg bg-canvas px-4 py-3 text-ink-2">What changed: {view.changeNote}</p>}<PolicyText text={view.body} /></div>
           </Card>
+          <div className="space-y-6">
           <Card title="Details">
             <dl className="space-y-4">
               {[
@@ -184,6 +198,8 @@ function PolicyDetail({ policy: p, user, busy, run, onEdit }) {
               ].filter(Boolean).map(([label, value]) => <div key={label}><dt className="text-[13px] text-ink-3">{label}</dt><dd className="break-words">{value}</dd></div>)}
             </dl>
           </Card>
+          {showing === 'draft' && <RulesInPolicy facts={p.shown?.facts} onEdit={onRules} />}
+          </div>
         </div>
         {p.current?.mustConfirm && !p.archived && <Confirmations policy={p} />}
       </div>
@@ -198,6 +214,8 @@ export default function PoliciesPanel() {
   const { data, failed, busy, load, run } = useRecords(policiesAPI.list);
   const [editing, setEditing] = useState(null);
   const [choosing, setChoosing] = useState(false);
+  const rules = useRecords(policiesAPI.rules);
+  const [settingRules, setSettingRules] = useState(false);
   const [templates, setTemplates] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [view, setView] = useState('active');
@@ -217,8 +235,18 @@ export default function PoliciesPanel() {
     await load();
     if (!editing._id) router.push(`${BASE}&open=${res.data.data._id}`);
   };
-  const form = editing && <PolicyForm policy={editing} departments={departments} onClose={() => setEditing(null)} onSave={save} />;
-  if (policy) return <>{form}<PolicyDetail key={policy._id} policy={policy} user={user} busy={busy} run={run} onEdit={() => setEditing(policy)} /></>;
+  const saveRules = async (answers) => {
+    await policiesAPI.saveRules(answers);
+    toast.success('Company rules saved');
+    await Promise.all([rules.load(), load()]);
+  };
+  const form = (
+    <>
+      {editing && <PolicyForm policy={editing} departments={departments} onClose={() => setEditing(null)} onSave={save} />}
+      {settingRules && rules.data && <RulesForm rules={rules.data} onClose={() => setSettingRules(false)} onSave={saveRules} />}
+    </>
+  );
+  if (policy) return <>{form}<PolicyDetail key={policy._id} policy={policy} user={user} busy={busy} run={run} onEdit={() => setEditing(policy)} onRules={() => setSettingRules(true)} /></>;
 
   const used = new Set(data.map((p) => contentOf(p)?.title));
   const suggestions = templates.filter((t) => !used.has(t.title));
@@ -227,14 +255,20 @@ export default function PoliciesPanel() {
     setEditing({ draft: { ...blank, ...template } });
   };
   const rows = data.filter((p) => (view === 'archived') === p.archived);
-  const add = <button type="button" onClick={() => setChoosing((v) => !v)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New policy</button>;
+  const add = (
+    <>
+      {rules.data?.every((r) => ['erp', 'answer'].includes(r.from)) && <button type="button" onClick={() => setSettingRules(true)} className="btn-secondary">Company rules</button>}
+      <button type="button" onClick={() => (suggestions.length ? setChoosing((v) => !v) : start({}))} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New policy</button>
+    </>
+  );
   return (
     <>
       {form}
       <PageHeader title="Policies" description="Write them, get them approved, and see who has read them" actions={add} />
       <div className="space-y-6">
+        {rules.data && !!data.length && <RulesNotice rules={rules.data} onOpen={() => setSettingRules(true)} />}
         {(choosing || !data.length) && (
-          <Card title="Start from a template" description="Written for a software firm. The parts in [square brackets] are for you to decide" action={<button type="button" onClick={() => start({})} className="btn-secondary btn-sm">Start empty</button>}>
+          <Card title="Start from a template" description="Written for your company. The ERP fills in your own rules" action={<button type="button" onClick={() => start({})} className="btn-secondary btn-sm">Start empty</button>}>
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {suggestions.map((t) => (
                 <li key={t.key}>
