@@ -13,9 +13,9 @@ import { PLATFORMS, STAGES, isOverdue, labelOf } from '../../../lib/projects';
 import { useConfirm } from '../../../components/Confirm';
 import HealthBadge from '../../../components/HealthBadge';
 import RecordForm from '../../../components/RecordForm';
-import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, SearchInput, Stat, StatusBadge, Stats, Tabs } from '../../../components/ui';
+import { BarList, Blocks, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Person, SearchInput, Stat, StatusBadge, Stats } from '../../../components/ui';
 
-const TABS = [['workspace', 'Projects'], ['resources', 'Assignments'], ['time', 'Time logs'], ['reports', 'Hours report']];
+const TABS = ['resources', 'time', 'workspace', 'reports']; // the tabs are in lib/nav.js
 const idOf = (value) => value?._id || value || '';
 const matches = (query, ...parts) => parts.join(' ').toLowerCase().includes(query.trim().toLowerCase());
 const blankAssignment = () => ({ project: '', employee: '', roleTitle: '', allocationPercent: 100, status: 'active', startDate: localToday(), endDate: '', notes: '' });
@@ -54,7 +54,7 @@ export default function TeamAndTimePage() {
   const isPM = user?.role === 'project_manager';
   const canApprove = canManageProjects(user);
   const confirm = useConfirm();
-  const [tab, setTab] = useTab(TABS.map(([id]) => id), 'workspace');
+  const [tab] = useTab(TABS, 'resources');
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
@@ -175,7 +175,7 @@ export default function TeamAndTimePage() {
 
   return (
     <>
-      <PageHeader title={isPM ? TABS.find(([id]) => id === tab)[1].replace('Projects', 'My projects') : 'Team and time'} description="Who works on what, and the hours they log" actions={tab === 'resources' ? assignButton : logButton} />
+      <PageHeader title="Team and time" description="Who works on what, and the hours they log" actions={tab === 'resources' ? assignButton : logButton} />
       {form && <RecordForm title={form.kind === 'assignment' ? (form.id ? 'Edit assignment' : 'Assign person') : form.id ? 'Edit time log' : 'Log time'} submitLabel={form.id ? 'Save changes' : form.kind === 'assignment' ? 'Assign' : 'Save time log'} initial={form.initial} sections={sections} onSave={save} onClose={() => setForm(null)} />}
       <div className="space-y-6">
         <Stats>
@@ -184,7 +184,6 @@ export default function TeamAndTimePage() {
           <Stat label="Hours logged" value={(stats.totalHours || 0).toFixed(1)} note={`${stats.submittedLogs || 0} waiting, ${stats.approvedLogs || 0} approved`} />
           <Stat label="Projects to watch" value={risks} tone={risks ? 'bad' : undefined} note={`${stats.overdueProjects || 0} overdue, ${stats.blockedProjects || 0} at risk or blocked`} />
         </Stats>
-        <Tabs items={TABS} value={tab} onChange={setTab} label="Team and time" className={isPM ? 'lg:hidden' : ''} />
 
         {tab === 'workspace' && (
           <>
