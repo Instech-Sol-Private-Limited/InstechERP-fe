@@ -13,23 +13,14 @@ import MoneyPanel from '../../components/bd/MoneyPanel';
 import MonthPanel from '../../components/bd/MonthPanel';
 import SettingsPanel from '../../components/bd/SettingsPanel';
 import TodayPanel from '../../components/bd/TodayPanel';
-import { Tabs } from '../../components/ui';
 
 const EVERYONE = { today: TodayPanel, log: LogPanel, leads: LeadsPanel, handovers: HandoversPanel, requests: NotesPanel, connects: ConnectsPanel };
 const MANAGERS = { month: MonthPanel, money: MoneyPanel, settings: SettingsPanel };
-// One place in the menu for whoever runs BD.
-const RESULTS = [['month', 'Month and KPIs'], ['money', 'Withdrawals'], ['incentives', 'Incentives'], ['settings', 'Settings']];
 
 export default function BdPage() {
   const { user } = useAuth();
   const panels = { ...EVERYONE, ...(user?.role !== 'admin' && { incentives: IncentivesPanel }), ...(runsBd(user) && MANAGERS) };
-  const [tab, setTab] = useTab(Object.keys(panels), 'today');
+  const [tab] = useTab(Object.keys(panels), 'today');
   const Panel = panels[tab];
-  const sections = RESULTS.filter(([id]) => panels[id]);
-  return (
-    <>
-      {runsBd(user) && sections.some(([id]) => id === tab) && <Tabs label="BD results" className="mb-6" value={tab} onChange={setTab} items={sections} />}
-      <Panel />
-    </>
-  );
+  return <Panel />;
 }

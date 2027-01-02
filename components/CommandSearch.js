@@ -39,7 +39,7 @@ const ALSO = {
   '/delivery?tab=milestones': 'payments dates late',
   '/bd?tab=handovers': 'won project manager brief',
   '/delivery?tab=changes': 'change request',
-  '/dashboard/pm': 'hours time logs assignments',
+  '/dashboard/pm?tab=time': 'hours time logs assignments',
   '/dashboard/superadmin': 'logins passwords roles',
   '/dashboard/designations': 'roles access permissions',
   '/dashboard/settings': 'exchange rate dollar approval steps',
