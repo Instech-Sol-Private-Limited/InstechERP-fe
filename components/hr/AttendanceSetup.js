@@ -33,8 +33,8 @@ export default function AttendanceSetup({ onDone }) {
       setPlan(data);
       setPeople(data.people.map((p) => p.employee || ''));
       setHolidays(data.holidays.map((h) => !h.suggested && !h.exists));
-      // These two cut salaries, so a person turns them on.
-      setAbsence(Object.fromEntries(data.rules.filter((r) => typeof r.value === 'boolean').map((r) => [r.key, !!r.now])));
+      // These two cut salaries, so they can be switched off here.
+      setAbsence(Object.fromEntries(data.rules.filter((r) => typeof r.value === 'boolean').map((r) => [r.key, !!(r.now || r.value)])));
     } catch (err) {
       toast.error(errorText(err, 'Could not check the file'));
     } finally {
@@ -107,7 +107,7 @@ export default function AttendanceSetup({ onDone }) {
           <Card title="Rules">
             <div className="space-y-4">
               {plan.rules.filter((r) => r.key in MINUTES).map((r) => <p key={r.key}>{MINUTES[r.key]} {r.value} minutes</p>)}
-              <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Absent days are taken off the salary, so these two stay off until you tick them. They count from today.</p>
+              <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Absent days are taken off the salary until a correction is approved. These two count from the day they are turned on.</p>
               {ABSENCE_RULES.filter(([key]) => key in absence).map(([key, label, about]) => (
                 <label key={key} className="flex cursor-pointer items-start gap-3">
                   <input type="checkbox" checked={absence[key]} onChange={(e) => setAbsence((a) => ({ ...a, [key]: e.target.checked }))} className="mt-1 shrink-0" />
