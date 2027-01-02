@@ -35,7 +35,7 @@ function Status({ request: r }) {
   return <Badge tone={r.late ? 'bad' : 'info'} dot>{r.late ? 'Late' : 'With the employee'}</Badge>;
 }
 
-// Requests between employees and one department. `desk` is hr or accounts.
+// Requests between employees and one department. `desk` is a key of DESK_NAMES.
 export default function DeskPanel({ desk }) {
   const name = DESK_NAMES[desk];
   const { data, failed, load } = useRecords(() => requestsAPI.list(desk));
@@ -45,9 +45,9 @@ export default function DeskPanel({ desk }) {
     load();
     window.dispatchEvent(new Event('requests-changed'));
   };
-  const topics = Object.fromEntries([...STAFF_TOPICS, ...EMPLOYEE_TOPICS[desk]]);
+  const topics = Object.fromEntries([...STAFF_TOPICS, ...EMPLOYEE_TOPICS[desk], ['equipment', 'Equipment']]);
   const of = (status) => (data?.open || []).filter((r) => r.status === status);
-  const rows = view === 'closed' ? data?.closed : of(view).sort((a, b) => Number(b.late) - Number(a.late));
+  const rows = view === 'closed' ? data?.closed : of(view).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || Number(b.late) - Number(a.late));
   const close = () => setOpen(null);
   const { what, request } = open || {};
   const wanted = (form) => (desk === 'hr' && form.topic === 'document' ? form.wants.map((k) => WANTED.find(([key]) => key === k)[1]).join(', ') : '');
@@ -75,7 +75,7 @@ export default function DeskPanel({ desk }) {
             { name: 'topic', label: 'What kind', options: STAFF_TOPICS },
             { name: 'dueDate', label: 'Needed by', type: 'date', min: localToday(), optional: true },
             desk === 'hr' && now.topic === 'document' && { name: 'wants', wide: true, render: (form, set) => <WantedField chosen={form.wants} onChange={(wants) => set({ wants })} /> },
-            { name: 'title', label: 'What do you need', ...(wanted(now) ? { optional: true } : { required: true }), wide: true, maxLength: 120, placeholder: wanted(now) ? `Please upload: ${wanted(now)}` : desk === 'hr' ? 'Your new home address' : 'Receipt for the July travel expense' },
+            { name: 'title', label: 'What do you need', ...(wanted(now) ? { optional: true } : { required: true }), wide: true, maxLength: 120, placeholder: wanted(now) ? `Please upload: ${wanted(now)}` : { hr: 'Your new home address', accounts: 'Receipt for the July travel expense', operations: 'Bring your laptop for the yearly check' }[desk] },
             { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000, ai: {} },
             { name: 'link', label: 'Link to a file', type: 'url', wide: true, optional: true, maxLength: 500, placeholder: 'https://' },
           ] }]}
@@ -107,7 +107,7 @@ export default function DeskPanel({ desk }) {
                 <li key={r._id} className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
                   <div className="min-w-0 flex-1 basis-64">
                     <Person name={r.employee?.employeeName || 'Former employee'} detail={r.employee?.designation} />
-                    <p className="mt-2 break-words font-medium">{r.title}</p>
+                    <p className="mt-2 break-words font-medium">{r.urgent && <span className="mr-2"><Badge tone="bad">Urgent</Badge></span>}{r.title}</p>
                     <p className="text-[13px] text-ink-3">{[topics[r.topic], r.askedBy === 'staff' ? `asked by ${r.createdBy?.name || 'a former user'}` : 'asked by the employee', shortDate(r.createdAt), r.dueDate && `needed by ${formatDay(r.dueDate)}`].filter(Boolean).join(', ')}</p>
                     <Thread request={r} staff />
                   </div>

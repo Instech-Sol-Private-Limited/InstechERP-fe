@@ -62,13 +62,13 @@ export function SalaryQuestionForm({ month, onClose, onDone }) {
   );
 }
 
-export function AskForm({ onClose, onDone }) {
-  const uploads = { hr: useUploads({ desk: 'hr' }), accounts: useUploads({ desk: 'accounts' }) };
+export function AskForm({ desk = 'hr', onClose, onDone }) {
+  const uploads = { hr: useUploads({ desk: 'hr' }), accounts: useUploads({ desk: 'accounts' }), operations: useUploads({ desk: 'operations' }) };
   return (
     <RecordForm
-      title="Ask HR or Accounts"
+      title="Ask HR, Accounts or Operations"
       submitLabel="Send"
-      initial={{ desk: 'hr', topic: 'employment_letter', title: '', text: '', link: '', files: [] }}
+      initial={{ desk, topic: EMPLOYEE_TOPICS[desk][0][0], title: '', text: '', link: '', urgent: false, files: [] }}
       derive={(patch) => (patch.desk ? { topic: EMPLOYEE_TOPICS[patch.desk][0][0] } : {})}
       onClose={onClose}
       onSave={async ({ files, ...form }) => {
@@ -77,10 +77,11 @@ export function AskForm({ onClose, onDone }) {
         onDone();
       }}
       sections={(form) => [{ fields: [
-        { name: 'desk', label: 'Who', options: Object.entries(DESK_NAMES) },
+        { name: 'desk', label: 'Who', options: [['hr', 'HR'], ['accounts', 'Accounts: salary and money'], ['operations', 'Operations: computer, internet, office']] },
         { name: 'topic', label: 'About', options: EMPLOYEE_TOPICS[form.desk] },
         { name: 'title', label: 'What do you need', required: true, wide: true, maxLength: 120 },
-        { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000, ai: form.desk === 'hr' ? {} : null },
+        { name: 'text', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 1000, ai: form.desk === 'accounts' ? null : {} },
+        form.desk === 'operations' && { name: 'urgent', wide: true, render: (f, set) => <label className="flex items-center gap-2.5"><input type="checkbox" checked={f.urgent} onChange={(e) => set({ urgent: e.target.checked })} /> Urgent: I cannot work until this is solved</label> },
         { name: 'files', wide: true, render: (f, set) => <FilePick compact multiple value={f.files} onChange={(files) => set({ files })} label="Add a file" /> },
       ] }]}
     />

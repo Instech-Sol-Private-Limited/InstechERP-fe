@@ -316,7 +316,7 @@ export default function EmployeePortalPage() {
       <>
         <button type="button" onClick={() => setRequest('day')} className="btn-secondary">Correct attendance</button>
         <button type="button" onClick={() => setRequest('salary')} className="btn-secondary">Ask about salary</button>
-        <button type="button" onClick={() => setRequest('desk')} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Ask HR or Accounts</button>
+        <button type="button" onClick={() => setRequest('desk')} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Ask HR, Accounts or Operations</button>
       </>
     ),
     documents: <button type="button" onClick={() => setHanding(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Upload a document</button>,

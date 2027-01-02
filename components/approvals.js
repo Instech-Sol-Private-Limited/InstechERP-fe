@@ -47,7 +47,7 @@ const nameOf = (r) => r.employee?.employeeName || r.requestedBy?.name || r.reque
 
 const ABOUT = {
   leave: (r) => [`${leaveLabel(r.type)} leave, ${plural(r.days, 'day')}`, formatRange(r.startDate, r.endDate)],
-  expense: (r) => [`${r.title}, ${formatMoney(r.amount, r.currency)}`, `${sentence(r.category)}, ${formatDay(r.date)}${r.vendor ? `, ${r.vendor}` : ''}`],
+  expense: (r) => [`${r.title}, ${formatMoney(r.amount, r.currency)}`, `${sentence(r.category)}, ${formatDay(r.date)}${r.vendor ? `, ${r.vendor}` : ''}${r.buy ? ', Operations buys it' : ''}`],
   attendance: (r) => [`Attendance on ${formatDay(r.date)}`, correctionReason(r.reason)],
   payroll: (r) => [`Salary of ${formatMonth(r.month)}`, payTopic(r.topic)],
 };

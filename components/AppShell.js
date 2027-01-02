@@ -44,7 +44,7 @@ function useWaiting(user, pathname) {
     const tasks = () => tasksAPI.count().then((res) => set('/tasks', res.data.data.open)).catch(() => {});
     const approvals = () => approves && approvalsAPI.count().then((res) => set('/dashboard/approvals', res.data.data.waiting)).catch(() => {});
     const mail = () => mailAPI.count().then((res) => set('/email', res.data.data.unread)).catch(() => {});
-    const requests = () => requestsAPI.count().then(({ data: { data: n } }) => { set('/portal?tab=requests', n.mine); set('/hr?tab=asks', n.hr); set('/accounts?tab=asks', n.accounts); }).catch(() => {});
+    const requests = () => requestsAPI.count().then(({ data: { data: n } }) => { set('/portal?tab=requests', n.mine); set('/hr?tab=asks', n.hr); set('/accounts?tab=asks', n.accounts); set('/operations?tab=help', n.operations); }).catch(() => {});
     const bd = () => sells && bdAPI.count().then(({ data: { data: n } }) => { set('/bd?tab=today', n.today); set('/accounts?tab=clients', n.confirm); set('/accounts?tab=connects', n.connects); }).catch(() => {});
     const reports = () => approves && managementAPI.count().then((res) => set('/management', res.data.data.waiting)).catch(() => {});
     const meetings = () => founder && meetingsAPI.count().then((res) => set('/meetings', res.data.data.waiting)).catch(() => {});
