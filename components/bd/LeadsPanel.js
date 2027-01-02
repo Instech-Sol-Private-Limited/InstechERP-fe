@@ -7,7 +7,8 @@ import { Plus } from 'lucide-react';
 import { leadsAPI } from '../../lib/api';
 import { useRecords } from '../../hooks/useRecords';
 import { useAddParam } from '../../hooks/useTab';
-import { LEAD_STATUSES, LEAD_TONES, LOST, handoverLink, isOpen } from '../../lib/bd';
+import { LEAD_STATUSES, LEAD_TONES, LOST, handoverLink, isOpen, teamOf } from '../../lib/bd';
+import { BD_TEAMS } from '../../lib/roles';
 import { formatMoney } from '../../lib/currency';
 import { dayText, projectLink } from '../../lib/delivery';
 import { labelOf } from '../../lib/projects';
@@ -17,7 +18,7 @@ import LeadView from './LeadView';
 
 const FILTERS = { open: isOpen, won: (l) => l.status === 'won', dead: (l) => l.status === 'dead' };
 const EMPTY = {
-  open: ['No open leads', 'When a client answers a proposal, press "Client answered" in the daily log. They show up here.'],
+  open: ['No open leads', 'When somebody answers a proposal, writes on Fiverr or is interested after a call, they show up here.'],
   won: ['No clients won yet'],
   dead: ['No dead leads'],
 };
@@ -29,6 +30,7 @@ export default function LeadsPanel() {
   const [adding, setAdding] = useState(false);
   const [show, setShow] = useState(FILTERS[params.get('show')] ? params.get('show') : 'open');
   const [person, setPerson] = useState('');
+  const [team, setTeam] = useState('');
   const [query, setQuery] = useState('');
   useAddParam(() => setAdding(true));
   if (failed) return <LoadError what="the leads" onRetry={load} />;
@@ -42,7 +44,7 @@ export default function LeadsPanel() {
 
   const names = [...new Set(data.leads.map(personOf))].sort();
   const rows = data.leads
-    .filter((l) => FILTERS[show](l) && (!person || personOf(l) === person) && `${l.clientName} ${l.title} ${l.niche} ${l.project?.name || ''}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((l) => FILTERS[show](l) && (!team || teamOf(l) === team) && (!person || personOf(l) === person) && `${l.clientName} ${l.title} ${l.niche} ${l.project?.name || ''}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => (show === 'open' ? String(a.followUpOn || '9').localeCompare(String(b.followUpOn || '9')) : !!a.project - !!b.project || String(b.closedOn).localeCompare(String(a.closedOn))));
   const [title, text] = EMPTY[show];
   return (
@@ -53,6 +55,7 @@ export default function LeadsPanel() {
       <Card flush>
         <div className="filters border-b border-line p-4">
           <SearchInput value={query} onChange={setQuery} placeholder="Search clients or jobs" />
+          {data.teams.length > 1 && <select aria-label="Team" className="input w-auto" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">All teams</option>{BD_TEAMS.filter(([id]) => data.teams.includes(id)).map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>}
           {names.length > 1 && <select aria-label="Person" className="input w-auto" value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Everyone</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}</select>}
         </div>
         <DataTable
@@ -67,10 +70,10 @@ export default function LeadsPanel() {
             show === 'won' && { label: 'Project', cell: (l) => (l.project ? <Link href={projectLink(l.project._id)} className="relative hover:underline">{l.project.name}</Link> : <Link href={handoverLink(l._id)} className="relative link">Hand over</Link>) },
             show === 'dead' && { label: 'Why', cell: (l) => <span>{l.lostWhy ? labelOf(LOST, l.lostWhy) : 'Not noted'}<span className="block text-[13px] text-ink-3">{dayText(l.closedOn)}</span></span> },
             names.length > 1 && { label: 'Person', cell: personOf },
-            { label: 'Profile', cell: (l) => l.profile },
+            { label: 'Team', cell: (l) => <span>{labelOf(BD_TEAMS, teamOf(l))}{l.profile && <span className="block text-[13px] text-ink-3">{l.profile}</span>}</span> },
             { label: 'Worth', right: true, cell: (l) => (l.value ? formatMoney(l.value, l.currency) : '—') },
           ].filter(Boolean)}
-          empty={<Empty title={query || person ? 'Nothing found' : title}>{query || person ? undefined : text}</Empty>}
+          empty={<Empty title={query || person || team ? 'Nothing found' : title}>{query || person || team ? undefined : text}</Empty>}
         />
       </Card>
     </>

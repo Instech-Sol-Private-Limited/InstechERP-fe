@@ -83,6 +83,10 @@ function StepForm({ step, onClose, onSave }) {
 function Assets({ journey: j, busy, run }) {
   const confirm = useConfirm();
   const [adding, setAdding] = useState(false);
+  const [spare, setSpare] = useState([]);
+  useEffect(() => {
+    if (adding) journeysAPI.spare().then((res) => setSpare(res.data.data)).catch(() => {});
+  }, [adding]);
   const remove = async (a) => {
     if (await confirm({ title: `Delete ${a.name}?`, body: 'Only for something entered by mistake. If it came back, mark it as returned.' })) run(() => journeysAPI.deleteAsset(a._id), 'Item deleted');
   };
@@ -92,12 +96,13 @@ function Assets({ journey: j, busy, run }) {
         <RecordForm
           title={`Give something to ${j.employee.employeeName}`}
           submitLabel="Add item"
-          initial={{ name: '', tag: '', givenOn: localToday(), note: '' }}
+          initial={{ equipment: '', name: '', tag: '', givenOn: localToday(), note: '' }}
           onClose={() => setAdding(false)}
           onSave={async (form) => { await journeysAPI.addAsset({ ...form, employee: j.employee._id }); toast.success('Item added'); run(async () => {}); }}
-          sections={[{ fields: [
-            { name: 'name', label: 'What', required: true, maxLength: 90, placeholder: 'Laptop' },
-            { name: 'tag', label: 'Serial number or label', optional: true, maxLength: 90 },
+          sections={(form) => [{ fields: [
+            spare.length > 0 && { name: 'equipment', label: 'What', wide: true, options: [['', 'Something that is not on the list yet'], ...spare.map((e) => [e._id, [e.name, e.tag].filter(Boolean).join(', ')])] },
+            !form.equipment && { name: 'name', label: spare.length ? 'Name' : 'What', required: true, maxLength: 90, placeholder: 'Laptop' },
+            !form.equipment && { name: 'tag', label: 'Serial number or label', optional: true, maxLength: 90 },
             { name: 'givenOn', label: 'Given on', type: 'date', required: true },
             { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 300 },
           ] }]}
@@ -243,6 +248,7 @@ function JourneyView({ journey: j, kind, busy, run }) {
         <div className={`grid items-start gap-6 ${leaving ? 'lg:grid-cols-2' : ''}`}>
           {leaving && j.status !== 'cancelled' && <OpenWork journey={j} />}
           <Assets journey={j} busy={busy} run={run} />
+          {leaving && j.access?.length > 0 && <Card title="Access to close" description="Operations closes it under Subscriptions"><ul className="space-y-1">{j.access.map((a) => <li key={a._id} className="break-words">{a.name}</li>)}</ul></Card>}
           {leaving && <ExitInterview journey={j} run={run} />}
           {leaving && j.status !== 'cancelled' && <SettlementCard settlement={j.settlement} />}
         </div>

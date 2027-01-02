@@ -17,7 +17,8 @@ import RecordForm from '../RecordForm';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Tabs } from '../ui';
 import RecordView from './RecordView';
 import Repeating, { repeatField } from './Repeating';
-import { accountFields, useAccounts } from './money';
+import SecondLooks from './SecondLooks';
+import { accountFields, useAccounts, useDoubleCheck } from './money';
 
 const base = '/accounts?tab=bills';
 const blankVendor = { name: '', email: '', phone: '', taxNumber: '', filer: false, taxKind: 'none', payTo: '', payDays: 14, note: '', archived: false };
@@ -82,7 +83,8 @@ function BillForm({ bill, vendors, onClose, onSave }) {
   );
 }
 
-function PayForm({ bill, withholdTax, withholding, onClose, onSave }) {
+// `start`: what is known already, for example from a bank statement.
+export function PayForm({ bill, withholdTax, withholding, start, onClose, onSave }) {
   const accounts = useAccounts();
   const rates = withholding.find((w) => w.key === bill.supplier?.taxKind);
   const rate = withholdTax && rates ? (bill.supplier.filer ? rates.filer : rates.nonFiler) : 0;
@@ -91,7 +93,7 @@ function PayForm({ bill, withholdTax, withholding, onClose, onSave }) {
       title={`Pay: ${bill.title}`}
       description={[bill.vendor, formatMoney(bill.amount, bill.currency)].filter(Boolean).join(', ')}
       submitLabel="Mark as paid"
-      initial={{ paidOn: localToday(), taxWithheld: rate ? Math.round((bill.amount * rate) / 100) : '', paymentMethod: 'Bank Transfer', account: '', accountAmount: '' }}
+      initial={{ paidOn: localToday(), taxWithheld: rate ? Math.round((bill.amount * rate) / 100) : '', paymentMethod: 'Bank Transfer', account: '', accountAmount: '', ...start }}
       onClose={onClose}
       onSave={onSave}
       summary={(form) => <div className="flex items-baseline justify-between"><span className="text-ink-2">To send to the supplier</span><span className="text-lg font-medium">{formatMoney(bill.amount - Number(form.taxWithheld || 0), bill.currency)}</span></div>}
@@ -122,6 +124,7 @@ export default function BillsPanel() {
   const params = useSearchParams();
   const { user } = useAuth();
   const confirm = useConfirm();
+  const checkDouble = useDoubleCheck();
   const { data, failed, busy, load, run } = useRecords(billsAPI.list);
   const [bill, setBill] = useState(null);
   const [vendor, setVendor] = useState(null);
@@ -130,18 +133,21 @@ export default function BillsPanel() {
   useAddParam(() => setBill({}), !!data);
   if (failed) return <LoadError what="bills" onRetry={load} />;
   if (!data) return <PageLoading />;
-  const { bills, vendors, withholdTax, withholding, billLimit } = data;
+  const { bills, vendors, looks, withholdTax, withholding, billLimit } = data;
   const decides = hasFullAccess(user);
   const waiting = bills.filter((b) => b.approval?.status === 'waiting');
   const open = bills.filter((b) => b.status === 'pending');
   const paid = bills.filter((b) => b.status === 'paid').reverse();
-  const views = [['open', 'To pay', open.length], ['paid', 'Paid', paid.length], ['repeating', 'Repeating'], ['suppliers', 'Suppliers', vendors.length]];
+  const views = [['open', 'To pay', open.length], ['paid', 'Paid', paid.length], ['looks', 'Worth a second look', looks.length], ['repeating', 'Repeating'], ['suppliers', 'Suppliers', vendors.length]];
   const view = views.some(([id]) => id === params.get('view')) ? params.get('view') : 'open';
 
   const saved = (message) => { toast.success(message); run(async () => {}); };
   const saveBill = async (form) => {
-    await (bill._id ? billsAPI.update(bill._id, form) : billsAPI.create(form));
+    const sure = bill._id ? {} : await checkDouble(form);
+    if (!sure) return false;
+    await (bill._id ? billsAPI.update(bill._id, form) : billsAPI.create({ ...form, ...sure }));
     saved(bill._id ? 'Bill updated' : 'Bill added');
+    return true;
   };
   const saveVendor = async (form) => {
     await (vendor._id ? billsAPI.updateVendor(vendor._id, form) : billsAPI.createVendor(form));
@@ -158,7 +164,7 @@ export default function BillsPanel() {
   const linkOf = (b) => /^https?:/.test(b.link || '') && <a href={b.link} target="_blank" rel="noreferrer" aria-label={`Open the file of ${b.title}`} title="Open the bill" className="btn-icon"><ExternalLink size={16} strokeWidth={1.5} /></a>;
   const add = view === 'suppliers'
     ? <button type="button" onClick={() => setVendor({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add supplier</button>
-    : <button type="button" onClick={() => setBill({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add bill</button>;
+    : view !== 'looks' && <button type="button" onClick={() => setBill({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add bill</button>;
 
   return (
     <>
@@ -189,7 +195,7 @@ export default function BillsPanel() {
         {!!waiting.length && decides && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">{plural(waiting.length, 'bill waits', 'bills wait')} for your approval.</p>}
         <Tabs value={view} onChange={(id) => router.push(`${base}&view=${id}`, { scroll: false })} items={views} label="Bills" />
         <Card flush>
-          {view === 'repeating' ? <Repeating kind="bill" /> : view === 'suppliers' ? (
+          {view === 'looks' ? <SecondLooks rows={looks} busy={busy} run={run} /> : view === 'repeating' ? <Repeating kind="bill" /> : view === 'suppliers' ? (
             <DataTable
               label="Suppliers"
               rows={vendors}

@@ -14,7 +14,7 @@ import RecordForm from '../RecordForm';
 import { Badge, Card, Empty, LoadError, PageHeader, PageLoading, Segmented } from '../ui';
 
 // `projects` is only needed when the form is not opened from a project.
-function ChangeForm({ change, projects, onClose, onSave }) {
+export function ChangeForm({ change, projects, onClose, onSave }) {
   return (
     <RecordForm
       title={change._id ? 'Edit scope change' : 'New scope change'}

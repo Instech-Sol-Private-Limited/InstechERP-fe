@@ -9,7 +9,7 @@ import { deliveryAPI, leadsAPI } from '../../../../lib/api';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useRecords } from '../../../../hooks/useRecords';
 import { takeHandOver } from '../../../../lib/ai';
-import { MONEY_UNITS, SOURCES, inDays } from '../../../../lib/bd';
+import { MONEY_UNITS, SOURCES, inDays, teamOf } from '../../../../lib/bd';
 import { formatMoney } from '../../../../lib/currency';
 import { projectLink, toLines, toLinks } from '../../../../lib/delivery';
 import { errorText } from '../../../../lib/people';
@@ -83,8 +83,10 @@ function Sheet({ data }) {
   const [saving, setSaving] = useState(false);
   const ai = useAi();
   const [filling, setFilling] = useState(false);
+  // Each BD team has its own platform. Upwork clients can also come directly, so there somebody chooses.
+  const platform = !lead || lead.source === 'proposal' && teamOf(lead) === 'upwork' || lead.source === 'invite' ? 'upwork' : { fiverr: 'fiverr', outreach: 'direct' }[teamOf(lead)] || '';
   const [form, setForm] = useState({
-    name: '', clientName: lead?.clientName || '', clientEmail: '', platform: !lead || lead.source === 'proposal' || lead.source === 'invite' ? 'upwork' : '', type: 'fixed', price: lead?.value || '', value: lead?.value || '', currency: lead?.currency || 'USD', serviceFeePercent: '10', taxPercent: '0',
+    name: '', clientName: lead?.clientName || '', clientEmail: lead?.prospect?.email || '', platform, type: 'fixed', price: lead?.value || '', value: lead?.value || '', currency: lead?.currency || 'USD', serviceFeePercent: String(fees[platform] || 0), taxPercent: '0',
     startDate: today, deadline: '', priority: 'medium', manager: managers.length === 1 ? managers[0]._id : '', bd: '', source: 'returning', tags: '',
     overview: '', included: '', excluded: '', website: '', channel: '', technology: '', access: '', notes: '', links: lead?.scopeLink ? `Scope ${lead.scopeLink}` : '',
     from: '', milestones: [{ title: 'Full payment', amount: lead?.value || '', due: '' }],

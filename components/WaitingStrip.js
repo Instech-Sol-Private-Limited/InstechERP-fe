@@ -16,6 +16,7 @@ const KINDS = [
   ['/portal?tab=requests', (n) => `${plural(n, 'question')} for you`],
   ['/hr?tab=asks', (n) => `${plural(n, 'request')} to HR`],
   ['/accounts?tab=asks', (n) => `${plural(n, 'request')} to Accounts`],
+  ['/operations?tab=help', (n) => `${plural(n, 'request')} to Operations`],
   ['/email', (n) => plural(n, 'new email')],
 ];
 

@@ -144,7 +144,7 @@ function Log({ month, setMonth, router, confirm }) {
       {editing && <ProposalForm proposal={editing} data={data} onClose={() => setEditing(null)} onSave={save} />}
       {answered && <AnsweredForm proposal={answered} data={data} onClose={() => setAnswered(null)} onSave={answer} />}
       <PageHeader
-        title="Daily log"
+        title="Upwork log"
         description={data.manages ? 'Every proposal the team sent, and what came of it' : 'Every proposal you sent, and what came of it'}
         actions={<><MonthPicker value={month} max={localToday().slice(0, 7)} onChange={setMonth} /><button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Log a proposal</button></>}
       />
