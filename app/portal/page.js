@@ -27,6 +27,8 @@ import { CorrectionForm } from '../../components/portal/RequestForms';
 import BdToday from '../../components/portal/BdToday';
 import MyWork from '../../components/portal/MyWork';
 import NextTasks from '../../components/portal/NextTasks';
+import MySurveys from '../../components/surveys/MySurveys';
+import MyTraining from '../../components/training/MyTraining';
 import WaitingStrip from '../../components/WaitingStrip';
 import { Badge, Card, Empty, LoadError, Loading, PageHeader, PageLoading, Stat, StatusBadge, Stats } from '../../components/ui';
 
@@ -278,7 +280,7 @@ function Leaves({ onChange, asking, setAsking, taken = {}, balance = {} }) {
   );
 }
 
-const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', requests: 'Requests', documents: 'My documents', payslips: 'Payslips', expenses: 'Expenses', work: 'My work', policies: 'Policies', account: 'Account' };
+const TITLES = { overview: 'Today', attendance: 'Timesheet', leaves: 'Leave', requests: 'Requests', documents: 'My documents', payslips: 'Payslips', expenses: 'Expenses', work: 'My work', policies: 'Policies', training: 'My training', surveys: 'Surveys', account: 'Account' };
 
 export default function EmployeePortalPage() {
   const [tab, setTab] = useTab(Object.keys(TITLES), 'overview');
@@ -288,8 +290,9 @@ export default function EmployeePortalPage() {
   const [request, setRequest] = useState(null);
   const [handing, setHanding] = useState(false);
   const [spending, setSpending] = useState(false);
+  const [learning, setLearning] = useState(false);
   // My work opens its own form.
-  useAddParam(() => ({ leaves: () => setAsking(true), expenses: () => setSpending(true), requests: () => setRequest('desk') })[tab]?.(), !!overview && tab !== 'work');
+  useAddParam(() => ({ leaves: () => setAsking(true), expenses: () => setSpending(true), training: () => setLearning(true), requests: () => setRequest('desk') })[tab]?.(), !!overview && tab !== 'work');
   const load = useCallback(async () => {
     setFailed(false);
     try {
@@ -318,6 +321,7 @@ export default function EmployeePortalPage() {
     ),
     documents: <button type="button" onClick={() => setHanding(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Upload a document</button>,
     expenses: <button type="button" onClick={() => setSpending(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Request an expense</button>,
+    training: <button type="button" onClick={() => setLearning(true)} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Ask for training</button>,
   }[tab];
   return (
     <>
@@ -331,6 +335,8 @@ export default function EmployeePortalPage() {
       {tab === 'expenses' && <ExpenseRequests asking={spending} setAsking={setSpending} />}
       {tab === 'work' && <MyWork />}
       {tab === 'policies' && <MyPolicies />}
+      {tab === 'training' && <MyTraining asking={learning} setAsking={setLearning} />}
+      {tab === 'surveys' && <MySurveys />}
     </>
   );
 }
