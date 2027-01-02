@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { Plus } from 'lucide-react';
 import { tasksAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { useTab } from '../../hooks/useTab';
+import { useAddParam, useTab } from '../../hooks/useTab';
 import { canOpen } from '../../lib/nav';
 import { hasFullAccess } from '../../lib/roles';
-import { errorText, formatDay, shortDate, statusLabel } from '../../lib/people';
+import { errorText, formatDay, localToday, shortDate, statusLabel } from '../../lib/people';
 import { useConfirm } from '../../components/Confirm';
+import RecordForm from '../../components/RecordForm';
 import { Badge, Card, Empty, LoadError, Loading, PageHeader, Segmented, Tabs } from '../../components/ui';
 
 const CLOSED = { done: 'good', approved: 'good', rejected: 'bad', cancelled: 'plain' };
@@ -46,7 +48,7 @@ function TaskRow({ task: t, showPeople, onChanged }) {
           {open && t.dueDate && <span className={t.overdue ? 'font-medium text-bad' : ''}>{t.overdue ? 'Was due' : 'Due'} {formatDay(t.dueDate)}. </span>}
           {!open && `${statusLabel(t.status)}${t.closedBy ? ` by ${t.closedBy.name}` : ''}, ${shortDate(t.closedAt)}. `}
           {showPeople && open && `With ${t.assignees.map((a) => a.name).join(', ') || 'nobody'}. `}
-          {t.automationName && `From ${t.automationName}`}
+          {(t.automationName || t.from?.name) && `From ${t.automationName || (t.from._id === user._id ? 'you' : t.from.name)}`}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -59,11 +61,34 @@ function TaskRow({ task: t, showPeople, onChanged }) {
   );
 }
 
+function TaskForm({ people, onClose, onSaved }) {
+  return (
+    <RecordForm
+      title="New to-do"
+      submitLabel="Add"
+      initial={{ title: '', person: people[0]._id, dueDate: '', details: '' }}
+      onClose={onClose}
+      onSave={async (form) => {
+        await tasksAPI.create(form);
+        toast.success(form.person === people[0]._id ? 'On your list' : 'Handed over');
+        onSaved();
+      }}
+      sections={[{ fields: [
+        { name: 'title', label: 'What has to be done', required: true, wide: true, maxLength: 200 },
+        people.length > 1 && { name: 'person', label: 'Who', options: people.map((p, i) => [p._id, i ? p.name : 'Me']) },
+        { name: 'dueDate', label: 'By', type: 'date', optional: true, min: localToday() },
+        { name: 'details', label: 'Details', type: 'textarea', wide: true, optional: true, maxLength: 2000 },
+      ] }]}
+    />
+  );
+}
+
 export default function TasksPage() {
   const { user } = useAuth();
   const [tab, setTab] = useTab(['open', 'closed'], 'open');
   const [view, setView] = useState('mine');
   const [rows, setRows] = useState(null);
+  const [people, setPeople] = useState(null); // while a new one is written
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     setFailed(false);
@@ -77,9 +102,12 @@ export default function TasksPage() {
     setRows(null);
     load();
   }, [load]);
+  const add = () => tasksAPI.people().then((res) => setPeople(res.data.data)).catch((err) => toast.error(errorText(err, 'Could not open the form')));
+  useAddParam(add);
   return (
     <>
-      <PageHeader title={view === 'all' ? 'Tasks' : 'My tasks'} description="Things to do, and questions waiting for a yes or no" actions={hasFullAccess(user) && <Segmented label="Whose tasks" value={view} onChange={setView} items={[['mine', 'Mine'], ['all', "Everyone's"]]} />} />
+      {people && <TaskForm people={people} onClose={() => setPeople(null)} onSaved={() => { load(); window.dispatchEvent(new Event('tasks-changed')); }} />}
+      <PageHeader title={view === 'all' ? 'Tasks' : 'My tasks'} description="Things to do, and questions waiting for a yes or no" actions={<>{hasFullAccess(user) && <Segmented label="Whose tasks" value={view} onChange={setView} items={[['mine', 'Mine'], ['all', "Everyone's"]]} />}<button type="button" onClick={add} className="btn-primary"><Plus size={16} strokeWidth={1.75} /> New to-do</button></>} />
       <Tabs className="mb-6" label="Tasks" value={tab} onChange={setTab} items={[['open', 'To do'], ['closed', 'Finished']]} />
       {failed ? (
         <LoadError what="tasks" onRetry={load} />
