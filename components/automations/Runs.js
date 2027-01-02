@@ -29,6 +29,18 @@ function Run({ run, showName, onChanged }) {
     }
     onChanged();
   };
+  const [trying, setTrying] = useState(false);
+  const retry = async () => {
+    setTrying(true);
+    try {
+      await automationsAPI.retryRun(run._id);
+      toast.success('It went on from the step that failed');
+    } catch (err) {
+      toast.error(errorText(err, 'Could not try it again'));
+    }
+    setTrying(false);
+    onChanged();
+  };
   return (
     <li className="px-5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -41,6 +53,7 @@ function Run({ run, showName, onChanged }) {
         </button>
         <span className="flex items-center gap-2">
           {active && <button type="button" onClick={stop} className="btn-quiet btn-sm">Stop</button>}
+          {run.status === 'failed' && <button type="button" onClick={retry} disabled={trying} className="btn-secondary btn-sm">{trying ? 'Trying…' : 'Try again'}</button>}
           <Badge tone={tone} dot>{text}</Badge>
         </span>
       </div>

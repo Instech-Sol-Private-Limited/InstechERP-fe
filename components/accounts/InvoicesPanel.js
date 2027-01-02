@@ -14,6 +14,7 @@ import { CURRENCIES } from '../../lib/projects';
 import RecordForm, { Field } from '../RecordForm';
 import { Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, SearchInput, Stat, StatusBadge, Stats, Tabs } from '../ui';
 import InvoiceView, { PaymentForm } from './InvoiceView';
+import Repeating, { repeatField } from './Repeating';
 
 const VIEWS = { open: ['Unpaid', ['sent', 'part_paid', 'overdue']], drafts: ['Drafts', ['draft']], paid: ['Paid', ['paid']], void: ['Void', ['void']] };
 const blankLine = { text: '', quantity: 1, price: '' };
@@ -39,8 +40,8 @@ function Lines({ form, set }) {
 function InvoiceForm({ invoice, projects, days, onClose, onSave }) {
   const today = localToday();
   const initial = invoice._id
-    ? { ...invoice, project: invoice.project?._id || '' }
-    : { project: '', clientName: '', clientEmail: '', clientAddress: '', currency: 'USD', issueDate: today, dueDate: addDays(today, days), lines: [blankLine], discount: '', taxPercent: '', note: '' };
+    ? { ...invoice, project: invoice.project?._id || '', repeats: '' }
+    : { project: '', clientName: '', clientEmail: '', clientAddress: '', currency: 'USD', issueDate: today, dueDate: addDays(today, days), lines: [blankLine], discount: '', taxPercent: '', note: '', repeats: '' };
   const derive = (patch, form) => {
     if (patch.issueDate && form.dueDate >= form.issueDate) return { dueDate: addDays(patch.issueDate, Math.round((Date.parse(form.dueDate) - Date.parse(form.issueDate)) / 86400000)) };
     const p = patch.project && projects.find((x) => x._id === patch.project);
@@ -66,7 +67,8 @@ function InvoiceForm({ invoice, projects, days, onClose, onSave }) {
           { name: 'project', label: 'Project', required: true, wide: true, hint: 'Fills in the client and the price', options: [['', 'Choose a project'], ...projects.map((p) => [p._id, p.clientName ? `${p.name}, ${p.clientName}` : p.name])] },
           { name: 'issueDate', label: 'Date', type: 'date', required: true },
           { name: 'dueDate', label: 'Due', type: 'date', required: true },
-        ] },
+          !invoice.repeat && repeatField('invoice'),
+        ].filter(Boolean) },
         { title: 'Client', fields: [
           { name: 'clientName', label: 'Name', required: true, maxLength: 120 },
           { name: 'clientEmail', label: 'Email', type: 'email', optional: true, maxLength: 120 },
@@ -110,9 +112,9 @@ export default function InvoicesPanel() {
   if (invoice) return <>{form}<InvoiceView key={invoice._id} invoice={invoice} company={company} busy={busy} run={run} onEdit={() => setEditing(invoice)} onOpen={(id) => router.push(id ? `${base}&open=${id}` : base)} /></>;
 
   const count = (view) => invoices.filter((i) => VIEWS[view][1].includes(i.state)).length;
-  const views = Object.keys(VIEWS).filter((id) => id !== 'void' || count('void')).map((id) => [id, VIEWS[id][0], count(id)]);
+  const views = Object.keys(VIEWS).filter((id) => id !== 'void' || count('void')).map((id) => [id, VIEWS[id][0], count(id)]).concat([['repeating', 'Repeating']]);
   const view = views.some(([id]) => id === params.get('view')) ? params.get('view') : 'open';
-  const rows = invoices.filter((i) => VIEWS[view][1].includes(i.state) && `${i.number || ''} ${i.clientName} ${i.project?.name || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const rows = invoices.filter((i) => VIEWS[view]?.[1].includes(i.state) && `${i.number || ''} ${i.clientName} ${i.project?.name || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   const open = invoices.filter((i) => VIEWS.open[1].includes(i.state));
   const totals = (list, key) => ['USD', 'PKR'].map((c) => [c, list.filter((i) => i.currency === c).reduce((s, i) => s + i[key], 0)]).filter(([, n]) => n);
   const show = (list) => (list.length ? list.map(([c, n]) => <span key={c} className="block">{formatMoney(n, c)}</span>) : formatMoney(0, 'USD'));
@@ -131,7 +133,7 @@ export default function InvoicesPanel() {
         </Stats>
         {!company?.payTo && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Your invoices do not say where to pay yet. Add your company details and bank account under Accounts settings.</p>}
         <Tabs value={view} onChange={(id) => router.push(`${base}&view=${id}`, { scroll: false })} items={views} label="Invoices" />
-        <Card flush>
+        {view === 'repeating' ? <Card flush><Repeating kind="invoice" /></Card> : <Card flush>
           <div className="border-b border-line p-4"><SearchInput value={query} onChange={setQuery} placeholder="Search number, client or project" /></div>
           <DataTable
             label="Invoices"
@@ -149,7 +151,7 @@ export default function InvoicesPanel() {
             actions={view === 'open' ? (i) => <button type="button" disabled={busy} onClick={() => setPaying(i)} className="btn-secondary btn-sm">Record payment</button> : view === 'drafts' ? (i) => <button type="button" onClick={() => setEditing(i)} className="btn-secondary btn-sm">Edit</button> : undefined}
             empty={<Empty title={query ? 'Nothing matches' : { open: 'No unpaid invoices', drafts: 'No drafts', paid: 'No paid invoices yet', void: 'No void invoices' }[view]} action={!query && view === 'open' && add}>{query ? null : 'Make an invoice from a project, send it as a PDF, and record the payment here.'}</Empty>}
           />
-        </Card>
+        </Card>}
       </div>
     </>
   );

@@ -13,19 +13,27 @@ import Flows from '../../../components/automations/Flows';
 import Runs from '../../../components/automations/Runs';
 import { Card, Empty, IconButton, LoadError, PageHeader, PageLoading, Tabs } from '../../../components/ui';
 
-function Templates({ templates, triggers }) {
+const mails = (t) => t.steps.some((s) => s.action === 'email_contact');
+
+function Templates({ catalog, templates, onTurnOn, busy }) {
   const groups = [...new Set(templates.map((t) => t.group))];
+  if (!templates.length) return <Card><Empty title="You have all of them">They are under Your automations.</Empty></Card>;
   return (
     <div className="space-y-6">
+      {!catalog.sender && templates.some(mails) && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">The ones that send emails need a shared mailbox first. <Link href="/email?tab=mailboxes" className="font-medium underline">Add one under Email</Link></p>}
       {groups.map((group) => (
         <section key={group} aria-label={group}>
           <h2 className="mb-3 text-base">{group}</h2>
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {templates.filter((t) => t.group === group).map((t) => (
-              <li key={t.key} className="card relative p-5 transition-colors hover:border-ink-3">
-                <Link href={`/dashboard/automations/new?template=${t.key}`} className="stretch font-medium">{t.name}</Link>
+              <li key={t.key} className="card flex flex-col p-5">
+                <p className="font-medium">{t.name}</p>
                 <p className="mt-1 text-ink-2">{t.description}</p>
-                <p className="mt-3 text-[13px] text-ink-3">{startText(triggers.find((x) => x.key === t.trigger.key), t.trigger.config)}</p>
+                <p className="mb-4 mt-3 text-[13px] text-ink-3">{startText(catalog.triggers.find((x) => x.key === t.trigger.key), t.trigger.config)}</p>
+                <div className="mt-auto flex gap-2">
+                  <button type="button" disabled={busy || (mails(t) && !catalog.sender)} aria-label={`Turn on ${t.name}`} onClick={() => onTurnOn(t)} className="btn-secondary btn-sm">Turn on</button>
+                  <Link href={`/dashboard/automations/new?template=${t.key}`} aria-label={`Change ${t.name} first`} className="btn-quiet btn-sm">Change it first</Link>
+                </div>
               </li>
             ))}
           </ul>
@@ -40,6 +48,7 @@ export default function AutomationsPage() {
   const [tab, setTab] = useTab(['flows', 'all', 'ready', 'history'], 'flows');
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     setFailed(false);
     try {
@@ -58,9 +67,20 @@ export default function AutomationsPage() {
   const { catalog } = data;
   const list = data.list.filter((a) => !a.flow);
   const flows = new Set(catalog.flows.flatMap((g) => g.rows.map((r) => r.key)));
-  const templates = catalog.templates.filter((t) => !flows.has(t.key));
+  const templates = catalog.templates.filter((t) => !flows.has(t.key) && !list.some((a) => a.template === t.key));
   const actionLabel = (key) => catalog.actions.find((a) => a.key === key)?.label.toLowerCase() || 'a step that no longer exists';
 
+  const turnOn = async (t) => {
+    setBusy(true);
+    try {
+      await automationsAPI.turnOn(t.key);
+      toast.success(`Turned on: ${t.name}`);
+    } catch (err) {
+      toast.error(errorText(err, 'Could not turn it on'));
+    }
+    await load();
+    setBusy(false);
+  };
   const toggle = async (a) => {
     try {
       await automationsAPI.setEnabled(a._id, !a.enabled);
@@ -85,7 +105,7 @@ export default function AutomationsPage() {
     <>
       <PageHeader title="Automations" description="When something happens in the ERP, the next steps happen by themselves" actions={<Link href="/dashboard/automations/new" className="btn-primary"><Plus size={16} strokeWidth={1.5} /> New automation</Link>} />
       <Tabs className="mb-6" label="Automations" value={tab} onChange={setTab} items={[['flows', 'Between departments', flows.size], ['all', 'Your automations', list.length], ['ready', 'Ready-made', templates.length], ['history', 'History']]} />
-      {tab === 'ready' && <Templates templates={templates} triggers={catalog.triggers} />}
+      {tab === 'ready' && <Templates catalog={catalog} templates={templates} onTurnOn={turnOn} busy={busy} />}
       {tab === 'flows' && <Flows groups={catalog.flows} list={data.list} onToggle={toggle} />}
       {tab === 'history' && <Card flush><Runs /></Card>}
       {tab === 'all' && (
