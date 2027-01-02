@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import { projectTasksAPI } from '../../lib/api';
 import Columns from '../board/Columns';
 import { useMoves } from '../board/useMoves';
+import { useAi } from '../../hooks/useAi';
+import TasksFromScope from '../ai/TasksFromScope';
 import { useConfirm } from '../Confirm';
 import { Card, Empty } from '../ui';
 import TaskForm from './TaskForm';
@@ -13,6 +15,8 @@ import TaskForm from './TaskForm';
 // The board of one project. The scrum board (components/board) shows the same tasks, with sprints and for the whole team.
 export default function TasksView({ id, data, busy, run }) {
   const confirm = useConfirm();
+  const ai = useAi();
+  const [splitting, setSplitting] = useState(false);
   const [editing, setEditing] = useState(null);
   const [person, setPerson] = useState('');
   const [milestone, setMilestone] = useState('');
@@ -27,12 +31,18 @@ export default function TasksView({ id, data, busy, run }) {
     if (!(await confirm({ title: 'Delete this task?', body: 'Hours that were logged on it stay on the project.' }))) return;
     if (await run(() => projectTasksAPI.delete(editing._id), 'Task deleted')) setEditing(null);
   };
-  const add = <button type="button" onClick={() => setEditing({ milestone })} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add task</button>;
+  const add = (
+    <>
+      {ai?.fill && <button type="button" onClick={() => setSplitting(true)} className="btn-quiet text-brand"><Sparkles size={15} strokeWidth={1.75} /> Tasks from the scope</button>}
+      <button type="button" onClick={() => setEditing({ milestone })} className="btn-primary"><Plus size={16} strokeWidth={1.5} /> Add task</button>
+    </>
+  );
 
   return (
     <>
       <div className="contents">
         {dialog}
+        {splitting && <TasksFromScope project={id} milestones={plan.milestones.filter((m) => !m.doneOn)} why={ai?.why} onDone={() => run(async () => {})} onClose={() => setSplitting(false)} />}
         {editing && <TaskForm task={editing} dataOf={() => ({ milestones: plan.milestones, team: data.team.map((p) => p._id) })} onClose={() => setEditing(null)} onSave={save} onDelete={remove} />}
       </div>
       {tasks.length ? (

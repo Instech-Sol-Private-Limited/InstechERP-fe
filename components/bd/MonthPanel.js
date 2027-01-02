@@ -7,6 +7,7 @@ import { formatMoney } from '../../lib/currency';
 import { formatMonth, localToday, shiftMonth } from '../../lib/people';
 import { KpiTable, TargetsForm } from '../KpiTable';
 import MonthPicker from '../MonthPicker';
+import WhatWorks from './WhatWorks';
 import { Card, DataTable, Empty, LoadError, PageHeader, PageLoading, Person, Stat, Stats } from '../ui';
 
 const percent = (n) => (n === null ? '—' : `${n}%`);
@@ -59,6 +60,7 @@ function Month({ month, setMonth }) {
         <Card title="By profile" flush>
           <DataTable label="By profile" rows={data.profiles} rowKey={(p) => p.profile} columns={[{ label: 'Profile', cell: (p) => <span className="font-medium">{p.profile}</span> }, ...results]} empty={<Empty title="No proposals in this month" />} />
         </Card>
+        <WhatWorks />
       </div>
     </>
   );

@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Plus } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import { tasksAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAi } from '../../hooks/useAi';
 import { useAddParam, useTab } from '../../hooks/useTab';
 import { canOpen } from '../../lib/nav';
 import { hasFullAccess } from '../../lib/roles';
 import { errorText, formatDay, localToday, shortDate, statusLabel } from '../../lib/people';
+import TodosFromText from '../../components/ai/TodosFromText';
 import { useConfirm } from '../../components/Confirm';
 import RecordForm from '../../components/RecordForm';
 import { Badge, Card, Empty, LoadError, Loading, PageHeader, Segmented, Tabs } from '../../components/ui';
@@ -90,6 +92,8 @@ export default function TasksPage() {
   const [rows, setRows] = useState(null);
   const [people, setPeople] = useState(null); // while a new one is written
   const [failed, setFailed] = useState(false);
+  const [reading, setReading] = useState(false);
+  const ai = useAi();
   const load = useCallback(async () => {
     setFailed(false);
     try {
@@ -104,10 +108,12 @@ export default function TasksPage() {
   }, [load]);
   const add = () => tasksAPI.people().then((res) => setPeople(res.data.data)).catch((err) => toast.error(errorText(err, 'Could not open the form')));
   useAddParam(add);
+  const added = () => { load(); window.dispatchEvent(new Event('tasks-changed')); };
   return (
     <>
-      {people && <TaskForm people={people} onClose={() => setPeople(null)} onSaved={() => { load(); window.dispatchEvent(new Event('tasks-changed')); }} />}
-      <PageHeader title={view === 'all' ? 'Tasks' : 'My tasks'} description="Things to do, and questions waiting for a yes or no" actions={<>{hasFullAccess(user) && <Segmented label="Whose tasks" value={view} onChange={setView} items={[['mine', 'Mine'], ['all', "Everyone's"]]} />}<button type="button" onClick={add} className="btn-primary"><Plus size={16} strokeWidth={1.75} /> New to-do</button></>} />
+      {people && <TaskForm people={people} onClose={() => setPeople(null)} onSaved={added} />}
+      {reading && <TodosFromText why={ai?.why} onDone={added} onClose={() => setReading(false)} />}
+      <PageHeader title={view === 'all' ? 'Tasks' : 'My tasks'} description="Things to do, and questions waiting for a yes or no" actions={<>{hasFullAccess(user) && <Segmented label="Whose tasks" value={view} onChange={setView} items={[['mine', 'Mine'], ['all', "Everyone's"]]} />}{ai?.fill && <button type="button" onClick={() => setReading(true)} className="btn-secondary"><Sparkles size={15} strokeWidth={1.75} /> From a text</button>}<button type="button" onClick={add} className="btn-primary"><Plus size={16} strokeWidth={1.75} /> New to-do</button></>} />
       <Tabs className="mb-6" label="Tasks" value={tab} onChange={setTab} items={[['open', 'To do'], ['closed', 'Finished']]} />
       {failed ? (
         <LoadError what="tasks" onRetry={load} />

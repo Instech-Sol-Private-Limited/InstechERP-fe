@@ -7,6 +7,7 @@ import { deliveryAPI } from '../../lib/api';
 import { readable } from '../../lib/accounts';
 import { HEALTH } from '../../lib/projects';
 import { errorText, formatDay } from '../../lib/people';
+import ClientWords from '../ai/ClientWords';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Card, Empty, IconButton, StatusBadge } from '../ui';
@@ -52,7 +53,7 @@ export default function UpdatesView({ id, data, busy, run }) {
           onClose={() => setDraft(null)}
           onSave={(form) => run(() => deliveryAPI.addUpdate(id, form), 'Saved. Copy it and send it to the client')}
           sections={[
-            { fields: [{ name: 'summary', label: 'In short', type: 'textarea', wide: true, required: true, maxLength: 2000, placeholder: 'The home page is ready for your feedback.' }, ...PARTS.map(([name, label]) => ({ name, label, type: 'textarea', rows: 5, wide: true, optional: true, maxLength: 3000 }))] },
+            { fields: [{ name: 'words', wide: true, render: (form, set) => <ClientWords project={id} form={form} set={set} /> }, { name: 'summary', label: 'In short', type: 'textarea', wide: true, required: true, maxLength: 2000, placeholder: 'The home page is ready for your feedback.' }, ...PARTS.map(([name, label]) => ({ name, label, type: 'textarea', rows: 5, wide: true, optional: true, maxLength: 3000 }))] },
             { title: 'Only for us', fields: [{ name: 'health', label: 'How the project is doing', options: HEALTH, hint: 'Not part of the text for the client' }] },
           ]}
         />

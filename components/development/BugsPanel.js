@@ -10,6 +10,7 @@ import { dayText, isLate } from '../../lib/delivery';
 import { BUG_LABELS, BUG_TONES, FOUND_BY, SEVERITIES, SEVERITY_CHOICES, SEVERITY_TONES, devLink } from '../../lib/development';
 import { PRIORITIES, labelOf } from '../../lib/projects';
 import { plural, shortDate } from '../../lib/people';
+import BugCheck from '../ai/BugCheck';
 import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Card, DataTable, Empty, LoadError, PageHeader, PageLoading, SearchInput, Segmented } from '../ui';
@@ -44,6 +45,7 @@ export function BugForm({ bug, data, onClose, onSave }) {
               { name: 'actual', label: 'What happens instead', type: 'textarea', optional: true, maxLength: 1000 },
               { name: 'where', label: 'Where', wide: true, optional: true, maxLength: 300, placeholder: 'Test site, Safari on an iPhone' },
               !bug._id && { name: 'link', label: 'Link to a screenshot or the page', wide: true, optional: true, maxLength: 500, placeholder: 'https://' },
+              !bug._id && { name: 'known', wide: true, render: (f) => <BugCheck form={f} /> },
             ],
           },
           manages ? {
