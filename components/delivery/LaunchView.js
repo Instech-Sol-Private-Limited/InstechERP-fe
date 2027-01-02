@@ -62,7 +62,7 @@ function HandoverForm({ data, onClose, onSave }) {
       sections={[
         { title: 'The client', fields: [
           { name: 'acceptedOn', label: 'Accepted on', type: 'date', optional: true, max: data.today },
-          { name: 'supportUntil', label: 'Free support until', type: 'date', optional: true },
+          { name: 'supportUntil', label: 'Support until', type: 'date', optional: true },
           { name: 'rating', label: 'Rating', options: [['', 'Not given'], ...[5, 4, 3, 2, 1].map((n) => [n, `${n} of 5`])] },
           { name: 'feedback', label: 'What they said', type: 'textarea', wide: true, optional: true, maxLength: 1000 },
         ] },
@@ -78,7 +78,7 @@ export default function LaunchView({ id, data, busy, run }) {
   const open = tasks.filter((t) => t.status !== 'done').length;
   const checks = plan.checklist.filter((c) => !c.doneOn && !c.skipped).length;
   const ready = !open && !checks && plan.checklist.length > 0;
-  const facts = [['Delivered', plan.deliveredOn && `${dayText(plan.deliveredOn)}${plan.deliveredLate ? ', after the deadline' : ''}`], ['Accepted by the client', plan.acceptedOn ? dayText(plan.acceptedOn) : 'Not yet'], ['Free support until', plan.supportUntil ? dayText(plan.supportUntil) : 'Not set'], ['Rating', plan.rating ? `${plan.rating} of 5` : 'Not given'], ['What they said', plan.feedback], ['What we do differently', plan.lessons]].filter(([, value]) => value);
+  const facts = [['Delivered', plan.deliveredOn && `${dayText(plan.deliveredOn)}${plan.deliveredLate ? ', after the deadline' : ''}`], ['Accepted by the client', plan.acceptedOn ? dayText(plan.acceptedOn) : 'Not yet'], ['Support until', plan.supportUntil ? dayText(plan.supportUntil) : 'Not set'], ['Rating', plan.rating ? `${plan.rating} of 5` : 'Not given'], ['What they said', plan.feedback], ['What we do differently', plan.lessons]].filter(([, value]) => value);
   return (
     <div className="grid items-start gap-6 xl:grid-cols-3">
       {editing && <HandoverForm data={data} onClose={() => setEditing(false)} onSave={(form) => run(() => deliveryAPI.saveHandover(id, form), 'Saved')} />}
