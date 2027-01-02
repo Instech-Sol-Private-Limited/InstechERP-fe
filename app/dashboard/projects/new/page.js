@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
@@ -8,6 +8,7 @@ import { Plus, Sparkles, X } from 'lucide-react';
 import { deliveryAPI, leadsAPI } from '../../../../lib/api';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useRecords } from '../../../../hooks/useRecords';
+import { takeHandOver } from '../../../../lib/ai';
 import { MONEY_UNITS, SOURCES, inDays } from '../../../../lib/bd';
 import { formatMoney } from '../../../../lib/currency';
 import { projectLink, toLines, toLinks } from '../../../../lib/delivery';
@@ -125,6 +126,11 @@ function Sheet({ data }) {
       setSaving(false);
     }
   };
+  const [prepared, setPrepared] = useState('');
+  useEffect(() => {
+    const text = takeHandOver();
+    if (text) { setPrepared(text); setFilling(true); }
+  }, []);
   // Every field on the page, for the AI that reads a job post or a chat into them.
   const shown = useRef([]);
   shown.current = [];
@@ -135,7 +141,7 @@ function Sheet({ data }) {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={lead ? `Hand over ${lead.clientName}` : manages ? 'New project' : 'Hand over a project'} description="The project manager starts from what you write here, and you both follow the same project" back={back} actions={ai?.fill && !filling && <button type="button" onClick={() => setFilling(true)} className="btn-secondary"><Sparkles size={16} strokeWidth={1.75} className="text-brand" /> Fill in from a text</button>} />
-      {filling && <div className="mb-6"><FillForm title="New project for a client" fields={() => canFill(shown.current)} form={form} set={set} onClose={() => setFilling(false)} /></div>}
+      {filling && <div className="mb-6"><FillForm key={prepared} start={prepared} title="New project for a client" fields={() => canFill(shown.current)} form={form} set={set} onClose={() => setFilling(false)} /></div>}
       <form onSubmit={submit} className="space-y-6">
         <Card title="Project">
           {grid([

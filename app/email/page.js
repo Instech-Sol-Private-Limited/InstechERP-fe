@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PenLine } from 'lucide-react';
 import { mailAPI } from '../../lib/api';
-import { blankMail } from '../../lib/mail';
+import { takeHandOver, textToHtml } from '../../lib/ai';
+import { blankMail, signatureHtml } from '../../lib/mail';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAddParam, useTab } from '../../hooks/useTab';
 import Compose from '../../components/email/Compose';
@@ -53,7 +54,17 @@ export default function EmailPage() {
   const from = usable.find((b) => b._id === box?._id) || usable[0];
   const write = (draft, title, extra) => setWriting({ draft: { ...draft, box: (draft.uid || draft.box ? box : from)._id }, title, ...extra });
 
-  useAddParam(() => write(blankMail(from), 'New email'), !!from);
+  // An email that Ask AI wrote: "To:", "Subject:", and the text below them.
+  const fresh = () => {
+    const blank = blankMail(from);
+    const text = takeHandOver();
+    if (!text) return blank;
+    const [, to = ''] = text.match(/^To:[ \t]*(.*)$/mi) || [];
+    const [, subject = ''] = text.match(/^Subject:[ \t]*(.*)$/mi) || [];
+    const body = text.replace(/^(To|Subject):.*\n?/gmi, '').trim();
+    return { ...blank, to: (to.match(/[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}/gi) || []).map((address) => ({ name: '', address })), subject: subject.trim().slice(0, 300), html: `${textToHtml(body)}${signatureHtml(from)}` };
+  };
+  useAddParam(() => write(fresh(), 'New email'), !!from);
 
   // A record elsewhere in the ERP opens this page with ?about=candidate&record=…
   const about = params.get('about');

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FileText, FormInput, MessageCircleQuestion, PencilLine, Sparkles } from 'lucide-react';
+import { CalendarCheck, FileText, FormInput, MessageCircleQuestion, PencilLine, Send, Sparkles } from 'lucide-react';
 import Lessons from '../../components/ai/Lessons';
 import { Card, LoadError, PageHeader, PageLoading, Stat, Stats } from '../../components/ui';
 import { useAi } from '../../hooks/useAi';
@@ -12,10 +12,12 @@ import { aiAPI } from '../../lib/api';
 const share = (value) => (value === null ? '—' : `${value}%`);
 const before = (value) => (value === null ? 'No figure for last month' : `${value}% last month`);
 
-// Where to find it: [icon, what, where, the switch it needs].
+// Where to find it: [icon, what, where, the switches it needs].
 const WAYS = [
   [MessageCircleQuestion, 'Ask a question', 'Press Ask AI at the top of any page, or in a record you opened. You can also type a question in the search.', 'ask'],
-  [FormInput, 'Fill in a form', 'Press Fill in from a text at the top of a form and paste an email, a chat or your notes.', 'fill'],
+  [CalendarCheck, 'Plan your day', 'Press Plan my day on your home page to see what matters most today.', 'ask'],
+  [Send, 'Prepare a request or an email', 'Tell Ask AI what you need, such as leave on Friday. It fills in the form, and you check and send it.', 'fill', 'ask'],
+  [FormInput, 'Fill in a form', 'Press Fill in from a text at the top of a form and paste an email, a chat or your notes, or choose a PDF or Word file.', 'fill'],
   [PencilLine, 'Write or improve a text', 'Press AI help next to a longer text, in emails, requests and forms.', 'text'],
   [FileText, 'Check a document', 'Press AI help in a letter, contract or proposal to find what is missing or unclear.', 'document'],
 ];
@@ -26,7 +28,7 @@ export default function AiPage() {
   if (failed) return <LoadError what="the AI help" onRetry={load} />;
   if (!data) return <PageLoading />;
   const { ready, full, mine, company, results: { now, before: then } } = data;
-  const ways = WAYS.filter(([, , , needs]) => ai?.[needs]);
+  const ways = WAYS.filter(([, , , ...needs]) => needs.every((n) => ai?.[n]));
   return (
     <>
       <PageHeader description="It learns from what you change and what you tell it." actions={full && <Link href="/dashboard/ai" className="btn-secondary">Use, cost and settings</Link>} />

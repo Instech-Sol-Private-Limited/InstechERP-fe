@@ -1,12 +1,12 @@
 'use client';
 
-import { createContext, useContext, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Sparkles, X } from 'lucide-react';
 import { errorText } from '../lib/people';
 import AiHelp from './ai/AiHelp';
 import FillForm, { canFill } from './ai/FillForm';
 import { useAi } from '../hooks/useAi';
-import { reportDraft } from '../lib/ai';
+import { reportDraft, takeHandOver } from '../lib/ai';
 import { useConfirm } from './Confirm';
 import { useLeave } from './SidePanel';
 import { useDialog } from './useDialog';
@@ -97,6 +97,12 @@ export default function RecordForm({ title, description, initial, sections, deri
   const confirm = useConfirm();
   const ai = useAi();
   const [filling, setFilling] = useState(false);
+  // Opened by Ask AI: what it prepared is read into the fields at once.
+  const [prepared, setPrepared] = useState('');
+  useEffect(() => {
+    const text = takeHandOver();
+    if (text) { setPrepared(text); setFilling(true); }
+  }, []);
   const id = useId();
 
   const set = (patch) => {
@@ -144,7 +150,7 @@ export default function RecordForm({ title, description, initial, sections, deri
   };
   const groups = typeof sections === 'function' ? sections(form) : sections;
   const fields = groups.flatMap((g) => g.fields || []).filter(Boolean);
-  const plain = canFill(fields);
+  const plain = canFill(fields, prepared ? 1 : 3);
   const about = (name, label) => {
     const filled = fields.filter((f) => f.name !== name && !f.render && f.type !== 'password' && String(form[f.name] ?? '').trim())
       .map((f) => `${f.label}: ${f.options ? f.options.find(([v]) => String(v) === String(form[f.name]))?.[1] || '' : form[f.name]}`);
@@ -165,7 +171,7 @@ export default function RecordForm({ title, description, initial, sections, deri
           </div>
         </div>
         <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-          {filling && <FillForm title={title} fields={plain} form={form} set={set} onClose={() => setFilling(false)} />}
+          {filling && <FillForm key={prepared} start={prepared} title={title} fields={plain} form={form} set={set} onClose={() => setFilling(false)} />}
           <AboutContext.Provider value={about}><DraftsContext.Provider value={drafts}><ErrorsContext.Provider value={errors}>
             {groups.map((g, i) => (g.more ? (
               <details key={g.title} className="group rounded-lg border border-line">

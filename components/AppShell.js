@@ -21,6 +21,7 @@ import { useAi } from '../hooks/useAi';
 import { useCards } from '../hooks/useCards';
 import { openAskAi } from '../lib/ai';
 import AskAi from './ai/AskAi';
+import DayPlan from './ai/DayPlan';
 import CommandSearch from './CommandSearch';
 import { Avatar, IconButton, LoadError, PageLoading } from './ui';
 import HomeCard from './cards/HomeCard';
@@ -343,7 +344,7 @@ function Shell({ children }) {
         {group?.items.length > 1 && <DepartmentTabs group={group} activeHref={activeHref} waiting={waiting} />}
         <main id="content" className="mx-auto max-w-[1440px] px-5 pb-28 pt-6 md:px-8 lg:pb-16">
           <ShellProvider value>
-            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeCard user={user} cards={cards.on} />}{children}</div></WaitingProvider> : !loading && !user && localStorage.getItem('token') ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
+            {allowed ? <WaitingProvider value={waiting}><div key={activeHref} className="animate-fade">{home && <HomeCard user={user} cards={cards.on} />}{home && ai?.ask && <DayPlan key={user._id} groups={groups} why={ai.why} />}{children}</div></WaitingProvider> : !loading && !user && localStorage.getItem('token') ? <LoadError what="your account" onRetry={retry} /> : <PageLoading />}
           </ShellProvider>
         </main>
       </div>
