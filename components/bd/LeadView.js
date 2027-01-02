@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Pencil, Trash2 } from 'lucide-react';
 import { leadsAPI } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { ALL_SOURCES, LEAD_STATUSES, LEAD_TONES, LOST, MONEY_UNITS, OPEN_STATUSES, handoverLink, inDays, isOpen } from '../../lib/bd';
+import { ALL_SOURCES, LEAD_STATUSES, LEAD_TONES, LOST, MONEY_UNITS, OPEN_STATUSES, handoverLink, inDays, isOpen, teamOf } from '../../lib/bd';
+import { BD_TEAMS } from '../../lib/roles';
 import { formatMoney } from '../../lib/currency';
 import { dayText, projectLink } from '../../lib/delivery';
 import { labelOf } from '../../lib/projects';
@@ -14,6 +15,7 @@ import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Card, Empty, IconButton, PageHeader } from '../ui';
 import NoteForm from '../delivery/NoteForm';
+import Contact from './Contact';
 import LeadForm from './LeadForm';
 
 const Fact = ({ label, children }) => (children ? <div className="min-w-0"><dt className="text-[13px] text-ink-3">{label}</dt><dd className="mt-0.5 break-words">{children}</dd></div> : null);
@@ -27,7 +29,7 @@ export default function LeadView({ lead, data, busy, run }) {
   const close = () => setForm(null);
   const open = isOpen(lead);
   const remove = async () => {
-    if (!(await confirm({ title: `Delete ${lead.clientName}?`, body: 'The notes go with it. The proposal stays in the daily log.' }))) return;
+    if (!(await confirm({ title: `Delete ${lead.clientName}?`, body: 'The notes go with it. The proposal or the outreach contact it came from stays.' }))) return;
     if (await run(() => leadsAPI.delete(lead._id), 'Deleted')) router.push('/bd?tab=leads');
   };
   const notes = [...lead.notes].reverse();
@@ -123,8 +125,11 @@ export default function LeadView({ lead, data, busy, run }) {
             <Fact label="Worth">{lead.value ? formatMoney(lead.value, lead.currency) : null}</Fact>
             <Fact label="Project">{lead.project && <Link href={projectLink(lead.project._id)} className="link">{lead.project.name}</Link>}</Fact>
             <Fact label="Why it is dead">{lead.lostWhy && labelOf(LOST, lead.lostWhy)}</Fact>
+            <Fact label="Team">{labelOf(BD_TEAMS, teamOf(lead))}</Fact>
             <Fact label="Came from">{labelOf(ALL_SOURCES, lead.source)}</Fact>
             <Fact label="Profile">{lead.profile}</Fact>
+            <Fact label="Gig">{lead.gig}</Fact>
+            {lead.prospect && <><Fact label="Company">{[lead.prospect.position, lead.prospect.company].filter(Boolean).join(', ')}</Fact><Fact label="Contact"><Contact person={lead.prospect} /></Fact><Fact label="Tries before they said yes">{lead.prospect.touches.length}</Fact></>}
             <Fact label="Niche">{lead.niche}</Fact>
             <Fact label="Country">{lead.country}</Fact>
             <Fact label="Client's budget">{lead.clientBudget}</Fact>
