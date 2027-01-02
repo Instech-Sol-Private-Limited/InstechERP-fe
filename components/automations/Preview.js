@@ -59,6 +59,8 @@ export default function Preview({ draft, trigger, catalog }) {
                 <div className="min-w-0">
                   <p className="text-[13px] text-ink-3">{action.label}{s.to?.names.length > 0 && `: ${s.to.names.join(', ')}`}</p>
                   {s.to && !s.to.names.length && <p className="text-[13px] text-warn">{s.to.missing.length ? `The ERP can't find ${s.to.missing.join(' or ')}.` : 'Nobody has this role yet.'} {s.action === 'notify' ? 'This step would be skipped.' : 'It would go to the Super Admin and the Operations Manager.'}</p>}
+                  {s.action === 'email_contact' && <p className="font-medium">{action.fields[0].options.find((o) => o.value === draft.steps[i]?.config.template)?.label}</p>}
+                  {s.action === 'day' && <p className="text-ink-2">Meetings, approvals, tasks and follow-ups of each of them. Nothing to people on leave or with nothing to do.</p>}
                   {texts.map((t, n) => <p key={n} className={`whitespace-pre-wrap break-words ${n ? 'text-ink-2' : 'font-medium'}`}>{t}</p>)}
                 </div>
               </li>

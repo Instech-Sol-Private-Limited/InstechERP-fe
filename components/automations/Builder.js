@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { automationsAPI } from '../../lib/api';
-import { DAY_OPTIONS, blankStep, blankTiming } from '../../lib/automations';
+import { DAY_OPTIONS, blankStep, blankTiming, fits, optionsFor } from '../../lib/automations';
 import { errorText } from '../../lib/people';
 import { useConfirm } from '../Confirm';
 import { Field } from '../RecordForm';
@@ -39,7 +39,7 @@ function Timing({ trigger, config, onChange }) {
   if (trigger.kind === 'date') {
     return (
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <Field label="When"><select className="input" value={config.when} onChange={(e) => set({ when: e.target.value })}><option value="on">On the day</option><option value="before">Before it</option><option value="after">After it</option></select></Field>
+        <Field label="When"><select className="input" value={config.when} onChange={(e) => set({ when: e.target.value })}>{!trigger.afterOnly && <><option value="on">On the day</option><option value="before">Before it</option></>}<option value="after">After it</option></select></Field>
         {config.when !== 'on' && <Field label="How many days"><input type="number" min="1" max="730" className="input" value={config.days ?? ''} onChange={(e) => set({ days: number(e.target.value) })} /></Field>}
         {time}
       </div>
@@ -73,7 +73,7 @@ function StepFields({ action, config, onChange, trigger, catalog }) {
         }
         if (f.type === 'condition') return <div key={f.key} className="sm:col-span-2"><ConditionFields label={f.label} condition={value || { field: '', op: '', value: '' }} onChange={(v) => set(f.key, v)} fields={trigger.fields} operators={catalog.operators} noValue={catalog.noValue} /></div>;
         if (f.type === 'boolean') return <label key={f.key} className="flex items-center gap-2.5 sm:col-span-2"><input type="checkbox" checked={!!value} onChange={(e) => set(f.key, e.target.checked)} /> {f.label}</label>;
-        if (f.type === 'choice') return <Field key={f.key} label={f.label} hint={f.hint} optional={optional}><select className="input" value={value ?? ''} onChange={(e) => set(f.key, e.target.value)}>{optional && <option value="">None</option>}{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>;
+        if (f.type === 'choice') return <Field key={f.key} label={f.label} hint={f.hint} optional={optional}><select className="input" value={value ?? ''} onChange={(e) => set(f.key, e.target.value)}>{optional && <option value="">None</option>}{optionsFor(f, trigger).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>;
         if (f.type === 'number') return <Field key={f.key} label={f.label} hint={f.hint} optional={optional}><input type="number" min={f.min} max={f.max} className="input" value={value ?? ''} onChange={(e) => set(f.key, number(e.target.value))} /></Field>;
         return <div key={f.key} className="sm:col-span-2"><DetailText label={f.label} optional={optional} max={f.max} long={f.type === 'textarea'} value={value} onChange={(v) => set(f.key, v)} fields={trigger.fields} /></div>;
       })}
@@ -113,12 +113,14 @@ export default function Builder({ initial, catalog }) {
   const chooseTrigger = (key) => {
     const next = catalog.triggers.find((t) => t.key === key);
     if (!next) return;
-    setTrigger({ key, config: blankTiming[next.kind] });
+    setTrigger({ key, config: { ...blankTiming[next.kind], ...(next.afterOnly && { when: 'after' }) } });
     // Checks and people that only the old start knew about would never match.
     const known = (c) => next.fields.some((f) => f.key === c.field && (f.type !== 'choice' || f.options.some((o) => String(o.value) === String(c.value))));
     const reach = (who) => /^(role|user):/.test(who) || next.people.some((p) => p.key === who);
     setConditions((list) => list.filter(known));
-    setSteps((list) => list.map((s) => ({ ...s, config: Object.fromEntries(Object.entries(s.config).map(([k, v]) => [k, Array.isArray(v) ? v.filter(reach) : v])) })));
+    // An email template belongs to one kind of person, and some steps only work on a schedule.
+    const stays = (s) => { const a = catalog.actions.find((x) => x.key === s.action); return fits(a, next) && (!a.contact || optionsFor(a.fields[0], next).some((o) => o.value === s.config.template)); };
+    setSteps((list) => list.filter(stays).map((s) => ({ ...s, config: Object.fromEntries(Object.entries(s.config).map(([k, v]) => [k, Array.isArray(v) ? v.filter(reach) : v])) })));
   };
   const change = (setter, id, patch) => setter((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const remove = (setter, id) => setter((list) => list.filter((x) => x.id !== id));
@@ -136,7 +138,7 @@ export default function Builder({ initial, catalog }) {
     setSaving(true);
     try {
       const body = { ...draft, enabled };
-      await (initial?._id ? automationsAPI.update(initial._id, body) : automationsAPI.create(body));
+      await (initial?._id ? automationsAPI.update(initial._id, body) : automationsAPI.create({ ...body, template: initial?.key }));
       toast.success(enabled ? 'Saved and turned on' : 'Saved. It is turned off');
       first.current = now;
       router.push('/dashboard/automations');
@@ -192,6 +194,7 @@ export default function Builder({ initial, catalog }) {
                     </>
                   }
                 >
+                  {!catalog.sender && (action.contact || s.config.email) && <p className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-warn">No email goes out until there is a shared mailbox under Email, Mailboxes.</p>}
                   <StepFields action={action} config={s.config} onChange={(config) => change(setSteps, s.id, { config })} trigger={chosen} catalog={catalog} />
                 </Block>
               );
@@ -199,8 +202,8 @@ export default function Builder({ initial, catalog }) {
             {chosen && (
               <Block title={steps.length ? 'Then' : 'Do this'} last>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {catalog.actions.map((a) => (
-                    <button key={a.key} type="button" onClick={() => setSteps([...steps, withId(blankStep(a))])} className="flex items-start gap-2.5 rounded-lg border border-line-2 px-3 py-2.5 text-left transition-colors hover:border-ink-3 hover:bg-canvas">
+                  {catalog.actions.filter((a) => fits(a, chosen)).map((a) => (
+                    <button key={a.key} type="button" onClick={() => setSteps([...steps, withId(blankStep(a, chosen))])} className="flex items-start gap-2.5 rounded-lg border border-line-2 px-3 py-2.5 text-left transition-colors hover:border-ink-3 hover:bg-canvas">
                       <Plus size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-brand" />
                       <span className="min-w-0"><span className="block font-medium">{a.label}</span>{a.hint && <span className="block text-[13px] text-ink-3">{a.hint}</span>}</span>
                     </button>

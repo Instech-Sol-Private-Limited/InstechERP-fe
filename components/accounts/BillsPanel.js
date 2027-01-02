@@ -16,6 +16,7 @@ import { useConfirm } from '../Confirm';
 import RecordForm from '../RecordForm';
 import { Badge, Card, DataTable, Empty, IconButton, LoadError, PageHeader, PageLoading, Tabs } from '../ui';
 import RecordView from './RecordView';
+import Repeating, { repeatField } from './Repeating';
 import { accountFields, useAccounts } from './money';
 
 const base = '/accounts?tab=bills';
@@ -58,7 +59,7 @@ function BillForm({ bill, vendors, onClose, onSave }) {
     <RecordForm
       title={bill._id ? 'Edit bill' : 'Add bill'}
       submitLabel={bill._id ? 'Save changes' : 'Add bill'}
-      initial={{ title: '', supplier: '', billNumber: '', category: 'software', amount: '', currency: 'PKR', date: today, dueDate: addDays(today, 14), link: '', note: '', ...bill }}
+      initial={{ title: '', supplier: '', billNumber: '', category: 'software', amount: '', currency: 'PKR', date: today, dueDate: addDays(today, 14), link: '', note: '', repeats: '', ...bill }}
       derive={(patch, form) => (patch.supplier || (patch.date && !bill._id) ? { dueDate: addDays(patch.date || form.date, daysOf(patch.supplier ?? form.supplier)) } : {})}
       onClose={onClose}
       onSave={onSave}
@@ -72,9 +73,10 @@ function BillForm({ bill, vendors, onClose, onSave }) {
           { name: 'category', label: 'Category', options: BILL_CATEGORIES },
           { name: 'date', label: 'Date of the bill', type: 'date', required: true },
           { name: 'dueDate', label: 'Pay by', type: 'date', required: true },
+          !bill.repeat && repeatField('bill'),
           { name: 'link', label: 'Link to the bill', type: 'url', optional: true, wide: true, placeholder: 'https://', maxLength: 500 },
           { name: 'note', label: 'Note', type: 'textarea', wide: true, optional: true, maxLength: 300 },
-        ] },
+        ].filter(Boolean) },
       ]}
     />
   );
@@ -133,7 +135,7 @@ export default function BillsPanel() {
   const waiting = bills.filter((b) => b.approval?.status === 'waiting');
   const open = bills.filter((b) => b.status === 'pending');
   const paid = bills.filter((b) => b.status === 'paid').reverse();
-  const views = [['open', 'To pay', open.length], ['paid', 'Paid', paid.length], ['suppliers', 'Suppliers', vendors.length]];
+  const views = [['open', 'To pay', open.length], ['paid', 'Paid', paid.length], ['repeating', 'Repeating'], ['suppliers', 'Suppliers', vendors.length]];
   const view = views.some(([id]) => id === params.get('view')) ? params.get('view') : 'open';
 
   const saved = (message) => { toast.success(message); run(async () => {}); };
@@ -187,7 +189,7 @@ export default function BillsPanel() {
         {!!waiting.length && decides && <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">{plural(waiting.length, 'bill waits', 'bills wait')} for your approval.</p>}
         <Tabs value={view} onChange={(id) => router.push(`${base}&view=${id}`, { scroll: false })} items={views} label="Bills" />
         <Card flush>
-          {view === 'suppliers' ? (
+          {view === 'repeating' ? <Repeating kind="bill" /> : view === 'suppliers' ? (
             <DataTable
               label="Suppliers"
               rows={vendors}
