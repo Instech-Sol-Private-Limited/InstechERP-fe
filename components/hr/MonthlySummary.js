@@ -80,9 +80,13 @@ export default function MonthlySummary() {
               columns={[
                 { label: 'Employee', cell: (r) => <button type="button" onClick={() => setOpen(r.employee._id)} className="link text-left">{r.employee.employeeName}</button> },
                 ...COLUMNS.map(([id, label]) => ({ label, right: true, cell: (r) => <span className={r[id] ? 'text-ink' : 'text-ink-3'}>{r[id]}</span> })),
-                { label: 'Hours', right: true, cell: (r) => <span className="whitespace-nowrap font-medium text-ink">{formatMinutes(r.workedMinutes)}</span> },
-                { label: 'Overtime', right: true, cell: (r) => <span className={`whitespace-nowrap ${r.overtimeMinutes ? 'text-ink' : 'text-ink-3'}`}>{formatMinutes(r.overtimeMinutes)}</span> },
-                { label: 'Shift hours', right: true, cell: (r) => <span className="whitespace-nowrap">{r.expectedMinutes === null ? '—' : formatMinutes(r.expectedMinutes)}</span> },
+                { label: 'Hours', right: true, cell: (r) => (
+                  <span className="whitespace-nowrap font-medium text-ink">
+                    {formatMinutes(r.workedMinutes)}
+                    {r.expectedMinutes !== null && <span className="block text-[13px] font-normal text-ink-3">of {formatMinutes(r.expectedMinutes)}</span>}
+                    {r.overtimeMinutes > 0 && <span className="block text-[13px] font-normal text-brand">{formatMinutes(r.overtimeMinutes)} overtime</span>}
+                  </span>
+                ) },
               ]}
               empty={<Empty title="No active employees" />}
             />

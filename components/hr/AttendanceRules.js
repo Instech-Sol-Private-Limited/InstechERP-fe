@@ -61,7 +61,7 @@ export default function AttendanceRules({ canEdit }) {
           <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Absent days are taken off the salary. These rules count from the day you turn them on.</p>
           {ABSENCE_RULES.map(([key, label, about]) => (
             <label key={key} className="flex cursor-pointer items-start gap-3">
-              <input type="checkbox" disabled={!canEdit} checked={!!form[key]} onChange={(e) => set({ [key]: e.target.checked })} className="mt-1" />
+              <input type="checkbox" disabled={!canEdit} checked={!!form[key]} onChange={(e) => set({ [key]: e.target.checked })} className="mt-1 shrink-0" />
               <span>{label}<span className="block text-[13px] text-ink-3">{about}{form[`${key}Since`] && ` On since ${formatDay(form[`${key}Since`])}.`}</span></span>
             </label>
           ))}

@@ -53,7 +53,7 @@ function TodayCard({ overview, onChange }) {
   const canIn = !row && !overview.usesDevice;
   const canOut = row?.checkIn && !row.checkOut && !overview.usesDevice;
   return (
-    <Card title="Attendance today" description={overview.shift && `${overview.shift.name} shift, ${shiftHours(overview.shift)}, ${shiftDays(overview.shift)}`} action={row && <StatusBadge status={row.status} />}>
+    <Card title="Attendance today" description={overview.shift && `${overview.shift.name}${/shift|flexible/i.test(overview.shift.name) ? '' : ' shift'}, ${shiftHours(overview.shift)}, ${shiftDays(overview.shift)}`} action={row && <StatusBadge status={row.status} />}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5">
         <dl className="flex gap-10">
           <div><dt className="text-[13px] text-ink-3">Checked in</dt><dd className="mt-0.5 text-[24px] font-semibold leading-8 tracking-[-.02em]">{formatTime(row?.checkIn)}</dd></div>

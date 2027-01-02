@@ -110,7 +110,7 @@ export default function AttendanceSetup({ onDone }) {
               <p className="rounded-lg bg-warn-tint px-4 py-3 text-warn">Absent days are taken off the salary, so these two stay off until you tick them. They count from today.</p>
               {ABSENCE_RULES.filter(([key]) => key in absence).map(([key, label, about]) => (
                 <label key={key} className="flex cursor-pointer items-start gap-3">
-                  <input type="checkbox" checked={absence[key]} onChange={(e) => setAbsence((a) => ({ ...a, [key]: e.target.checked }))} className="mt-1" />
+                  <input type="checkbox" checked={absence[key]} onChange={(e) => setAbsence((a) => ({ ...a, [key]: e.target.checked }))} className="mt-1 shrink-0" />
                   <span>{label}<span className="block text-[13px] text-ink-3">{about}</span></span>
                 </label>
               ))}
@@ -120,7 +120,7 @@ export default function AttendanceSetup({ onDone }) {
             <div className="space-y-3">
               {plan.holidays.map((h, i) => (
                 <label key={`${h.name}${h.startDate}`} className="flex cursor-pointer items-start gap-3">
-                  <input type="checkbox" disabled={h.exists} checked={holidays[i]} onChange={(e) => setHolidays((all) => all.map((on, x) => (x === i ? e.target.checked : on)))} className="mt-1" />
+                  <input type="checkbox" disabled={h.exists} checked={holidays[i]} onChange={(e) => setHolidays((all) => all.map((on, x) => (x === i ? e.target.checked : on)))} className="mt-1 shrink-0" />
                   <span>{h.name}<span className="block text-[13px] text-ink-3">{formatRange(h.startDate, h.endDate)}{h.confirmed === false && ', expected date, to be confirmed'}{h.exists && ', already in the ERP'}</span></span>
                 </label>
               ))}
