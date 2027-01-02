@@ -8,6 +8,7 @@ import { stageLabel } from '../lib/approvals';
 import { formatMoney } from '../lib/currency';
 import { errorText, formatDay, formatMonth, formatRange, leaveLabel, plural, sentence, shortDate } from '../lib/people';
 import { correctionReason, payTopic } from '../lib/requests';
+import PolicyCheck from './ai/PolicyCheck';
 import { useConfirm } from './Confirm';
 import RecordForm from './RecordForm';
 import Change from './requests/Change';
@@ -142,6 +143,7 @@ export function RequestRow({ request: r, onChanged }) {
             {r.link && <a href={r.link} target="_blank" rel="noreferrer" className="link">Open proof</a>}
             {r.receiptLink && <a href={r.receiptLink} target="_blank" rel="noreferrer" className="link">Open receipt</a>}
             <Steps request={r} />
+            {r.canDecide && ['leave', 'expense'].includes(r.kind) && <PolicyCheck kind={r.kind} id={r._id} />}
             {!r.steps?.length && r.reviewedBy && <p className="mt-1 text-[13px] text-ink-3">Answered by {r.reviewedBy.name}{r.reviewComment ? `: ${r.reviewComment}` : ''}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
